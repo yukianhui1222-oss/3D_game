@@ -74,3 +74,61 @@ test('drift chains reward linked slides, bank once and cancel on hard impact', (
   assert.equal(d.total, score)
   assert.equal(d.points, 0)
 })
+import { Handling } from './handling.ts'
+import { tunes } from './race.ts'
+
+function driver(cfg, speed = 35) {
+  const h = new Handling()
+  let motion = { x: 0, z: -speed, angle: 0 }
+  function tick(turn, handbrake, road = null, throttle = true) {
+    motion = h.step(
+      1 / 60,
+      cfg,
+      motion.angle,
+      motion,
+      { turn, handbrake, throttle, brake: false, nitro: false },
+      road,
+    )
+    return motion
+  }
+  return { h, tick }
+}
+
+for (const cfg of tunes) {
+  test(cfg.name + ' enters and recovers from a slide progressively', () => {
+    const { h, tick } = driver(cfg)
+    const first = tick(1, true)
+    assert.ok(first.slip < 1 && h.slide > 0 && h.slide < 0.15)
+    for (let i = 1; i < 59; i++) tick(1, true)
+    const mid = tick(1, true)
+    assert.ok(mid.slip > 10 && h.cameraOffset < 0)
+    const release = tick(0, false)
+    assert.ok(release.slip > mid.slip * 0.8 && release.slip < mid.slip)
+    assert.ok(Math.abs(release.side - mid.side) < 1 && release.along > mid.along - 1)
+    for (let i = 0; i < 59; i++) tick(0, false)
+    const out = tick(0, false)
+    assert.ok(Math.abs(out.side) < 0.3 && Math.abs(out.angle - mid.angle) < 0.14)
+    assert.ok(Math.abs(h.cameraOffset) < 0.01 && h.slide < 0.01)
+  })
+  test(cfg.name + ' countersteers promptly, then resets all motion state', () => {
+    const { h, tick } = driver(cfg)
+    for (let i = 0; i < 60; i++) tick(1, true)
+    for (let i = 0; i < 7; i++) tick(-1, false)
+    assert.ok(h.yawRate < 0 && h.steer < 0)
+    h.reset()
+    assert.deepEqual(h, new Handling())
+  })
+}
+
+test('straight and reverse driving cannot farm drift points', () => {
+  for (const speed of [35, 0, -10]) {
+    const { tick } = driver(tunes[0], speed)
+    for (let i = 0; i < 90; i++) assert.equal(tick(speed > 0 ? 0 : 1, true, null, false).slip, 0)
+  }
+})
+test('a rail does not snap the heading, and nitro release keeps momentum', () => {
+  const { tick } = driver(tunes[0], 81)
+  const v = tick(0, false, { angle: 1, offset: 10.3 })
+  assert.ok(v.angle > 0 && v.angle < 0.01)
+  assert.ok(v.along > 79 && v.along < 81)
+})

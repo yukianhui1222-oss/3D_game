@@ -2,6 +2,7 @@ import './style.css'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { point, near, yaw, clamp, length, Progress, tunes, modes } from './race.ts'
+import { Handling } from './handling.ts'
 import { loadGT3 } from './porsche.ts'
 import { car, paints } from './car.ts'
 import { drawAtlas } from './atlas.ts'
@@ -226,11 +227,10 @@ async function init() {
     ctx.restore()
   }
   const progress = new Progress()
+  const handling = new Handling()
   let angle = 0,
-    steer = 0,
     speed = 0,
     fuel = 100,
-    drift = false,
     boost = false,
     view = 0
   let elapsed = 0,
@@ -238,7 +238,6 @@ async function init() {
     caught = 0,
     penalty = 0,
     camAngle = 0,
-    penaltyWait = 0,
     miles = 0,
     warning = ''
   let menuTime = 0,
@@ -333,9 +332,10 @@ async function init() {
       p.set(gate.x, 0, gate.z)
       angle = camAngle = Math.atan2(to.dx, -to.dz)
     }
-    speed = steer = 0
+    speed = 0
+    handling.reset()
     porsche?.steerFront(0)
-    boost = drift = false
+    boost = false
     for (const e of hero.exhaust) e.visible = false
     chain.clear()
     trails.clear()
@@ -376,10 +376,10 @@ async function init() {
     $('map').classList.toggle('expandable', inCity())
     $('map').title = inCity() ? 'Pause and view district map' : ''
     show('pause', true)
-    progress.distance = progress.high = elapsed = caught = penalty = penaltyWait = miles = 0
+    progress.distance = progress.high = elapsed = caught = penalty = miles = 0
     fuel = 100
     clock = mode === 1 ? 0 : -3
-    boost = drift = false
+    boost = false
     warning = ''
     place(0)
     bots.forEach(({ model, b }, i) => {
@@ -531,38 +531,32 @@ async function init() {
       chime(audio, [before === 1 ? 880 : 440])
     if (clock < 0) return
     elapsed += fixed
-    penaltyWait -= fixed
     const cfg = tunes[tune],
       p = body.translation(),
       road = inCity() ? null : near(p.x, p.z)
     const throttle = key('KeyW', 'ArrowUp'),
       brake = key('KeyS', 'ArrowDown')
     const input = Number(key('KeyD', 'ArrowRight')) - Number(key('KeyA', 'ArrowLeft'))
-    steer += (input - steer) * fixed * 8
     const previousAngle = angle
-    const v = body.linvel()
-    const forward = v.x * Math.sin(angle) - v.z * Math.cos(angle)
-    drift = key('Space') && forward > 8
-    boost = key('ShiftLeft', 'ShiftRight') && fuel > 0.6 && forward > 3
-    const assist = road ? Math.sin(road.angle - angle) : 0
-    angle +=
-      fixed *
-      clamp(Math.abs(forward) * 0.26, 0, 1) *
-      (((forward < 0 ? -1 : 1) * steer * cfg.turn * (drift ? 1.95 : 1.48)) /
-        (1 + Math.abs(forward) * 0.011) +
-        (road && forward > 0 && !drift && Math.cos(road.angle - angle) > 0.55 ? 0.86 * assist : 0))
-    const sx = Math.sin(angle),
-      cz = Math.cos(angle)
-    let along = v.x * sx - v.z * cz,
-      side = v.x * cz + v.z * sx
-    const accel = throttle ? (along < 0 ? 29 : 15 * cfg.acc) : brake ? (along > 0 ? -28 : -9) : 0
-    along += (accel + (boost ? 23 : 0) - 0.0039 * along * Math.abs(along)) * fixed
-    if (!throttle && !brake && !boost) along *= 0.993
-    if (drift) along *= 0.996
-    along = clamp(along, -12, (boost ? 81 : 61) * cfg.boost)
-    side *= Math.exp(-(drift ? 2.5 : cfg.grip) * fixed)
-    fuel = clamp(fuel + fixed * (boost ? -28 : drift && Math.abs(side) > 3 ? 22 : 3), 0, 100)
-    body.setLinvel({ x: along * sx + side * cz, y: 0, z: -along * cz + side * sx }, true)
+    const motion = handling.step(
+      fixed,
+      cfg,
+      angle,
+      body.linvel(),
+      {
+        turn: input,
+        throttle,
+        brake,
+        handbrake: key('Space'),
+        nitro: key('ShiftLeft', 'ShiftRight') && fuel > 0.6,
+      },
+      road,
+    )
+    const { along, side, slip } = motion
+    angle = motion.angle
+    boost = motion.boost
+    fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? 22 : 3), 0, 100)
+    body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     bots.forEach((_, i) => tickBot(i))
     physics.step()
     const q = body.translation(),
@@ -575,7 +569,6 @@ async function init() {
     speed = Math.hypot(body.linvel().x, body.linvel().z)
     peak = Math.max(peak, Math.round(speed * 3.6))
     const impact = Math.hypot(along, side) - speed > 6
-    const slip = drift ? Math.abs(side) : 0
     const score = chain.update(fixed, slip, impact)
     if (impact && elapsed > impactUntil) {
       impactUntil = elapsed + 0.28
@@ -588,25 +581,21 @@ async function init() {
     if (!impact && (boost || slip > 3)) trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, gt)
     miles += speed * fixed
     hero.group.position.set(q.x, 0, q.z)
-    hero.group.rotation.set(0, -angle, steer * 0.024)
+    hero.group.rotation.set(0, -angle, clamp(handling.yawRate, -1.5, 1.5) * 0.021)
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
-    if (gt) porsche?.steerFront(steer)
+    if (gt) porsche?.steerFront(handling.steer)
     hero.wheels.forEach(
       (wheel, i) => (wheel.rotation.x -= (along * fixed) / (gt && i < 2 ? 0.352 : 0.37)),
     )
     warning =
       n && Math.cos(n.angle - angle) < -0.4
         ? 'WRONG WAY'
-        : drift && Math.abs(side) > 3
+        : slip > 3
           ? 'DRIFT + NITRO'
           : boost
             ? 'NITRO'
             : ''
-    if (n && Math.abs(n.offset) > 9.85 && penaltyWait < 0) {
-      angle += Math.sin(n.angle - angle) * 0.32
-      penaltyWait = 0.3
-    }
     if (mode === 0 && progress.finished) {
       // Resolve the reset time penalty against opponents yet to cross.
       for (const b of bots.slice(0, 4))
@@ -770,8 +759,8 @@ async function init() {
       camera.rotateY(narrow ? 0 : Math.atan(0.14 * camera.aspect))
       if (narrow) camera.rotateX(0.185)
     } else {
-      camAngle +=
-        Math.atan2(Math.sin(angle - camAngle), Math.cos(angle - camAngle)) * (1 - Math.exp(-dt * 6))
+      const followError = angle + handling.cameraOffset - camAngle
+      camAngle += Math.atan2(Math.sin(followError), Math.cos(followError)) * (1 - Math.exp(-dt * 6))
       const back = [7.8, 10.4, 1.4][view],
         up = [3.45, 5.9, 1.72][view]
       const a = view === 2 ? angle : camAngle

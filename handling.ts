@@ -1,0 +1,94 @@
+import { clamp, type tunes } from './race.ts'
+
+type Tune = (typeof tunes)[number]
+type Road = { angle: number; offset: number } | null
+type Controls = {
+  turn: number
+  throttle: boolean
+  brake: boolean
+  handbrake: boolean
+  nitro: boolean
+}
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
+function ramp(x: number) {
+  const t = clamp(x, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+// Use the velocity returned by Rapier each step so a collision also ends the slide naturally.
+export class Handling {
+  steer = 0
+  slide = 0
+  yawRate = 0
+  cameraOffset = 0
+  private recovery = 0
+
+  reset() {
+    this.steer = this.slide = this.yawRate = this.cameraOffset = this.recovery = 0
+  }
+
+  step(
+    dt: number,
+    cfg: Tune,
+    angle: number,
+    velocity: { x: number; z: number },
+    controls: Controls,
+    road: Road,
+  ) {
+    const { turn, throttle, brake, handbrake, nitro } = controls
+    const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
+    const lateral = velocity.x * Math.cos(angle) + velocity.z * Math.sin(angle)
+    const speed = Math.abs(forward)
+    const moving = clamp(speed * 0.26, 0, 1)
+    const slipAngle = Math.atan2(lateral, Math.max(forward, 4))
+    const countersteer = turn * slipAngle > 0.06 && forward > 0
+    this.steer += (turn - this.steer) * ease(countersteer ? 17 : 11, dt)
+
+    // Build rear slip only while cornering. Ease out more slowly than we enter.
+    const corner = ramp(Math.max(Math.abs(this.steer), Math.abs(slipAngle) * 2) / 0.55)
+    const target = handbrake ? ramp((forward - 6) / 7) * corner : 0
+    this.slide += (target - this.slide) * ease(target > this.slide ? 9 : 5.2, dt)
+    const blend = this.slide
+    const boost = nitro && forward > 3
+    const steering = (this.steer * cfg.turn * (1.48 + 0.49 * blend)) / (1 + speed * 0.011)
+    // Feed in road alignment progressively. Never snap the heading at the guardrail.
+    let assist = 0
+    let edgeAssist = 0
+    if (road) {
+      const error = road.angle - angle
+      const edge = ramp((Math.abs(road.offset) - 9.2) / 0.95)
+      if (forward > 0)
+        assist = Math.sin(error) * 0.86 * (1 - blend) * ramp((Math.cos(error) - 0.4) / 0.3)
+      // Also let a stopped car pull away from the rail when the driver accelerates.
+      if (forward > 0 || throttle) edgeAssist = Math.sin(error) * 1.2 * edge
+    }
+    const align = forward > 0 ? clamp(slipAngle, -0.6, 0.6) * (1 - target) * blend * 2.3 : 0
+    this.recovery += (align - this.recovery) * ease(16, dt)
+    const yawTarget = moving * (Math.sign(forward) * steering + assist + this.recovery) + edgeAssist
+    this.yawRate += (yawTarget - this.yawRate) * ease(countersteer ? 23 : 17, dt)
+    angle += this.yawRate * dt
+
+    const sx = Math.sin(angle),
+      cz = Math.cos(angle)
+    let along = velocity.x * sx - velocity.z * cz
+    let side = velocity.x * cz + velocity.z * sx
+    const accel = throttle ? (along < 0 ? 29 : 15 * cfg.acc) : brake ? (along > 0 ? -28 : -9) : 0
+    along += (accel + (boost ? 23 : 0) - 0.0039 * along * Math.abs(along)) * dt
+    if (!throttle && !brake && !boost) along *= Math.exp(-0.42 * dt)
+    along *= Math.exp(-0.13 * blend * dt)
+    // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
+    const grip = cfg.grip + (2.6 - cfg.grip) * blend
+    const remaining = side * Math.exp(-grip * dt)
+    if (along > 0)
+      along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
+    side = remaining
+    const limit = (boost ? 81 : 61) * cfg.boost
+    // Bleed off excess boost speed without cutting it in a single tick.
+    if (along > limit) along = Math.max(limit, Math.min(forward, along + (limit - along) * ease(2, dt)))
+    along = Math.max(-12, along)
+    const slip = along > 6 ? Math.abs(side) * blend : 0
+    // Bias the chase view towards travel while the rear steps out.
+    this.cameraOffset += (clamp(slipAngle, -0.6, 0.6) * blend * 0.42 - this.cameraOffset) * ease(7, dt)
+    return { angle, along, side, slip, boost, x: along * sx + side * cz, z: -along * cz + side * sx }
+  }
+}
