@@ -846,3 +846,204 @@ body:not(.play) #game canvas:active {
     display: none;
   }
 }
+#selectTrack,
+.course,
+.pickerHeader {
+  display: flex;
+  align-items: center;
+}
+#selectTrack {
+  width: 100%;
+  gap: 12px;
+  padding: 7px 12px;
+  margin: 0 0 16px;
+  background: #100e2cda;
+  border-color: #aea4e260;
+  text-align: left;
+}
+#selectTrack:hover {
+  border-color: var(--aqua);
+}
+#previewTrack {
+  width: 54px;
+  height: 45px;
+}
+#selectTrack b,
+.course b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.12;
+}
+#trackType,
+.pickLabel,
+.course small {
+  letter-spacing: 0.07em;
+  font-size: 13px;
+}
+#trackType {
+  color: #cfcae8;
+}
+.pickLabel {
+  margin-left: auto;
+  color: var(--aqua);
+}
+#picker {
+  background: linear-gradient(140deg, #201943, #090820);
+  color: white;
+  border: 1px solid #9186c780;
+  border-radius: 18px;
+  width: min(820px, 93vw);
+  padding: clamp(14px, 3vw, 32px);
+  max-height: 90dvh;
+  box-shadow: 0 20px 65px #040219ad;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#picker::backdrop {
+  background: #030316bf;
+  backdrop-filter: blur(9px);
+}
+.pickerHeader {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+#pickerTitle {
+  margin: 0;
+  font-size: clamp(19px, 3vw, 30px);
+  letter-spacing: -0.03em;
+}
+#closePicker {
+  width: 40px;
+  height: 40px;
+  font-size: 28px;
+}
+#tracks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  touch-action: pan-y;
+}
+.course {
+  --accent: var(--aqua);
+  background: #171339;
+  text-align: left;
+  gap: 15px;
+  padding: 14px;
+  min-height: 115px;
+  touch-action: pan-y;
+  border-radius: 10px;
+  border-color: #938dda45;
+}
+.course:first-child {
+  grid-column: 1/-1;
+  min-height: 90px;
+}
+.course canvas {
+  width: 29%;
+  max-width: 110px;
+  filter: drop-shadow(0 0 8px #64ffe540);
+}
+.course:first-child canvas {
+  max-height: 74px;
+  width: 89px;
+}
+.course b {
+  font-size: 23px;
+  margin: 3px 0 5px;
+}
+.course small {
+  color: var(--accent);
+}
+.course span span {
+  font-size: 15px;
+  line-height: 1.15;
+  display: block;
+  color: #d6d1ed;
+}
+.course[aria-pressed='true'],
+.course:hover {
+  border-color: var(--accent);
+  background: #27204c;
+}
+.course[aria-pressed='true'] {
+  box-shadow: inset 4px 0 var(--accent);
+}
+.course:focus-visible {
+  outline-offset: 1px;
+  outline-width: 1px;
+}
+@media (max-width: 710px) {
+  #tracks {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .course,
+  .course:first-child {
+    min-height: 76px;
+    padding: 8px 12px;
+  }
+  .course canvas,
+  .course:first-child canvas {
+    width: 68px;
+  }
+  .course b {
+    font-size: 20px;
+  }
+  .course span span {
+    font-size: 14px;
+  }
+}
+@media (max-height: 740px), (max-aspect-ratio: 111/100) {
+  #selectTrack {
+    padding: 4px 8px;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  #previewTrack {
+    width: 43px;
+    height: 36px;
+  }
+  #selectTrack b {
+    font-size: 17px;
+  }
+  #trackType,
+  .pickLabel {
+    font-size: 11px;
+  }
+  #ticks {
+    margin: 7px 0 11px;
+  }
+}
+@media (max-height: 590px) {
+  #menu {
+    top: 55%;
+  }
+  #menu h1 {
+    font-size: 11vh;
+    margin: 0 0 2vh;
+  }
+  #menu .modes button {
+    height: 36px;
+  }
+  #menu .modes b {
+    font-size: 18px;
+  }
+  #menu .modes small {
+    font-size: 11px;
+  }
+  #menu #ticks {
+    margin: 5px 0;
+  }
+  #menu #selectTrack {
+    margin-bottom: 6px;
+  }
+}
+@media (max-aspect-ratio: 111/100) and (max-height: 760px) {
+  #menu h1 {
+    font-size: min(13vw, 6.8vh);
+    margin: 8px 0 10px;
+  }
+  #menu #record {
+    margin-top: 1px;
+  }
+}

@@ -1,7 +1,7 @@
 import './style.css'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
-import { point, near, yaw, clamp, length, Progress, tunes, modes } from './race.ts'
+import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { loadGT3 } from './porsche.ts'
 import { car, paints } from './car.ts'
@@ -67,7 +67,10 @@ async function init() {
   $('game').append(renderer.domElement)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.09, 850)
-  const { sky, wallPositions, buildings, environment, openCity } = buildWorld(scene)
+  let choice = clamp(get('course') | 0, 0, circuits.length - 1)
+  let course = circuits[choice]
+  let world = buildWorld(scene, course)
+  const progress = new Progress(course)
   const gates = makeGates(scene),
     trails = makeTrails(scene)
   const inCity = () => mode === 1 || mode === 3
@@ -98,16 +101,20 @@ async function init() {
   const physics = new R.World({ x: 0, y: 0, z: 0 })
   const fixed = 1 / 60
   physics.timestep = fixed
-  const barrier = physics.createRigidBody(R.RigidBodyDesc.fixed())
-  for (const p of wallPositions)
-    physics.createCollider(
-      R.ColliderDesc.ball(1.17).setTranslation(p.x, 0, p.z).setRestitution(0.05),
-      barrier,
-    )
-  const blocks = physics.createRigidBody(R.RigidBodyDesc.fixed())
-  for (const { x, z, w, d } of buildings)
-    physics.createCollider(R.ColliderDesc.cuboid(w / 2, 2, d / 2).setTranslation(x, 0, z), blocks)
-  blocks.setEnabled(false)
+  function createWalls() {
+    const barrier = physics.createRigidBody(R.RigidBodyDesc.fixed())
+    for (const p of world.wallPositions)
+      physics.createCollider(
+        R.ColliderDesc.ball(1.17).setTranslation(p.x, 0, p.z).setRestitution(0.05),
+        barrier,
+      )
+    const blocks = physics.createRigidBody(R.RigidBodyDesc.fixed())
+    for (const { x, z, w, d } of world.buildings)
+      physics.createCollider(R.ColliderDesc.cuboid(w / 2, 2, d / 2).setTranslation(x, 0, z), blocks)
+    blocks.setEnabled(false)
+    return { barrier, blocks }
+  }
+  let walls = createWalls()
   const body = physics.createRigidBody(R.RigidBodyDesc.dynamic().lockRotations().setCcdEnabled(true))
   body.setEnabledTranslations(true, false, true, true)
   physics.createCollider(R.ColliderDesc.ball(1.16).setFriction(0.03), body)
@@ -158,9 +165,61 @@ async function init() {
   })
   const map = $('map') as HTMLCanvasElement,
     ctx = map.getContext('2d')!
-  const track = new Path2D()
-  const xy = (p: { x: number; z: number }) => [50 + p.x * 0.45, 157 + p.z * 0.45] as const
-  for (let i = 0; i <= 270; i++) track.lineTo(...xy(point((i * length) / 270)))
+  const outlines = circuits.map((c) => {
+    const path = new Path2D()
+    for (let i = 0; i < c.count; i += 3) path.lineTo(...c.project(c.samples[i]))
+    path.closePath()
+    return path
+  })
+  function outline(c: typeof course, canvas: HTMLCanvasElement) {
+    const pen = canvas.getContext('2d')!
+    pen.clearRect(0, 0, 360, 300)
+    pen.lineJoin = 'round'
+    pen.lineWidth = 10
+    pen.strokeStyle = c.colors[0]
+    pen.stroke(outlines[circuits.indexOf(c)])
+    const [x, z] = c.project(c.samples[0])
+    pen.fillStyle = 'white'
+    pen.fillRect(x - 13, z - 6, 26, 12)
+  }
+  function loadCourse() {
+    const next = circuits[inCity() ? 0 : choice]
+    if (next === course) return
+    physics.removeRigidBody(walls.barrier)
+    physics.removeRigidBody(walls.blocks)
+    world.dispose()
+    course = next
+    progress.course = course
+    world = buildWorld(scene, course)
+    walls = createWalls()
+  }
+  const picker = $('picker') as HTMLDialogElement
+  const picks = circuits.map((c, i) => {
+    const button = document.createElement('button')
+    button.className = 'course'
+    button.innerHTML =
+      '<canvas width="360" height="300"></canvas><span><small></small><b></b><span></span></span>'
+    outline(c, button.querySelector('canvas')!)
+    button.style.setProperty('--accent', c.colors[0])
+    button.querySelector('small')!.textContent =
+      c.style.toUpperCase() + '  /  ' + (c.length / 1000).toFixed(2) + ' KM'
+    button.querySelector('b')!.textContent = c.name
+    button.querySelector('span span')!.textContent = c.description
+    button.onclick = () => {
+      choice = i
+      set('course', choice)
+      picker.close()
+      menu()
+    }
+    $('tracks').append(button)
+    return button
+  })
+  $('selectTrack').onclick = () => {
+    picks.forEach((button, i) => button.setAttribute('aria-pressed', String(i === choice)))
+    picker.showModal()
+    picks[choice].focus()
+  }
+  $('closePicker').onclick = () => picker.close()
   function minimap() {
     ctx.clearRect(0, 0, 360, 300)
     const pos = hero.group.position
@@ -168,7 +227,7 @@ async function init() {
       ctx.fillStyle = '#080821b8'
       ctx.fillRect(0, 0, 360, 300)
       ctx.fillStyle = '#8e8ac8'
-      for (const { x, z, w, d } of buildings) {
+      for (const { x, z, w, d } of world.buildings) {
         if (Math.abs(x - pos.x) < 120 + w / 2 && Math.abs(z - pos.z) < 100 + d / 2)
           ctx.fillRect(
             180 + (x - pos.x - w / 2) * 1.5,
@@ -195,23 +254,24 @@ async function init() {
       ctx.lineJoin = 'round'
       ctx.strokeStyle = '#0b0b27'
       ctx.lineWidth = 20
-      ctx.stroke(track)
-      ctx.strokeStyle = '#b7b6f9'
+      ctx.stroke(outlines[choice])
+      ctx.strokeStyle = course.colors[0]
       ctx.lineWidth = 7
-      ctx.stroke(track)
+      ctx.stroke(outlines[choice])
       ctx.fillStyle = '#fff'
-      ctx.fillRect(36, 154, 28, 6)
+      const [x, z] = course.project(course.samples[0])
+      ctx.fillRect(x - 14, z - 3, 28, 6)
       for (const bot of bots)
         if (bot.model.group.visible) {
           ctx.beginPath()
-          ctx.arc(...xy(bot.model.group.position), 9, 0, Math.PI * 2)
+          ctx.arc(...course.project(bot.model.group.position), 9, 0, Math.PI * 2)
           ctx.fillStyle = mode === 2 ? '#ff3079' : '#ffbd43'
           ctx.fill()
         }
     }
     ctx.save()
     if (inCity()) ctx.translate(180, 150)
-    else ctx.translate(...xy(pos))
+    else ctx.translate(...course.project(pos))
     ctx.rotate(angle)
     ctx.fillStyle = '#4bfffc'
     ctx.strokeStyle = '#110921'
@@ -226,7 +286,6 @@ async function init() {
     ctx.stroke()
     ctx.restore()
   }
-  const progress = new Progress()
   const handling = new Handling()
   let angle = 0,
     speed = 0,
@@ -242,9 +301,16 @@ async function init() {
     warning = ''
   let menuTime = 0,
     accumulator = 0
-  const recordKey = () => ['circuit', 'cruise', 'chase', 'relay'][mode]
+  const recordKey = () =>
+    ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
   function menu() {
-    openCity(false)
+    loadCourse()
+    world.openCity(false)
+    show('selectTrack', !inCity())
+    text('trackName', course.name)
+    text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(2) + ' KM')
+    text('location', course.name.toUpperCase())
+    outline(course, $('previewTrack') as HTMLCanvasElement)
     gates(-2)
     trails.clear()
     state = 'menu'
@@ -324,8 +390,8 @@ async function init() {
     menu()
   }
   function place(d: number) {
-    const p = point(d)
-    angle = camAngle = yaw(d)
+    const p = course.point(d)
+    angle = camAngle = course.yaw(d)
     if (mode === 3 && relay.index > 0) {
       const gate = route[relay.index - 1],
         to = relay.target
@@ -363,10 +429,10 @@ async function init() {
     relay = new Relay()
     chain = new DriftChain()
     feedbackUntil = impactUntil = peak = 0
-    openCity(inCity())
+    world.openCity(inCity())
     gates(mode === 3 ? 0 : mode === 1 ? -1 : -2)
-    blocks.setEnabled(inCity())
-    barrier.setEnabled(!inCity())
+    walls.blocks.setEnabled(inCity())
+    walls.barrier.setEnabled(!inCity())
     accumulator = 0
     state = 'drive'
     keys.clear()
@@ -389,9 +455,9 @@ async function init() {
       bot.d = i < 4 ? 9 + Math.floor(i / 2) * 10 : -22 - (i - 4) * 11
       bot.side = i % 2 ? -3.8 : 3.8
       bot.pace = bot.finish = 0
-      const p = point(bot.d, bot.side)
+      const p = course.point(bot.d, bot.side)
       model.group.position.copy(p)
-      model.group.rotation.y = -yaw(bot.d)
+      model.group.rotation.y = -course.yaw(bot.d)
       b.setTranslation(p, true)
       b.setNextKinematicTranslation(p)
     })
@@ -423,7 +489,7 @@ async function init() {
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
     text('detail', msg + '\n' + results.join('  ·  '))
     text('again', end ? 'RACE AGAIN' : 'RESUME')
-    text('tag', modes[mode].toUpperCase())
+    text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('reset', !end)
     $('again').focus({ preventScroll: true })
   }
@@ -491,9 +557,13 @@ async function init() {
     const bot = bots[i]
     if (!bot.model.group.visible) return
     const police = i >= 4
-    const bend = Math.abs(Math.sin(yaw(bot.d + 44) - yaw(bot.d)))
+    const bend = police ? 0 : course.bend(bot.d)
     const gap = progress.distance - bot.d
-    const desired = police ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64) : 41 + i * 2.1 - bend * 18
+    const desired = police
+      ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64)
+      : course.id === 'bay'
+        ? 41 + i * 2.1 - bend * 18
+        : 53 + i * 2 - bend * 29
     bot.pace += clamp(desired - bot.pace, -(police ? 28 : 17) * fixed, (police ? 24 : 11) * fixed)
     if (!police) {
       bots.slice(0, 4).forEach((other) => {
@@ -502,15 +572,19 @@ async function init() {
       })
     }
     bot.d += bot.pace * fixed
-    if (bot.d >= length * 2 && !bot.finish) bot.finish = elapsed
+    if (bot.d >= course.length * 2 && !bot.finish) bot.finish = elapsed
     const side = police
-      ? clamp(near(hero.group.position.x, hero.group.position.z).offset + (i === 4 ? -2.1 : 2.1), -9, 9)
+      ? clamp(
+          course.near(hero.group.position.x, hero.group.position.z).offset + (i === 4 ? -2.1 : 2.1),
+          -9,
+          9,
+        )
       : Math.sin(bot.d * 0.015) * 1.4 + (i % 2 ? -3.8 : 3.8)
     bot.side += (side - bot.side) * fixed * 3
-    const p = point(bot.d, bot.side)
+    const p = course.point(bot.d, bot.side)
     bot.b.setNextKinematicTranslation(p)
     bot.model.group.position.copy(p)
-    bot.model.group.rotation.y = -yaw(bot.d)
+    bot.model.group.rotation.y = -course.yaw(bot.d)
     for (const wheel of bot.model.wheels) wheel.rotation.x -= (bot.pace * fixed) / 0.37
     if (police) {
       bot.model.red.color.setHex(Math.sin(elapsed * 14) > 0 ? 0xff1240 : 0x65001e)
@@ -533,7 +607,7 @@ async function init() {
     elapsed += fixed
     const cfg = tunes[tune],
       p = body.translation(),
-      road = inCity() ? null : near(p.x, p.z)
+      road = inCity() ? null : course.near(p.x, p.z)
     const throttle = key('KeyW', 'ArrowUp'),
       brake = key('KeyS', 'ArrowDown')
     const input = Number(key('KeyD', 'ArrowRight')) - Number(key('KeyA', 'ArrowLeft'))
@@ -560,7 +634,7 @@ async function init() {
     bots.forEach((_, i) => tickBot(i))
     physics.step()
     const q = body.translation(),
-      n = inCity() ? null : near(q.x, q.z)
+      n = inCity() ? null : course.near(q.x, q.z)
     if ((n && Math.abs(n.offset) > 12) || !Number.isFinite(q.x + q.z)) {
       reset()
       return
@@ -599,7 +673,8 @@ async function init() {
     if (mode === 0 && progress.finished) {
       // Resolve the reset time penalty against opponents yet to cross.
       for (const b of bots.slice(0, 4))
-        if (!b.finish && penalty > 0) b.finish = elapsed + (length * 2 - b.d) / Math.max(1, b.pace)
+        if (!b.finish && penalty > 0)
+          b.finish = elapsed + (course.length * 2 - b.d) / Math.max(1, b.pace)
       const total = elapsed + penalty,
         record = get(recordKey())
       if (!record || total < record) set(recordKey(), total)
@@ -784,8 +859,8 @@ async function init() {
       camera.fov += ((boost ? 79 : 61 + speed * 0.11) - camera.fov) * (1 - Math.exp(-dt * 5))
       camera.updateProjectionMatrix()
     }
-    sky.position.copy(camera.position)
-    environment(weather, state === 'menu' ? menuTime * 5 : elapsed, hero.group.position)
+    world.sky.position.copy(camera.position)
+    world.environment(weather, state === 'menu' ? menuTime * 5 : elapsed, hero.group.position)
   }
   let last = performance.now()
   function loop(now: number) {

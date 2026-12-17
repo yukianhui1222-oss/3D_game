@@ -30,7 +30,7 @@
       </div>
     </header>
     <main id="menu">
-      <div class="kicker"><i></i> BAY CITY <span>///</span> MIDNIGHT SERIES</div>
+      <div class="kicker"><i></i> <b id="location">BAY CITY</b> <span>///</span> MIDNIGHT SERIES</div>
       <h1>NEON<br /><em>RUSH</em></h1>
       <div class="modes">
         <button id="prev" aria-label="Previous mode">‹</button>
@@ -40,9 +40,21 @@
         <button id="next" aria-label="Next mode">›</button>
       </div>
       <div id="ticks"><i></i><i></i><i></i><i></i></div>
+      <button id="selectTrack" aria-haspopup="dialog" title="Choose track" hidden>
+        <canvas id="previewTrack" width="360" height="300"></canvas>
+        <span><b id="trackName"></b><small id="trackType"></small></span>
+        <span class="pickLabel">TRACK ›</span>
+      </button>
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>
+    <dialog id="picker" aria-labelledby="pickerTitle">
+      <div class="pickerHeader">
+        <h2 id="pickerTitle">Choose track</h2>
+        <button id="closePicker" aria-label="Close track selection">×</button>
+      </div>
+      <div id="tracks"></div>
+    </dialog>
     <aside id="garage">
       <button id="vehicle" disabled title="Switch car · Drag the car to rotate">
         <span id="carNumber">GARAGE</span><strong id="carName">Loading…</strong>

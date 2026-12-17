@@ -1,31 +1,75 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { point, near, delta, length, Progress } from './race.ts'
-test('track projection across bends, both edges and starting seam', () => {
-  for (let d = 0; d < length; d += 0.7)
-    for (const side of [-11, 0, 11]) {
-      const { x, z } = point(d, side),
-        n = near(x, z)
-      assert.ok(Math.abs(delta(n.d, d)) < 0.25)
-      assert.ok(Math.abs(n.offset - side) < 0.08)
+import { circuits, Progress } from './race.ts'
+for (const course of circuits) {
+  const { point, near, delta, length } = course
+  test(course.name + ' projects both edges and fits on the minimap', () => {
+    assert.ok(Math.abs(course.yaw(0)) < 0.001)
+    for (const p of course.samples) {
+      const [x, y] = course.project(p)
+      assert.ok(x >= 25 && x <= 335 && y >= 25 && y <= 275)
     }
-})
-test('no lap for reversing, teleport or resetting, then 2 valid laps', () => {
-  const r = new Progress()
-  for (let i = 0; i < 100; i++) {
-    r.update(length - 1)
-    r.update(1)
+    for (let d = 0; d < length; d += 1.3)
+      for (const side of [-11, 0, 11]) {
+        const { x, z } = point(d, side),
+          n = near(x, z)
+        assert.ok(Math.abs(delta(n.d, d)) < 0.25)
+        assert.ok(Math.abs(n.offset - side) < 0.08)
+      }
+  })
+  test(course.name + ' completes two projected laps at racing speed', () => {
+    const r = new Progress(course)
+    const speed = 60,
+      hz = 60
+    const finishTick = Math.ceil((2 * length * hz) / speed)
+    for (let tick = 1; tick <= finishTick; tick++) {
+      const d = (tick * speed) / hz
+      const p = point(d, 5 * Math.sin(d / 55))
+      r.update(near(p.x, p.z).d)
+      assert.ok(Math.abs(r.distance - d) < 0.25)
+      assert.equal(r.finished, tick === finishTick)
+    }
+    assert.equal(r.lap, 2)
+  })
+  test(course.name + ' rejects shortcuts and finishes after two laps', () => {
+    const r = new Progress(course)
+    for (let i = 0; i < 100; i++) {
+      r.update(length - 1)
+      r.update(1)
+    }
+    r.update(length * 0.4)
+    assert.equal(r.lap, 1)
+    assert.equal(r.distance, 1)
+    for (let d = 2; d < length + 80; d++) r.update(d)
+    assert.equal(r.lap, 2)
+    r.reset()
+    assert.equal(r.distance, r.checkpoint)
+    assert.ok(!r.finished)
+    for (let d = r.distance; d < length * 2 + 2; d++) r.update(d)
+    assert.ok(r.finished)
+  })
+}
+
+test('sprint layouts have extended straights and technical layouts alternate turns', () => {
+  for (const c of circuits.slice(1)) {
+    let straight = 0,
+      longest = 0,
+      last = 0,
+      changes = 0
+    for (let d = 0; d < c.length; d += 5) {
+      const bend = Math.sin(c.yaw(d + 5) - c.yaw(d))
+      if (Math.abs(bend) < 0.001) {
+        straight += 5
+        longest = Math.max(longest, straight)
+      } else {
+        if (last && Math.sign(bend) !== last) changes++
+        last = Math.sign(bend)
+        straight = 0
+      }
+    }
+    if (c.id === 'port' || c.id === 'velocity') assert.ok(longest >= 900, c.name)
+    else assert.ok(changes >= 7, c.name)
   }
-  r.update(length * 0.4)
-  assert.equal(r.lap, 1)
-  assert.equal(r.distance, 1)
-  for (let d = 2; d < length + 80; d++) r.update(d)
-  assert.equal(r.lap, 2)
-  r.reset()
-  assert.equal(r.distance, r.checkpoint)
-  assert.ok(!r.finished)
-  for (let d = r.distance; d < length * 2 + 2; d++) r.update(d)
-  assert.ok(r.finished)
 })
 import { Relay, route, extension, relayTime, DriftChain, crosses } from './challenges.ts'
 test('relay requires ordered gates, adds time exactly once and stops at the finish', () => {
