@@ -16,6 +16,13 @@
     <header>
       <div class="brand"><b class="slashes"></b> NR <span>/</span><small>ARCADE</small></div>
       <div class="tools">
+        <button id="editKeys" aria-label="Key bindings" aria-haspopup="dialog" title="Key bindings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="1" y="5" width="22" height="14" rx="2" />
+            <path d="M5 9h.1M9 9h.1M13 9h.1M17 9h.1M5 12h.1M9 12h.1M13 12h.1M17 12h.1M8 15h8" />
+          </svg>
+          <span>Keys</span>
+        </button>
         <button id="sound" aria-label="Sound" aria-pressed="false" title="Toggle sound">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l6-5v16l-6-5H3z" />
@@ -54,6 +61,18 @@
         <button id="closePicker" aria-label="Close track selection">×</button>
       </div>
       <div id="tracks"></div>
+    </dialog>
+    <dialog id="controls" aria-labelledby="keysTitle">
+      <div class="pickerHeader">
+        <h2 id="keysTitle">Key bindings</h2>
+        <button id="closeKeys" aria-label="Cancel changes" title="Cancel changes">×</button>
+      </div>
+      <div id="bindings"><small>Action</small><small>Primary</small><small>Alternate</small></div>
+      <div id="keyHint" role="status"></div>
+      <div class="keyActions">
+        <button id="defaultKeys">Restore defaults</button>
+        <button id="applyKeys">Save changes</button>
+      </div>
     </dialog>
     <aside id="garage">
       <button id="vehicle" disabled title="Switch car · Drag the car to rotate">
@@ -96,10 +115,10 @@
         </div>
       </div>
       <div id="touch">
-        <div><button data-code="KeyA">◀</button><button data-code="KeyD">▶</button></div>
+        <div><button data-action="left">◀</button><button data-action="right">▶</button></div>
         <div>
-          <button data-code="Space">DRIFT</button><button data-code="ShiftLeft">N₂O</button
-          ><button data-code="KeyS">▼</button><button data-code="KeyW">▲</button>
+          <button data-action="drift">DRIFT</button><button data-action="nitro">N₂O</button
+          ><button data-action="brake">▼</button><button data-action="throttle">▲</button>
         </div>
       </div>
     </div>
@@ -112,6 +131,12 @@
         <small id="tag">NEON RUSH</small>
         <h2 id="title"></h2>
         <p id="detail"></p>
+        <button
+          id="pauseKeys"
+          aria-label="Key bindings"
+          aria-haspopup="dialog"
+          title="Key bindings"
+        ></button>
         <button class="primary" id="again">RESUME</button><button id="reset">Restart</button
         ><button id="home">Main menu</button>
       </section>

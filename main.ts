@@ -1,4 +1,5 @@
 import './style.css'
+import { controls } from './controls.ts'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
@@ -33,8 +34,8 @@ const set = (key: string, value: number) => {
     /* private browsing */
   }
 }
-const keys = new Set<string>()
-const key = (...codes: string[]) => codes.some((c) => keys.has(c))
+const keys = controls()
+const key = keys.down
 let mode = 0,
   paint = clamp(get('paint') | 0, 0, paints.length - 1),
   tune = clamp(get('tune') | 0, 0, 2)
@@ -491,6 +492,7 @@ async function init() {
     text('again', end ? 'RACE AGAIN' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('reset', !end)
+    show('pauseKeys', !end)
     $('again').focus({ preventScroll: true })
   }
   function pause() {
@@ -502,7 +504,7 @@ async function init() {
           'Gold marks unvisited traps. Pink marks your car.',
           'Keep patrols 14 m away for 60 seconds.',
           'Follow the arrow · +9s per gate · Reset costs 2s',
-        ][mode] + '\nSpace to drift · Shift for nitro · C camera · R reset',
+        ][mode],
       )
   }
   function resume() {
@@ -524,35 +526,18 @@ async function init() {
   $('reset').onclick = start
   $('again').onclick = () => (state === 'over' ? start() : resume())
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && !e.repeat) {
+    if (state !== 'drive' && state !== 'paused') return
+    const action = keys.press(e, state === 'paused')
+    if (action === 'pause') {
       if (state === 'paused') resume()
       else pause()
-      return
-    }
-    if (state !== 'drive') return
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
-    keys.add(e.code)
-    if (!e.repeat && e.code === 'KeyC') switchCamera()
-    if (!e.repeat && e.code === 'KeyR') reset()
+    } else if (action === 'camera') switchCamera()
+    else if (action === 'reset') reset()
   })
-  addEventListener('keyup', (e) => keys.delete(e.code))
   addEventListener('blur', pause)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
   })
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-code]')) {
-    const code = btn.dataset.code!
-    btn.onpointerdown = (e) => {
-      btn.setPointerCapture(e.pointerId)
-      keys.add(code)
-      btn.classList.add('pressed')
-    }
-    btn.onlostpointercapture = () => {
-      keys.delete(code)
-      btn.classList.remove('pressed')
-    }
-    btn.oncontextmenu = (e) => e.preventDefault()
-  }
   function tickBot(i: number) {
     const bot = bots[i]
     if (!bot.model.group.visible) return
@@ -608,9 +593,9 @@ async function init() {
     const cfg = tunes[tune],
       p = body.translation(),
       road = inCity() ? null : course.near(p.x, p.z)
-    const throttle = key('KeyW', 'ArrowUp'),
-      brake = key('KeyS', 'ArrowDown')
-    const input = Number(key('KeyD', 'ArrowRight')) - Number(key('KeyA', 'ArrowLeft'))
+    const throttle = key('throttle'),
+      brake = key('brake')
+    const input = Number(key('right')) - Number(key('left'))
     const previousAngle = angle
     const motion = handling.step(
       fixed,
@@ -621,8 +606,8 @@ async function init() {
         turn: input,
         throttle,
         brake,
-        handbrake: key('Space'),
-        nitro: key('ShiftLeft', 'ShiftRight') && fuel > 0.6,
+        handbrake: key('drift'),
+        nitro: key('nitro') && fuel > 0.6,
       },
       road,
     )

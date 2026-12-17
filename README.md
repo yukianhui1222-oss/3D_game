@@ -38,6 +38,12 @@ The compressed `gt3rs.glb` includes the exterior and seven textures from the sup
 
 ## Controls
 
+Open **Keys** in the garage or click the key hints while paused. Select a primary or alternate slot and press a key. Press Esc to cancel capture, or Delete to clear an alternate. A key already in use swaps with the old binding when both actions can keep a primary key. Esc always pauses or resumes the race. Add a second pause key if desired.
+
+Choose **Save changes** to apply the layout across all modes in this browser. Closing the panel discards edits. **Restore defaults** resets the draft. Touch controls are independent.
+
+Default keyboard layout
+
 | Input | Action |
 | --- | --- |
 | W / ↑ | Accelerate |
