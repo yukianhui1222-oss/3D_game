@@ -79,9 +79,18 @@ export function makeTrails(scene: T.Scene) {
     jet: false,
   }))
   let cursor = 0
-  function emit(x: number, z: number, a: number, nx: number, nz: number, na: number, jet: boolean) {
-    const offset = jet ? 0.72 : 1,
-      back = jet ? 2.34 : 1.45
+  function emit(
+    x: number,
+    z: number,
+    a: number,
+    nx: number,
+    nz: number,
+    na: number,
+    jet: boolean,
+    gt: boolean,
+  ) {
+    const offset = gt ? (jet ? 0.065 : 0.787) : jet ? 0.72 : 1,
+      back = gt ? (jet ? 2.34 : 1.21) : jet ? 2.34 : 1.45
     for (const s of [-1, 1]) {
       const ax = x - back * Math.sin(a) + s * offset * Math.cos(a),
         az = z + back * Math.cos(a) + s * offset * Math.sin(a)

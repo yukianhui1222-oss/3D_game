@@ -166,6 +166,18 @@ export function car(color: string, police = false) {
     const geometries = parts.map((g) => (g.index ? g.toNonIndexed() : g).deleteAttribute('uv'))
     group.add(new T.Mesh(mergeGeometries(geometries), m))
   }
+  group.add(groundShadow())
+  const exhaust = [-1, 1].map((s) => {
+    const jet = glow('#36dbff', 1.35, 1.25)
+    jet.position.set(s * 0.73, 0.32, 2.6)
+    group.add(jet)
+    jet.visible = false
+    return jet
+  })
+  return { group, paint, wheels, red, cyan, exhaust }
+}
+
+export function groundShadow() {
   const mask = document.createElement('canvas')
   mask.width = 128
   mask.height = 256
@@ -183,13 +195,5 @@ export function car(color: string, police = false) {
   )
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.025
-  group.add(shadow)
-  const exhaust = [-1, 1].map((s) => {
-    const jet = glow('#36dbff', 1.35, 1.25)
-    jet.position.set(s * 0.73, 0.32, 2.6)
-    group.add(jet)
-    jet.visible = false
-    return jet
-  })
-  return { group, paint, wheels, red, cyan, exhaust }
+  return shadow
 }

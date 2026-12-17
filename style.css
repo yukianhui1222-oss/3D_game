@@ -762,3 +762,87 @@ section button {
     display: none;
   }
 }
+body:not(.play) #game canvas {
+  cursor: grab;
+}
+body:not(.play) #game canvas:active {
+  cursor: grabbing;
+}
+#garage #vehicle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: max-content;
+  position: fixed;
+  right: 0;
+  bottom: calc(4vh + 55px);
+  border: 1px solid #8384ae66;
+  background: #0b0a24dc;
+  min-height: 42px;
+  padding: 7px 15px;
+  letter-spacing: 0.03em;
+  box-shadow: 0 6px 20px #08071333;
+}
+#garage #vehicle:hover {
+  border-color: var(--aqua);
+}
+#vehicle strong {
+  font:
+    700 20px Rajdhani,
+    sans-serif;
+}
+#carNumber {
+  color: var(--aqua);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+#vehicle svg {
+  width: 19px;
+  color: var(--aqua);
+}
+@media (min-aspect-ratio: 111/100) {
+  #garage #vehicle {
+    bottom: auto;
+    top: 4vh;
+    right: calc(4vw + 100px);
+  }
+}
+@media (max-aspect-ratio: 111/100) {
+  #garage #vehicle {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 10px;
+  }
+  #vehicle strong {
+    font-size: 17px;
+  }
+}
+@media (max-height: 590px) and (min-aspect-ratio: 111/100) {
+  #garage #vehicle {
+    top: 2vh;
+    min-height: 32px;
+    padding: 3px 10px;
+  }
+  #vehicle strong {
+    font-size: 16px;
+  }
+}
+@media (max-width: 575px) and (max-height: 590px) {
+  .brand {
+    visibility: hidden;
+  }
+  #garage #vehicle {
+    left: 3vw;
+    right: auto;
+    transform: none;
+    top: 2vh;
+    bottom: auto;
+    min-height: 32px;
+    padding: 3px 9px;
+  }
+  #carNumber {
+    display: none;
+  }
+}

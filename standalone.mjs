@@ -4,6 +4,7 @@ import { join, dirname } from 'node:path'
 const licenses = ['three', '@fontsource/orbitron', '@fontsource/rajdhani'].map(
   (pkg) => pkg + '\n' + readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'),
 )
+licenses.push('Meshoptimizer\n' + readFileSync('node_modules/meshoptimizer/LICENSE.md', 'utf8'))
 licenses.push('Rapier 3D\n' + readFileSync('Apache-2.0.txt', 'utf8'))
 const notice = '<!--\n' + licenses.join('\n\n').replaceAll('--', '- -') + '\n-->'
 const html = readFileSync('dist/index.html', 'utf8') + '\n' + notice

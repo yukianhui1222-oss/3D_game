@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Neon Rush. A 3D arcade racer in Bay City.",
   "scripts": {
-    "test": "node --experimental-strip-types --test race.test.mjs",
+    "test": "node --experimental-strip-types --test race.test.mjs gt3.test.mjs",
     "dev": "vite",
     "build": "tsc && vite build --base=./ && node standalone.mjs",
     "preview": "vite preview"
@@ -25,7 +25,10 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
     "@types/three": "^0.180.0",
+    "meshoptimizer": "^0.22.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
   },

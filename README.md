@@ -1,6 +1,6 @@
 # Neon Rush — Midnight Circuit
 
-A single-player 3D arcade racer set in Bay City. Cars, towers, road markings and the sky are generated in the browser with Three.js. Rapier handles collisions at a fixed 60 Hz.
+A single-player 3D arcade racer set in Bay City. The original arcade cars, towers, road markings and the sky are generated in the browser with Three.js. Rapier handles collisions at a fixed 60 Hz.
 
 ## Play
 
@@ -17,6 +17,12 @@ Open the local URL printed by Vite. Use the arrows either side of the mode name,
 - **Free drive** — Find eight speed traps and beat your best speed at each one. Pause or tap the mini-map to see the district and your records in km/h. Unvisited traps are gold.
 - **Neon relay** — Reach eight gates in order. Start with 12 seconds. Each intermediate gate adds 9 seconds and restores up to 32% nitro. Resetting returns you to the previous gate, costs 2 seconds and adds that penalty to your final time. The arrow points toward the next gate and the label previews the turn there.
 - **Hot pursuit** — Escape two patrols for 60 seconds. Stay at least 14 metres away to reduce the bust meter. Resetting adds 20 percentage points.
+
+## Garage
+
+The 2023 Porsche 911 GT3 RS is selected on first launch. Press the model name to switch to the original NR Street R. Drag across the car to orbit the camera. Paint and vehicle selections are saved locally. Both cars use the same arcade handling presets in all four modes.
+
+The compressed `gt3rs.glb` includes the exterior and seven textures from the supplied Porsche OBJ. It is bundled into the offline game. The original project is only needed to regenerate the asset with `node convert-gt3.mjs /path/to/Blender_Ready`. The converter expects the original 25-part OBJ and its textures directory.
 
 ## Controls
 
@@ -45,4 +51,4 @@ npm run preview
 
 The build generates a static web app in `dist/` and a self-contained `dist/NeonRush.html`. Open the latter directly to play offline. The tests cover track geometry, reverse driving, checkpoint resets the two-lap finish, relay timing, speed traps and drift scoring.
 
-The game includes Three.js (MIT), Rapier (Apache 2.0), Orbitron and Rajdhani (SIL Open Font License 1.1). The build embeds their notices in both HTML outputs.
+The game includes Three.js and meshoptimizer (MIT), Rapier (Apache 2.0), Orbitron and Rajdhani (SIL Open Font License 1.1). The build embeds their notices in both HTML outputs.

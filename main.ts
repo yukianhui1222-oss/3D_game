@@ -2,6 +2,7 @@ import './style.css'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { point, near, yaw, clamp, length, Progress, tunes, modes } from './race.ts'
+import { loadGT3 } from './porsche.ts'
 import { car, paints } from './car.ts'
 import { drawAtlas } from './atlas.ts'
 import { Relay, DriftChain, crosses, extension, route } from './challenges.ts'
@@ -109,8 +110,42 @@ async function init() {
   const body = physics.createRigidBody(R.RigidBodyDesc.dynamic().lockRotations().setCcdEnabled(true))
   body.setEnabledTranslations(true, false, true, true)
   physics.createCollider(R.ColliderDesc.ball(1.16).setFriction(0.03), body)
-  const hero = car(paints[paint])
-  scene.add(hero.group)
+  const original = car(paints[paint])
+  // Zero represents no saved GT3 colour. Preserve the original car's zero-based preference.
+  const garagePaint = [paint, clamp((get('gt3paint') | 0 || 5) - 1, 0, paints.length - 1)]
+  const porsche = await loadGT3(paints[garagePaint[1]]).catch((err) => {
+    console.error('GT3 RS unavailable', err)
+    return null
+  })
+  let gt = Boolean(porsche && get('car') !== 1)
+  let hero = gt ? porsche! : original
+  paint = garagePaint[Number(gt)]
+  scene.add(original.group)
+  if (porsche) scene.add(porsche.group)
+  let orbit = 0,
+    dragX: number | undefined
+  const canvas = renderer.domElement
+  canvas.onpointerdown = (e) => {
+    if (state !== 'menu' || !e.isPrimary) return
+    canvas.setPointerCapture(e.pointerId)
+    dragX = e.clientX
+  }
+  canvas.onpointermove = (e) => {
+    if (state !== 'menu' || dragX === undefined || !e.isPrimary) return
+    orbit += ((e.clientX - dragX) * 2 * Math.PI) / Math.max(450, innerWidth * 0.62)
+    dragX = e.clientX
+  }
+  canvas.onlostpointercapture = () => {
+    dragX = undefined
+  }
+  $('vehicle').onclick = () => {
+    if (!porsche || state !== 'menu') return
+    gt = !gt
+    set('car', gt ? 2 : 1)
+    hero = gt ? porsche : original
+    paint = garagePaint[Number(gt)]
+    menu()
+  }
   const bots = Array.from({ length: 6 }, (_, i) => {
     const model = car(i < 4 ? paints[(i + 1) % 5] : '#dae5fa', i >= 4)
     scene.add(model.group)
@@ -226,6 +261,17 @@ async function init() {
       bot.model.group.visible = false
       bot.b.setEnabled(false)
     }
+    original.group.visible = !gt
+    if (porsche) {
+      porsche.group.visible = gt
+      porsche.steerFront(0)
+    }
+    text('carName', gt ? 'Porsche 911 GT3 RS' : 'NR  /  Street R')
+    text('carNumber', porsche ? (gt ? '01 / 02' : '02 / 02') : 'GT3 unavailable')
+    ;($('vehicle') as HTMLButtonElement).disabled = !porsche
+    Array.from($('paints').children).forEach((el, i) =>
+      el.setAttribute('aria-pressed', String(i === paint)),
+    )
     hero.group.position.set(0, 0, 0)
     hero.group.rotation.set(0, 0, 0)
     for (const e of hero.exhaust) e.visible = false
@@ -258,7 +304,9 @@ async function init() {
     btn.onclick = () => {
       hero.paint.color.set(color)
       paint = i
-      set('paint', paint)
+      garagePaint[Number(gt)] = paint
+      if (gt) set('gt3paint', paint + 1)
+      else set('paint', paint)
       for (const el of $('paints').children) el.setAttribute('aria-pressed', String(btn === el))
     }
     $('paints').append(btn)
@@ -286,6 +334,7 @@ async function init() {
       angle = camAngle = Math.atan2(to.dx, -to.dz)
     }
     speed = steer = 0
+    porsche?.steerFront(0)
     boost = drift = false
     for (const e of hero.exhaust) e.visible = false
     chain.clear()
@@ -536,13 +585,16 @@ async function init() {
       if (score > best) set('drift', score)
       message((score > best ? 'BEST DRIFT  +' : 'DRIFT  +') + score, [590, 880])
     }
-    if (!impact && (boost || slip > 3)) trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost)
+    if (!impact && (boost || slip > 3)) trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, gt)
     miles += speed * fixed
     hero.group.position.set(q.x, 0, q.z)
     hero.group.rotation.set(0, -angle, steer * 0.024)
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
-    for (const wheel of hero.wheels) wheel.rotation.x -= (along * fixed) / 0.37
+    if (gt) porsche?.steerFront(steer)
+    hero.wheels.forEach(
+      (wheel, i) => (wheel.rotation.x -= (along * fixed) / (gt && i < 2 ? 0.352 : 0.37)),
+    )
     warning =
       n && Math.cos(n.angle - angle) < -0.4
         ? 'WRONG WAY'
@@ -707,8 +759,8 @@ async function init() {
     if (state === 'menu') {
       menuTime += dt * 0.18
       const narrow = camera.aspect < 1.12
-      const t = (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
-      const dist = narrow ? 7.6 / camera.aspect : Math.max(7.4, 12.5 / camera.aspect)
+      const t = orbit + (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
+      const dist = narrow ? 7.6 / camera.aspect : Math.max(7.85, 13.1 / camera.aspect)
       camera.position.set(
         -Math.sin(t) * dist,
         narrow ? 2.5 : 1.98 + Math.sin(menuTime * 0.75) * 0.19,
