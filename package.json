@@ -1,0 +1,33 @@
+{
+  "name": "neon-rush",
+  "version": "1.0.0",
+  "description": "Neon Rush. A 3D arcade racer in Bay City.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test race.test.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build --base=./ && node standalone.mjs",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yukianhui1222-oss/3D_game.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/yukianhui1222-oss/3D_game/issues"
+  },
+  "homepage": "https://github.com/yukianhui1222-oss/3D_game#readme",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.19.0",
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "type": "module"
+}

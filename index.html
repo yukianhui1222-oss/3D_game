@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Neon Rush — Midnight Circuit</title>
+    <meta name="theme-color" content="#08071b" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='cyan' d='M10 4h8L8 28H0zm11 0h9L20 28h-9z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="shade"></div>
+    <header>
+      <div class="brand"><b class="slashes"></b> NR <span>/</span><small>ARCADE</small></div>
+      <div class="tools">
+        <button id="sound" aria-label="Sound" aria-pressed="false" title="Toggle sound">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l6-5v16l-6-5H3z" />
+            <path class="mute" d="m17 10 5 5m-5 0 5-5" />
+            <path class="on" d="M17 9q3 3 0 6m3-9q6 6 0 12" />
+          </svg>
+        </button>
+        <button id="full" aria-label="Fullscreen" title="Fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></svg>
+        </button>
+        <button id="pause" aria-label="Pause" hidden>Ⅱ</button>
+      </div>
+    </header>
+    <main id="menu">
+      <div class="kicker"><i></i> BAY CITY <span>///</span> MIDNIGHT SERIES</div>
+      <h1>NEON<br /><em>RUSH</em></h1>
+      <div class="modes">
+        <button id="prev" aria-label="Previous mode">‹</button>
+        <div aria-live="polite">
+          <b id="mode">Circuit race</b><small id="sub">2 LAPS · 4 RIVALS</small>
+        </div>
+        <button id="next" aria-label="Next mode">›</button>
+      </div>
+      <div id="ticks"><i></i><i></i><i></i></div>
+      <button class="primary" id="start" disabled>LOADING…</button>
+      <div id="record"></div>
+    </main>
+    <aside id="garage">
+      <div id="paints" aria-label="Paint"></div>
+      <button id="tune">STREET</button><button id="weather">DUSK</button>
+    </aside>
+    <footer id="help">
+      <span><kbd>W A S D</kbd> Drive</span><span><kbd>SPACE</kbd> Drift</span
+      ><span><kbd>SHIFT</kbd> Nitro</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Reset</span
+      ><span><kbd>ESC</kbd> Pause</span>
+    </footer>
+    <div id="hud" hidden>
+      <div id="stats"></div>
+      <canvas id="map" width="360" height="300"></canvas>
+      <div id="notice"></div>
+      <div id="bonus"></div>
+      <div id="speed">
+        <b>0</b> KM/H
+        <div>
+          NITRO <i><u></u></i>
+        </div>
+      </div>
+      <div id="touch">
+        <div><button data-code="KeyA">◀</button><button data-code="KeyD">▶</button></div>
+        <div>
+          <button data-code="Space">DRIFT</button><button data-code="ShiftLeft">N₂O</button
+          ><button data-code="KeyS">▼</button><button data-code="KeyW">▲</button>
+        </div>
+      </div>
+    </div>
+    <div id="overlay" hidden>
+      <section>
+        <small id="tag">NEON RUSH</small>
+        <h2 id="title"></h2>
+        <p id="detail"></p>
+        <button class="primary" id="again">RESUME</button><button id="reset">Restart</button
+        ><button id="home">Main menu</button>
+      </section>
+    </div>
+    <div id="error" hidden>Unable to start. Please enable WebGL 2 and reload.</div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
