@@ -14,7 +14,8 @@ npm run dev
 Open the local URL printed by Vite. Use the arrows either side of the mode name, then press **Drive**.
 
 - **Circuit race** — Complete two laps against four AI drivers. Resetting returns you to the last checkpoint and costs three seconds.
-- **Free drive** — Explore the city streets without a timer. The personal record tracks top speed.
+- **Free drive** — Find eight speed traps and beat your best speed at each one. Pause or tap the mini-map to see the district and your records in km/h. Unvisited traps are gold.
+- **Neon relay** — Reach eight gates in order. Start with 12 seconds. Each intermediate gate adds 9 seconds and restores up to 32% nitro. Resetting returns you to the previous gate, costs 2 seconds and adds that penalty to your final time. The arrow points toward the next gate and the label previews the turn there.
 - **Hot pursuit** — Escape two patrols for 60 seconds. Stay at least 14 metres away to reduce the bust meter. Resetting adds 20 percentage points.
 
 ## Controls
@@ -30,7 +31,9 @@ Open the local URL printed by Vite. Use the arrows either side of the mode name,
 | R | Reset vehicle |
 | Esc | Pause or resume |
 
-Touch screens have on-screen driving controls. The garage offers five colours, three handling presets (Street, Drift and Turbo) and five visual settings (Dusk, Rain, Day, Night and Auto). Auto cycles over two minutes. Rain is a visual effect. Records and preferences use local browser storage where available.
+Link slides within 1.35 seconds to build a drift chain up to ×5. Straighten out to bank points before a heavy impact or reset breaks the chain. The pause screen shows your score and peak speed.
+
+Touch screens have driving, camera and reset buttons. The garage offers five colours, three handling presets (Street, Drift and Turbo) and five visual settings (Dusk, Rain, Day, Night and Auto). Auto cycles over two minutes. Rain is a visual effect. Records and preferences use local browser storage where available.
 
 ## Build and test
 
@@ -40,6 +43,6 @@ npm run build
 npm run preview
 ```
 
-The build generates a static web app in `dist/` and a self-contained `dist/NeonRush.html`. Open the latter directly to play offline. The tests cover track geometry, reverse driving, checkpoint resets and the two-lap finish.
+The build generates a static web app in `dist/` and a self-contained `dist/NeonRush.html`. Open the latter directly to play offline. The tests cover track geometry, reverse driving, checkpoint resets the two-lap finish, relay timing, speed traps and drift scoring.
 
 The game includes Three.js (MIT), Rapier (Apache 2.0), Orbitron and Rajdhani (SIL Open Font License 1.1). The build embeds their notices in both HTML outputs.

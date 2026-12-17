@@ -3,6 +3,9 @@ import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { point, near, yaw, clamp, length, Progress, tunes, modes } from './race.ts'
 import { car, paints } from './car.ts'
+import { drawAtlas } from './atlas.ts'
+import { Relay, DriftChain, crosses, extension, route } from './challenges.ts'
+import { makeGates, makeTrails, chime } from './effects.ts'
 import { buildWorld } from './world.ts'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -63,6 +66,21 @@ async function init() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.09, 850)
   const { sky, wallPositions, buildings, environment, openCity } = buildWorld(scene)
+  const gates = makeGates(scene),
+    trails = makeTrails(scene)
+  const inCity = () => mode === 1 || mode === 3
+  let relay = new Relay(),
+    chain = new DriftChain(),
+    feedback = '',
+    feedbackUntil = 0,
+    impactUntil = 0,
+    peak = 0
+  const trapBests = route.map((_, i) => get('trap.' + i))
+  function message(label: string, notes: number[] = []) {
+    feedback = label
+    feedbackUntil = elapsed + 1.5
+    if (audio && sound) chime(audio, notes)
+  }
   const skies = ['Dusk', 'Rain', 'Day', 'Night', 'Auto']
   let weather = clamp(get('weather') | 0, 0, skies.length - 1)
   function weatherLabel() {
@@ -110,7 +128,7 @@ async function init() {
   function minimap() {
     ctx.clearRect(0, 0, 360, 300)
     const pos = hero.group.position
-    if (mode === 1) {
+    if (inCity()) {
       ctx.fillStyle = '#080821b8'
       ctx.fillRect(0, 0, 360, 300)
       ctx.fillStyle = '#8e8ac8'
@@ -123,6 +141,20 @@ async function init() {
             d * 1.5,
           )
       }
+      route.forEach((g, i) => {
+        if (mode === 3 && i !== relay.index) return
+        let x = (g.x - pos.x) * 1.5,
+          z = (g.z - pos.z) * 1.5
+        const scale = Math.max(1, Math.abs(x) / 165, Math.abs(z) / 135)
+        if (mode === 1 && scale > 1) return
+        ctx.fillStyle = mode === 3 ? '#ffcb45' : trapBests[i] ? '#54fff7' : '#ffa74c'
+        ctx.beginPath()
+        ctx.arc(180 + x / scale, 150 + z / scale, 12, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = '#080821'
+        ctx.lineWidth = 4
+        ctx.stroke()
+      })
     } else {
       ctx.lineJoin = 'round'
       ctx.strokeStyle = '#0b0b27'
@@ -142,7 +174,7 @@ async function init() {
         }
     }
     ctx.save()
-    if (mode === 1) ctx.translate(180, 150)
+    if (inCity()) ctx.translate(180, 150)
     else ctx.translate(...xy(pos))
     ctx.rotate(angle)
     ctx.fillStyle = '#4bfffc'
@@ -176,9 +208,11 @@ async function init() {
     warning = ''
   let menuTime = 0,
     accumulator = 0
-  const recordKey = () => (mode === 0 ? 'circuit' : mode === 1 ? 'cruise' : 'chase')
+  const recordKey = () => ['circuit', 'cruise', 'chase', 'relay'][mode]
   function menu() {
     openCity(false)
+    gates(-2)
+    trails.clear()
     state = 'menu'
     keys.clear()
     document.body.classList.remove('play')
@@ -197,7 +231,15 @@ async function init() {
     for (const e of hero.exhaust) e.visible = false
     hero.red.color.setHex(0xff1c56)
     text('mode', modes[mode])
-    text('sub', ['2 LAPS · 4 RIVALS', 'CITY STREETS · NO TIMER', '2 PATROLS · SURVIVE 60s'][mode])
+    text(
+      'sub',
+      [
+        '2 LAPS · 4 RIVALS',
+        'CITY · 8 SPEED TRAPS',
+        '2 PATROLS · SURVIVE 60s',
+        '8 GATES · BEAT THE CLOCK',
+      ][mode],
+    )
     const best = get(recordKey())
     text('record', best ? 'BEST  /  ' + (mode === 1 ? best + ' KM/H' : time(best)) : '')
     document.querySelectorAll('#ticks i').forEach((e, i) => e.classList.toggle('lit', mode === i))
@@ -227,17 +269,27 @@ async function init() {
     menu()
   }
   $('prev').onclick = () => {
-    mode = (mode + 2) % 3
+    mode = (mode + modes.length - 1) % modes.length
     menu()
   }
   $('next').onclick = () => {
-    mode = (mode + 1) % 3
+    mode = (mode + 1) % modes.length
     menu()
   }
   function place(d: number) {
     const p = point(d)
     angle = camAngle = yaw(d)
+    if (mode === 3 && relay.index > 0) {
+      const gate = route[relay.index - 1],
+        to = relay.target
+      p.set(gate.x, 0, gate.z)
+      angle = camAngle = Math.atan2(to.dx, -to.dz)
+    }
     speed = steer = 0
+    boost = drift = false
+    for (const e of hero.exhaust) e.visible = false
+    chain.clear()
+    trails.clear()
     body.setTranslation(p, true)
     body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     hero.group.position.copy(p)
@@ -245,21 +297,35 @@ async function init() {
   }
   function reset() {
     if (clock < 0 || state !== 'drive') return
-    if (mode === 0) penalty += 3
+    if (mode === 0) {
+      penalty += 3
+      message('RESET   +3s')
+    }
+    if (mode === 3) {
+      relay.left = Math.max(0, relay.left - 2)
+      penalty += 2
+      message('RESET   −2s')
+    }
     if (mode === 2) caught = Math.min(5, caught + 1)
     progress.reset()
     place(progress.distance)
   }
   function start() {
-    openCity(mode === 1)
-    blocks.setEnabled(mode === 1)
-    barrier.setEnabled(mode !== 1)
+    relay = new Relay()
+    chain = new DriftChain()
+    feedbackUntil = impactUntil = peak = 0
+    openCity(inCity())
+    gates(mode === 3 ? 0 : mode === 1 ? -1 : -2)
+    blocks.setEnabled(inCity())
+    barrier.setEnabled(!inCity())
     accumulator = 0
     state = 'drive'
     keys.clear()
     document.body.classList.add('play')
     for (const id of ['overlay', 'menu', 'garage', 'help']) show(id, false)
     show('hud', true)
+    $('map').classList.toggle('expandable', inCity())
+    $('map').title = inCity() ? 'Pause and view district map' : ''
     show('pause', true)
     progress.distance = progress.high = elapsed = caught = penalty = penaltyWait = miles = 0
     fuel = 100
@@ -289,8 +355,24 @@ async function init() {
     state = end ? 'over' : 'paused'
     keys.clear()
     show('overlay', true)
+    const hasMap = inCity() && !end
+    show('district', hasMap)
+    $('overlay').classList.toggle('withMap', hasMap)
+    if (hasMap) {
+      text('legend', mode === 1 ? 'SPEED TRAPS  /  KM/H' : 'RELAY  /  NEXT GATE  0' + (relay.index + 1))
+      drawAtlas(
+        $('atlas') as HTMLCanvasElement,
+        hero.group.position,
+        angle,
+        trapBests,
+        mode === 3 ? relay.index : undefined,
+      )
+    }
     text('title', title)
-    text('detail', msg)
+    const results = ['Top speed  ' + peak + ' km/h', 'Drift  ' + chain.total + ' pts']
+    if (mode === 1) results.push('Traps  ' + trapBests.filter(Boolean).length + '/' + route.length)
+    if (chain.best > 0) results.push('Best chain  ' + chain.best)
+    text('detail', msg + '\n' + results.join('  ·  '))
     text('again', end ? 'RACE AGAIN' : 'RESUME')
     text('tag', modes[mode].toUpperCase())
     show('reset', !end)
@@ -300,7 +382,12 @@ async function init() {
     if (state === 'drive')
       dialog(
         'PAUSED',
-        'WASD / arrows to drive · Space to drift\nShift for nitro · C for camera · R to reset',
+        [
+          'Two laps · Reset adds 3s',
+          'Gold marks unvisited traps. Pink marks your car.',
+          'Keep patrols 14 m away for 60 seconds.',
+          'Follow the arrow · +9s per gate · Reset costs 2s',
+        ][mode] + '\nSpace to drift · Shift for nitro · C camera · R reset',
       )
   }
   function resume() {
@@ -310,9 +397,15 @@ async function init() {
       keys.clear()
     }
   }
+  const switchCamera = () => (view = (view + 1) % 3)
+  $('camera').onclick = switchCamera
+  $('recover').onclick = reset
   $('start').onclick = start
   $('home').onclick = menu
   $('pause').onclick = pause
+  $('map').onclick = () => {
+    if (inCity()) pause()
+  }
   $('reset').onclick = start
   $('again').onclick = () => (state === 'over' ? start() : resume())
   addEventListener('keydown', (e) => {
@@ -324,7 +417,7 @@ async function init() {
     if (state !== 'drive') return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
     keys.add(e.code)
-    if (!e.repeat && e.code === 'KeyC') view = (view + 1) % 3
+    if (!e.repeat && e.code === 'KeyC') switchCamera()
     if (!e.repeat && e.code === 'KeyR') reset()
   })
   addEventListener('keyup', (e) => keys.delete(e.code))
@@ -383,28 +476,32 @@ async function init() {
         progress.finished ? b.finish > 0 && b.finish <= elapsed + penalty : b.d > progress.distance,
       ).length
   function step() {
+    const before = Math.ceil(-clock)
     clock += fixed
+    if (before > 0 && Math.ceil(-clock) !== before && sound && audio)
+      chime(audio, [before === 1 ? 880 : 440])
     if (clock < 0) return
     elapsed += fixed
     penaltyWait -= fixed
     const cfg = tunes[tune],
       p = body.translation(),
-      road = near(p.x, p.z)
+      road = inCity() ? null : near(p.x, p.z)
     const throttle = key('KeyW', 'ArrowUp'),
       brake = key('KeyS', 'ArrowDown')
     const input = Number(key('KeyD', 'ArrowRight')) - Number(key('KeyA', 'ArrowLeft'))
     steer += (input - steer) * fixed * 8
+    const previousAngle = angle
     const v = body.linvel()
     const forward = v.x * Math.sin(angle) - v.z * Math.cos(angle)
     drift = key('Space') && forward > 8
     boost = key('ShiftLeft', 'ShiftRight') && fuel > 0.6 && forward > 3
-    const assist = Math.sin(road.angle - angle)
+    const assist = road ? Math.sin(road.angle - angle) : 0
     angle +=
       fixed *
       clamp(Math.abs(forward) * 0.26, 0, 1) *
       (((forward < 0 ? -1 : 1) * steer * cfg.turn * (drift ? 1.95 : 1.48)) /
         (1 + Math.abs(forward) * 0.011) +
-        (mode !== 1 && forward > 0 && !drift && Math.cos(road.angle - angle) > 0.55 ? 0.86 * assist : 0))
+        (road && forward > 0 && !drift && Math.cos(road.angle - angle) > 0.55 ? 0.86 * assist : 0))
     const sx = Math.sin(angle),
       cz = Math.cos(angle)
     let along = v.x * sx - v.z * cz,
@@ -420,13 +517,26 @@ async function init() {
     bots.forEach((_, i) => tickBot(i))
     physics.step()
     const q = body.translation(),
-      n = near(q.x, q.z)
-    if ((mode !== 1 && Math.abs(n.offset) > 12) || !Number.isFinite(q.x + q.z)) {
+      n = inCity() ? null : near(q.x, q.z)
+    if ((n && Math.abs(n.offset) > 12) || !Number.isFinite(q.x + q.z)) {
       reset()
       return
     }
-    if (mode !== 1) progress.update(n.d)
+    if (n) progress.update(n.d)
     speed = Math.hypot(body.linvel().x, body.linvel().z)
+    peak = Math.max(peak, Math.round(speed * 3.6))
+    const impact = Math.hypot(along, side) - speed > 6
+    const slip = drift ? Math.abs(side) : 0
+    const score = chain.update(fixed, slip, impact)
+    if (impact && elapsed > impactUntil) {
+      impactUntil = elapsed + 0.28
+      message(score < 0 ? 'CHAIN LOST' : 'IMPACT', [98, 56])
+    } else if (score > 0) {
+      const best = get('drift')
+      if (score > best) set('drift', score)
+      message((score > best ? 'BEST DRIFT  +' : 'DRIFT  +') + score, [590, 880])
+    }
+    if (!impact && (boost || slip > 3)) trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost)
     miles += speed * fixed
     hero.group.position.set(q.x, 0, q.z)
     hero.group.rotation.set(0, -angle, steer * 0.024)
@@ -434,14 +544,14 @@ async function init() {
     for (const e of hero.exhaust) e.visible = boost
     for (const wheel of hero.wheels) wheel.rotation.x -= (along * fixed) / 0.37
     warning =
-      mode !== 1 && Math.cos(n.angle - angle) < -0.4
+      n && Math.cos(n.angle - angle) < -0.4
         ? 'WRONG WAY'
         : drift && Math.abs(side) > 3
           ? 'DRIFT + NITRO'
           : boost
             ? 'NITRO'
             : ''
-    if (mode !== 1 && Math.abs(n.offset) > 9.85 && penaltyWait < 0) {
+    if (n && Math.abs(n.offset) > 9.85 && penaltyWait < 0) {
       angle += Math.sin(n.angle - angle) * 0.32
       penaltyWait = 0.3
     }
@@ -460,6 +570,42 @@ async function init() {
         true,
       )
     }
+    if (mode === 3) {
+      if (relay.update(fixed, q.x, q.z)) {
+        gates(relay.index)
+        fuel = Math.min(100, fuel + 32)
+        if (relay.finished) {
+          const best = get('relay')
+          const total = elapsed + penalty
+          if (!best || total < best) set('relay', total)
+          if (audio && sound) chime(audio, [523, 659, 784, 1046])
+          dialog(
+            'FINISH',
+            time(total) +
+              (penalty ? '  ·  +' + penalty + 's included' : '') +
+              (!best || total < best ? '  ·  New best time' : ''),
+            true,
+          )
+        } else message('GATE  +' + extension + 's  ·  NITRO +32', [659, 988])
+      } else if (!relay.left) {
+        dialog("TIME'S UP", relay.index + ' / ' + route.length + ' gates cleared', true)
+      }
+    }
+    if (mode === 1)
+      route.forEach((g, i) => {
+        if (!crosses(g, p.x, p.z, q.x, q.z)) return
+        const kmh = Math.round(speed * 3.6)
+        if (kmh < 1) return
+        const pb = kmh > trapBests[i]
+        if (pb) {
+          trapBests[i] = kmh
+          set('trap.' + i, kmh)
+        }
+        message(
+          'TRAP 0' + (i + 1) + '  ·  ' + kmh + ' KM/H' + (pb ? '  ★ BEST' : '  /  ' + trapBests[i]),
+          [785, 988, 1175],
+        )
+      })
     if (mode === 1 && Math.round(speed * 3.6) > cruiseBest) {
       cruiseBest = Math.round(speed * 3.6)
     }
@@ -483,6 +629,10 @@ async function init() {
 
   const digits = document.querySelector('#speed b')!,
     meter = document.querySelector<HTMLElement>('#speed u')!
+  const guideArrow = document.querySelector<SVGElement>('#guide svg')!,
+    guideLabel = document.querySelector('#guide span')!,
+    comboLabel = document.querySelector('#combo strong')!,
+    comboBar = document.querySelector<HTMLElement>('#combo i')!
   function drawHUD() {
     text(
       'stats',
@@ -490,14 +640,41 @@ async function init() {
         ? 'POS  ' + rank() + ' / 5    LAP  ' + progress.lap + ' / 2\n' + time(elapsed + penalty)
         : mode === 1
           ? 'FREE DRIVE\n' + (miles / 1000).toFixed(2) + ' KM'
-          : 'EVADE  ' +
-            Math.max(0, Math.ceil(60 - elapsed)) +
-            's\nBUST  ' +
-            Math.round(caught * 20) +
-            '%',
+          : mode === 3
+            ? 'GATE  ' +
+              Math.min(relay.index + 1, route.length) +
+              ' / ' +
+              route.length +
+              '\n' +
+              time(relay.left)
+            : 'EVADE  ' +
+              Math.max(0, Math.ceil(60 - elapsed)) +
+              's\nBUST  ' +
+              Math.round(caught * 20) +
+              '%',
     )
     text('notice', clock < 0 ? String(Math.ceil(-clock)) : clock < 0.8 && mode !== 1 ? 'GO!' : '')
-    text('bonus', warning)
+    text('bonus', elapsed < feedbackUntil ? feedback : warning)
+    $('flash').style.opacity = String(Math.max(0, (impactUntil - elapsed) / 0.28))
+    show('combo', chain.points > 0)
+    if (chain.points > 0) {
+      comboLabel.textContent = 'DRIFT    ' + Math.round(chain.points) + '    ×' + chain.multiplier
+      comboBar.style.transform = 'scaleX(' + chain.grace / 1.35 + ')'
+    }
+    const g = relay.target
+    show('guide', mode === 3 && !!g)
+    if (mode === 3 && g) {
+      const dx = g.x - hero.group.position.x,
+        dz = g.z - hero.group.position.z
+      const next = route[relay.index + 1]
+      const turn = next ? g.dx * next.dz - g.dz * next.dx : 0
+      guideArrow.style.transform = 'rotate(' + (Math.atan2(dx, -dz) - angle) + 'rad)'
+      guideLabel.textContent =
+        Math.ceil(Math.hypot(dx, dz)) +
+        ' m  ' +
+        (turn === 1 ? '↱ RIGHT' : turn === -1 ? '↰ LEFT' : next ? '↑' : 'FINISH')
+    }
+    $('stats').classList.toggle('urgent', mode === 3 && relay.left < 4)
     digits.textContent = String(Math.round(speed * 3.6))
     meter.style.transform = 'scaleX(' + fuel / 100 + ')'
     minimap()
@@ -552,7 +729,7 @@ async function init() {
       aim
         .copy(hero.group.position)
         .add(new T.Vector3(Math.sin(a) * 8, view === 2 ? 1.05 : 0.68, -Math.cos(a) * 8))
-      if (mode === 1 && view !== 2) {
+      if (inCity() && view !== 2) {
         const origin = hero.group.position
         const ray = new R.Ray(origin, { x: -Math.sin(a), y: 0, z: Math.cos(a) })
         const hit = physics.castRay(ray, back, true, R.QueryFilterFlags.ONLY_FIXED)
@@ -580,6 +757,7 @@ async function init() {
         step()
         accumulator -= fixed
       }
+      trails.render(dt)
       drawHUD()
     }
     if (audio) {

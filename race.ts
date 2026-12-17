@@ -86,7 +86,7 @@ export class Progress {
     this.distance = this.checkpoint
   }
 }
-export const modes = ['Circuit race', 'Free drive', 'Hot pursuit']
+export const modes = ['Circuit race', 'Free drive', 'Hot pursuit', 'Neon relay']
 export const tunes = [
   { name: 'Street', grip: 7, turn: 1, acc: 1, boost: 1 },
   { name: 'Drift', grip: 4.8, turn: 1.15, acc: 0.94, boost: 1 },
