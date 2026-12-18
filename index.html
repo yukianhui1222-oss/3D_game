@@ -27,6 +27,14 @@
     <header>
       <div class="brand"><b class="slashes"></b> NR <span>/</span><small>ARCADE</small></div>
       <div class="tools">
+        <div id="finishViews" role="group" aria-label="Finish cameras" hidden>
+          <button id="autoViews" aria-label="Automatic camera changes" aria-pressed="true">AUTO</button>
+          <button id="prevView" aria-label="Previous finish camera">‹</button>
+          <button id="nextView" aria-label="Next finish camera">
+            <span id="shotIndex"></span><span id="shotName"></span><kbd id="shotKey"></kbd>
+            <span class="nextChevron">›</span>
+          </button>
+        </div>
         <button
           id="editKeys"
           aria-label="Driving controls and key bindings"
@@ -164,6 +172,7 @@
         </div>
       </div>
     </div>
+    <div id="lensCut" aria-hidden="true" hidden></div>
     <div id="overlay" hidden>
       <figure id="district" hidden>
         <figcaption id="legend"></figcaption>

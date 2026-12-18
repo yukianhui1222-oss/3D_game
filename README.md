@@ -22,6 +22,10 @@ The opening uses your saved car and paint. Press **Space** or tap **Skip** durin
 - **Neon relay** — Reach eight gates in order. Start with 12 seconds. Each intermediate gate adds 9 seconds and restores up to 32% nitro. Resetting returns you to the previous gate, costs 2 seconds and adds that penalty to your final time. The arrow points toward the next gate and the label previews the turn there.
 - **Hot pursuit** — Escape two patrols for 60 seconds. Stay at least 14 metres away to reduce the bust meter. Resetting adds 20 percentage points.
 
+### Finish cameras
+
+After a circuit race, the camera cycles through Orbit, Front, Crane, Side and Chase while the car keeps driving. Press your camera key (**C** by default) or tap the arrows to hold a view. Tap **AUTO** to resume cycling. Winners get gold confetti and a gold rank. Disabling cinematics or requesting reduced motion starts with a steady chase view and no celebration effects. Manual camera selection remains available.
+
 ## Tracks
 
 Choose **Circuit race** or **Hot pursuit**, then open **Track** before pressing **Drive**. The preview shows the route and start line. The game remembers your selection and keeps separate records for each track and mode. Free drive and Neon relay use the Bay City street grid.

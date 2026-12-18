@@ -173,6 +173,7 @@ export function controls() {
   }
   return {
     primary,
+    matches: (action: Action, code: string) => !!code && active[action].includes(code),
     clear: () => held.clear(),
     down: (action: Action) =>
       held.has('touch:' + action) || active[action].some((code) => held.has(code)),

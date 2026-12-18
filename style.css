@@ -590,6 +590,93 @@ kbd {
 .results header {
   z-index: 4;
 }
+.results {
+  --medal: var(--aqua);
+  --rank-shadow: #3223a4;
+}
+.results.winner {
+  --medal: #ffdc65;
+  --rank-shadow: #9f4513;
+}
+#finishViews {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  background: #08071dea;
+  box-shadow: 0 4px 25px #02031144, inset 0 0 0 1px #b2d2ff55;
+  pointer-events: auto;
+}
+#finishViews button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  width: auto;
+  padding: 0 12px;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  background: transparent;
+}
+#finishViews #autoViews {
+  color: #c1c4dd;
+  box-shadow: inset 0 0 0 1px #b2d2ff55;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+#autoViews::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#finishViews #autoViews[aria-pressed=true] {
+  color: var(--aqua);
+  background: #1c656c6e;
+  box-shadow: inset 0 0 0 1px #54fff78c;
+}
+#finishViews button:hover { background: #393365; }
+#finishViews #prevView, .nextChevron { font: 400 26px/1 sans-serif; }
+#finishViews #prevView { min-width: 38px; }
+#shotIndex { color: var(--aqua); font: 900 12px var(--display); }
+#shotName { min-width: 48px; text-align: left; }
+#shotKey { margin: 0; padding: 1px 5px; font-size: 12px; }
+#lensCut {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+  background: linear-gradient(112deg, transparent 28%, #6beaff66 43%, #e5fcfff0 48%,
+    transparent 48.2% 49%, #a481ff88 49% 54%, transparent 54%);
+}
+.results #shade::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 68% 50%, transparent 33%, #08062266 86%);
+}
+@media (max-width: 600px), (pointer: coarse) {
+  #shotKey { display: none; }
+  #finishViews button { gap: 6px; padding-inline: 7px; }
+  #finishViews #prevView { min-width: 30px; }
+}
+@media (max-width: 480px) {
+  .results header { justify-content: space-between; }
+  .results .tools { width: 100%; gap: 5px; }
+  #finishViews { margin-right: auto; }
+  #finishViews #autoViews { font-size: 12px; }
+  #shotName { min-width: 39px; font-size: 15px; }
+}
+@media (max-width: 349px) {
+  #shotIndex, #autoViews::before { display: none; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #shotKey, #shotIndex { display: none; }
+  #finishViews button { gap: 4px; padding-inline: 6px; }
+  #finishViews #prevView { min-width: 28px; }
+}
 .results #overlay {
   place-items: safe center start;
   padding: 4vh 0 4vh 6vw;
@@ -611,7 +698,7 @@ kbd {
   align-items: center;
   margin-top: clamp(12px, 3vh, 35px);
   gap: 14px;
-  color: var(--aqua);
+  color: var(--medal);
   font: 700 clamp(18px, 1.6vw, 30px) Rajdhani, sans-serif;
   letter-spacing: 0.13em;
 }
@@ -624,11 +711,31 @@ kbd {
   background: repeating-conic-gradient(white 0 25%, transparent 0 50%) 0 0 / 12px 12px;
 }
 .results #overlay #title {
+  width: fit-content;
+  padding-right: 0.08em;
   margin: 1.7vh 0 3.4vh;
   font-size: min(10vw, 18vh, 148px);
   line-height: 1;
   letter-spacing: -0.025em;
-  text-shadow: 0 5px #5044a1, 0 0 32px #9d80ff6b;
+  color: var(--medal);
+  background: linear-gradient(175deg, white 12%, var(--medal) 47%, white 49%, var(--medal) 66%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 4px 0 var(--rank-shadow)) drop-shadow(0 0 18px #aca6ff38);
+}
+.results #overlay #title::after {
+  content: '';
+  display: block;
+  height: 0.036em;
+  margin-top: 0.065em;
+  transform: skew(-24deg);
+  background: linear-gradient(90deg, var(--medal) 77%, transparent 77% 80%, var(--medal) 80% 86%,
+    transparent 86% 89%, var(--medal) 89% 94%, transparent 94% 97%, var(--medal) 97%);
+}
+@keyframes rankStripe {
+  from { transform: skew(-24deg) scaleX(0); }
+  to { transform: skew(-24deg) scaleX(1); }
 }
 #finishTime {
   display: flex;
@@ -673,6 +780,7 @@ kbd {
   to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .finishMotion #title::after { transform-origin: left; animation: rankStripe 0.48s 0.32s both; }
   .finishMotion #title { animation: finishRank 0.52s cubic-bezier(.15,.83,.24,1.16) both; }
   .finishMotion :is(#finishTime, #detail) { animation: finishDetails 0.38s 0.24s both; }
 }

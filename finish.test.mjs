@@ -1,8 +1,51 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera } from 'three'
+import { PerspectiveCamera, Scene } from 'three'
 import { circuits, Progress } from './race.ts'
-import { circuitResult, CooldownLap } from './finish.ts'
+import { circuitResult, CooldownLap, views } from './finish.ts'
+import { celebration } from './celebration.ts'
+
+test('automatic cuts, manual hold and resuming the rotation leave the drive unchanged', () => {
+  const make = (motion) => new CooldownLap(circuits[3], 0, 0, 50, 0, motion)
+  const lap = make(true), reference = make(true), steady = make(false)
+  const advance = (seconds) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      for (const item of [lap, reference, steady]) item.tick(1 / 60, 0)
+    }
+  }
+  advance(5)
+  assert.equal(views[lap.view], 'Front')
+  lap.select(-1)
+  lap.select(-1)
+  advance(12)
+  assert.equal(views[lap.view], 'Chase')
+  assert.equal(lap.automatic, false)
+  assert.equal(views[steady.view], 'Chase')
+  steady.select(1)
+  assert.equal(views[steady.view], 'Orbit')
+  lap.toggleAuto()
+  advance(5)
+  assert.equal(views[lap.view], 'Orbit')
+  assert.equal(lap.distance, reference.distance)
+  assert.equal(lap.speed, reference.speed)
+})
+
+test('trackside confetti ends and can be triggered again without adding meshes', () => {
+  const scene = new Scene()
+  const fx = celebration(scene)
+  for (const winner of [true, false]) {
+    const c = circuits[1]
+    const lap = new CooldownLap(c, 2 * c.length, 0, 74, 0, true)
+    fx.start(lap, winner)
+    for (let i = 0; i < 540; i++) {
+      lap.tick(1 / 60, 0)
+      fx.render(lap, 1 / 60)
+      if (i === 30) assert.ok(scene.children[0].visible && scene.children[0].count > 0)
+    }
+    assert.equal(scene.children.length, 1)
+    assert.equal(scene.children[0].visible, false)
+  }
+})
 
 test('places, penalty window and final time stay locked after rivals continue', () => {
   const c = circuits[3]

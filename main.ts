@@ -1,5 +1,6 @@
 import './style.css'
-import { circuitResult, CooldownLap } from './finish.ts'
+import { circuitResult, CooldownLap, views } from './finish.ts'
+import { celebration } from './celebration.ts'
 import { duration, filmCamera, grid, lenses, opening, type Film } from './cinematics.ts'
 import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
 import { Gearbox } from './gearbox.ts'
@@ -471,11 +472,39 @@ async function init() {
   let menuTime = 0,
     accumulator = 0
   let cooldown: CooldownLap | undefined
+  const ribbons = celebration(scene)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  let lastView = -1
+  function showView(lap: CooldownLap) {
+    if (lastView === lap.view) return
+    text('shotIndex', '0' + (lap.view + 1))
+    text('shotName', views[lap.view])
+    if (lastView >= 0 && lap.cinematic) {
+      $('lensCut').animate(
+        [{ opacity: 0.62, transform: 'translateX(-52%)' }, { opacity: 0, transform: 'translateX(62%)' }],
+        { duration: 350, easing: 'ease-out' },
+      )
+    }
+    lastView = lap.view
+  }
+  function changeView(step: number) {
+    if (!cooldown) return
+    if (step) cooldown.select(step)
+    else cooldown.toggleAuto()
+    $('autoViews').setAttribute('aria-pressed', String(cooldown.automatic))
+    showView(cooldown)
+  }
+  $('prevView').onclick = () => changeView(-1)
+  $('nextView').onclick = () => changeView(1)
+  $('autoViews').onclick = () => changeView(0)
   function leaveResults() {
     if (!cooldown) return
     cooldown = undefined
     motor?.mute()
-    document.body.classList.remove('results', 'finishMotion')
+    ribbons.hide()
+    document.body.classList.remove('results', 'finishMotion', 'winner')
+    show('finishViews', false)
+    show('lensCut', false)
     show('chequered', false)
     show('finishTime', false)
     last = performance.now()
@@ -741,6 +770,12 @@ async function init() {
   $('reset').onclick = () => start()
   $('again').onclick = () => (state === 'paused' ? resume() : start())
   addEventListener('keydown', (e) => {
+    if (state === 'finished' && !e.altKey && !e.metaKey && !e.ctrlKey && !e.isComposing &&
+        keys.matches('camera', e.code)) {
+      e.preventDefault()
+      if (!e.repeat) changeView(1)
+      return
+    }
     if (state === 'opening' || state === 'grid') {
       if (e.code === 'Space') {
         e.preventDefault()
@@ -817,9 +852,18 @@ async function init() {
     const record = get(recordKey())
     const best = !record || total < record
     if (best) set(recordKey(), total)
-    cooldown = new CooldownLap(course, progress.distance, side, speed, angle, films)
+    const motion = films && !reducedMotion.matches
+    cooldown = new CooldownLap(course, progress.distance, side, speed, angle, motion)
     document.body.classList.add('results')
-    document.body.classList.toggle('finishMotion', films)
+    document.body.classList.toggle('finishMotion', motion)
+    document.body.classList.toggle('winner', place === 1)
+    if (motion) ribbons.start(cooldown, place === 1)
+    lastView = -1
+    show('finishViews', true)
+    show('lensCut', motion)
+    text('shotKey', keys.primary('camera'))
+    $('autoViews').setAttribute('aria-pressed', String(cooldown.automatic))
+    showView(cooldown)
     show('pause', false)
     show('hud', false)
     show('chequered', true)
@@ -859,7 +903,10 @@ async function init() {
         for (const wheel of bot.model.wheels) wheel.rotation.x -= lap.speed * seconds / 0.37
       }
     }
+    showView(lap)
     lap.frame(camera)
+    if (lap.cinematic && lap.age < 9) ribbons.render(lap, dt)
+    else ribbons.hide()
     // Keep the tracking camera clear in a photo finish.
     for (const bot of bots.slice(0, 4)) {
       const p = bot.model.group.position
