@@ -4,6 +4,8 @@ import { duration, filmCamera, grid, lenses, opening, type Film } from './cinema
 import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
 import { Gearbox } from './gearbox.ts'
 import { powerSound } from './engine.ts'
+import { playMusic, soundtrack } from './music.ts'
+import MusicWorker from './music-worker.ts?worker&inline'
 import { racingLine } from './line.ts'
 import { carEffects } from './particles.ts'
 import { controls } from './controls.ts'
@@ -51,17 +53,64 @@ let mode = 0,
 let state: 'menu' | 'drive' | 'paused' | 'over' | 'finished' | Film = 'menu'
 let audio: AudioContext | undefined,
   motor: ReturnType<typeof powerSound> | undefined,
-  sound = false
-$('sound').onclick = () => {
-  if (!audio) {
-    audio = new AudioContext()
-    motor = powerSound(audio)
+  music: ReturnType<typeof playMusic> | undefined,
+  sound = get('muted') !== 1
+
+function prepareMusic(ctx: AudioContext) {
+  try {
+    const worker = new MusicWorker()
+    worker.onmessage = (event: MessageEvent<Float32Array>) => {
+      worker.terminate()
+      music = playMusic(ctx, event.data)
+    }
+    worker.onerror = () => {
+      worker.terminate()
+      music = playMusic(ctx, soundtrack())
+    }
+  } catch {
+    music = playMusic(ctx, soundtrack())
   }
-  audio.resume()
-  sound = !sound
-  if (!sound) motor?.mute()
-  $('sound').setAttribute('aria-pressed', String(sound))
 }
+
+function syncAudio() {
+  $('sound').setAttribute('aria-pressed', String(sound))
+  if (!sound || document.hidden) {
+    motor?.mute()
+    if (audio) void audio.suspend().catch(() => {})
+    return
+  }
+  try {
+    if (!audio) {
+      audio = new AudioContext()
+      motor = powerSound(audio)
+      prepareMusic(audio)
+      audio.onstatechange = () => {
+        if (audio?.state === 'running' && (!sound || document.hidden)) void audio.suspend()
+      }
+    }
+    void audio.resume().catch(() => {})
+  } catch (error) {
+    console.warn('Game audio unavailable', error)
+    sound = false
+    $('sound').setAttribute('aria-pressed', 'false')
+  }
+}
+// Some browsers allow playback only after a trusted gesture. Retry from
+// the gesture itself, without changing the player's mute preference.
+function unlockAudio(event: Event) {
+  if (sound && audio?.state !== 'running' && !document.hidden &&
+      !($('sound').contains(event.target as Node))) syncAudio()
+}
+for (const event of ['pointerdown', 'pointerup', 'keydown']) {
+  document.addEventListener(event, unlockAudio, { capture: true })
+}
+$('sound').onclick = () => {
+  sound = !sound
+  set('muted', Number(!sound))
+  syncAudio()
+}
+document.addEventListener('visibilitychange', syncAudio)
+syncAudio()
 if (!document.fullscreenEnabled) show('full', false)
 $('full').onclick = () =>
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -716,10 +765,7 @@ async function init() {
   })
   addEventListener('blur', pause)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      pause()
-      motor?.mute()
-    }
+    if (document.hidden) pause()
     last = performance.now()
   })
   function tickBot(i: number) {
@@ -1227,6 +1273,7 @@ async function init() {
       requestAnimationFrame(loop)
       return
     }
+    if (sound) music?.(state === 'paused' ? 0 : state === 'drive' ? 0.105 : 0.195)
     if (state === 'opening' || state === 'grid') {
       filmTime += dt
       if (filmTime >= duration[state]) {

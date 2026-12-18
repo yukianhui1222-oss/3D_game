@@ -13,7 +13,9 @@ npm run dev
 
 Open the local URL printed by Vite. Use the arrows either side of the mode name, then press **Drive**.
 
-The opening uses your saved car and paint. Use the speaker button to hear the engine. Press **Space** or tap **Skip** during either cinematic. Starting from the garage shows a seven-second track preview before the usual countdown. Free drive goes straight from the preview to driving. Restart and Race again bypass the preview. To turn both sequences off, uncheck **Cinematics** in Controls and save. This preference stays in your browser.
+Music and sound effects are on by default. If the browser blocks autoplay, click, tap or press a key to start audio. The speaker button mutes both and remembers your choice. The original synth track plays more quietly while driving and fades out when paused.
+
+The opening uses your saved car and paint. Press **Space** or tap **Skip** during either cinematic. Starting from the garage shows a seven-second track preview before the usual countdown. Free drive goes straight from the preview to driving. Restart and Race again bypass the preview. To turn both sequences off, uncheck **Cinematics** in Controls and save. This preference stays in your browser.
 
 - **Circuit race** — Complete two laps against four AI drivers. Resetting returns you to the last checkpoint and costs three seconds. At the finish your place and time lock in. The car keeps driving laps automatically behind the results until you choose **Race again** or **Main menu**. Disabling **Cinematics** skips the slow-motion camera sweep and keeps the post-race drive.
 - **Free drive** — Find eight speed traps and beat your best speed at each one. Pause or tap the mini-map to see the district and your records in km/h. Unvisited traps are gold.
@@ -56,7 +58,7 @@ Open **Controls** in the garage or click the key hints while paused. Select a pr
 
 Choose **Save changes** to apply the layout across all modes in this browser. Closing the panel discards edits. **Restore defaults** resets the draft. Touch controls are independent.
 
-The dashboard shows speed, engine RPM, shift lights and nitro. Automatic shifting is on by default. Tap the gear display or enable **Manual gearbox** in Controls to use the eight-speed manual. Watch for the red shift light. Downshifts that would exceed the redline are blocked. Touch players can use the + and − paddles. Turn on Sound for individual synthesized engines, downshift blips and exhaust pops.
+The dashboard shows speed, engine RPM, shift lights and nitro. Automatic shifting is on by default. Tap the gear display or enable **Manual gearbox** in Controls to use the eight-speed manual. Watch for the red shift light. Downshifts that would exceed the redline are blocked. Touch players can use the + and − paddles. Each car has a synthesized engine with downshift blips and exhaust pops.
 
 The optional racing line in Circuit race and Hot pursuit estimates cornering and braking speeds from the road geometry. Green means accelerate, amber means ease off, and red means brake. It does not account for traffic. Free drive and Neon relay keep their city navigation.
 
@@ -83,7 +85,7 @@ Touch screens have driving, camera and reset buttons. The garage offers five col
 
 Click the current weather beside the handling preset in the garage. Select **Dynamic** for a race that starts clear and cycles through random rain and clearing spells. The first rain front arrives 8–14 seconds after the start. **Auto** keeps the original dry two-minute day/night cycle. Dusk, Day, Night, Rain, Drizzle, Heavy, Storm and Fog are fixed conditions.
 
-The HUD reports the current sky and road state in changing or adverse weather. Pavement takes time to get wet and dry out. Wet tyres have less lateral grip and braking force. Rivals and the racing line adjust to match. Wetness is shared across the course. Puddles use local planar reflections updated every other frame. Headlights come on in darkness and low visibility. Enable Sound to hear wind, rainfall and thunder after lightning.
+The HUD reports the current sky and road state in changing or adverse weather. Pavement takes time to get wet and dry out. Wet tyres have less lateral grip and braking force. Rivals and the racing line adjust to match. Wetness is shared across the course. Puddles use local planar reflections updated every other frame. Headlights come on in darkness and low visibility. Weather sounds include wind, rainfall and thunder after lightning.
 
 ## Circuit scenery
 
