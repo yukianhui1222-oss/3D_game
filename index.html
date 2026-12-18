@@ -25,7 +25,10 @@
       <div id="filmProgress"></div>
     </div>
     <header>
-      <div class="brand"><b class="slashes"></b> NR <span>/</span><small>ARCADE</small></div>
+      <div class="brand"><b class="slashes"></b><strong>NR</strong>
+        <button id="openTour" aria-haspopup="dialog">Career</button>
+        <button id="openShop" aria-haspopup="dialog">Workshop</button>
+      </div>
       <div class="tools">
         <div id="finishViews" role="group" aria-label="Finish cameras" hidden>
           <button id="autoViews" aria-label="Automatic camera changes" aria-pressed="true">AUTO</button>
@@ -79,6 +82,16 @@
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>
+    <dialog id="tour" aria-label="Career and workshop">
+      <div id="tourHead">
+        <nav aria-label="Career">
+          <button data-tab="0">Tour</button><button data-tab="1">Workshop</button><button data-tab="2">Driver</button>
+        </nav>
+        <div id="wallet"></div><button id="closeTour" aria-label="Return to arcade">×</button>
+      </div>
+      <div id="tourContent"></div>
+      <div id="tourStatus" role="status"></div>
+    </dialog>
     <dialog id="forecast" aria-labelledby="forecastTitle">
       <div class="pickerHeader">
         <h2 id="forecastTitle">Weather</h2>
@@ -128,6 +141,7 @@
     </footer>
     <div id="hud" hidden>
       <div id="stats"></div>
+      <div id="mission" hidden></div>
       <div id="slope" hidden></div>
       <div id="conditions" hidden></div>
       <canvas id="map" width="360" height="300"></canvas>
@@ -187,6 +201,8 @@
           <span id="personalBest" hidden>NEW BEST</span>
         </div>
         <p id="detail"></p>
+        <div id="receipt" hidden></div>
+        <button id="backTour" hidden>Career ›</button>
         <button
           id="pauseKeys"
           aria-label="Driving controls and key bindings"

@@ -3,7 +3,7 @@ import * as T from 'three'
 import { clamp, type Circuit } from './race.ts'
 
 // Smooth signed curvature near the apex, taking the outside on entry and exit.
-export function planLine(course: Circuit) {
+export function planLine(course: Circuit, brakes = 1, tyres = 0, aero = 0) {
   const { length, yaw, point } = course
   const count = Math.ceil(length / 4),
     step = length / count
@@ -34,12 +34,19 @@ export function planLine(course: Circuit) {
     return clamp(Math.sqrt(15 / Math.max(k, 0.001)), 16, 112)
   })
   function targets(wet: number) {
-    const speeds = corners.map((v) => (v === 112 ? v : v * Math.sqrt(gripFactor(wet))))
+    const speeds = corners.map((v) =>
+      v === 112
+        ? v
+        : Math.min(
+            112,
+            v * Math.sqrt(gripFactor(wet) * (1 + tyres) * (1 + aero * clamp((v - 25) / 45, 0, 1))),
+          ),
+    )
     // Work backwards from each apex, including the corner across the start/finish seam.
     for (let i = count * 2 - 1; i >= 0; i--) {
       const j = at(i),
         next = at(i + 1)
-      const decel = 23 * brakingFactor(wet) + 9.81 * course.profile.grade(j * step)
+      const decel = 23 * brakes * brakingFactor(wet) + 9.81 * course.profile.grade(j * step)
       speeds[j] = Math.min(
         speeds[j],
         Math.sqrt(speeds[next] ** 2 + 2 * decel * path[j].distanceTo(path[next])),
@@ -79,9 +86,12 @@ export function racingLine(scene: T.Scene) {
   const palette = [0x29ffac, 0xffcb27, 0xff2549].map((c) => new T.Color(c))
   let current: Circuit | undefined
   let plan: ReturnType<typeof planLine>
-  function show(course: Circuit, d: number, speed: number, wet = 0) {
-    if (current !== course) {
-      plan = planLine(course)
+  type Kit = { brakes: number; tyres: number; aero: number }
+  let lastKit: Kit | undefined
+  function show(course: Circuit, d: number, speed: number, wet = 0, kit?: Kit) {
+    if (current !== course || lastKit !== kit) {
+      plan = planLine(course, kit?.brakes, kit?.tyres, kit?.aero)
+      lastKit = kit
       current = course
     }
     marks.visible = true

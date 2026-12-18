@@ -22,6 +22,44 @@ The opening uses your saved car and paint. Press **Space** or tap **Skip** durin
 - **Neon relay** — Reach eight gates in order. Start with 12 seconds. Each intermediate gate adds 9 seconds and restores up to 32% nitro. Resetting returns you to the previous gate, costs 2 seconds and adds that penalty to your final time. The arrow points toward the next gate and the label previews the turn there.
 - **Hot pursuit** — Escape two patrols for 60 seconds. Stay at least 14 metres away to reduce the bust meter. Resetting adds 20 percentage points.
 
+## Career & Workshop
+
+Open **Career → Tour** from the garage. Start with a Street R and 7,500 in-game credits (CR). All five cars stay available in Arcade. Career has its own active car, fixed event conditions and best results. Exiting restores your arcade track, weather and car. Handling presets, key bindings and fitted parts carry across both.
+
+| Chapter | Total stars required | Events |
+| --- | ---: | --- |
+| First lights | 0 | Pier run, Street debut, Signal path, The getaway |
+| After hours | 5 | Side business, Desert radio, Park express, Sodium lights |
+| Apex division | 12 | Smoke trail, Blind signal, Hangar shift, Ardennes climb |
+| Storm riders | 20 | Thunder chase, Waterline, Crosswind, Downpour |
+| Midnight crown | 30 | Neon signature, Blackout, Last transmission, Midnight crown |
+
+Clear three different events in a chapter to advance once you have enough stars. Clear all three support events in the last chapter to enter the Bahrain finale. The circuit rivals get faster each chapter. Win the finale for the champion title and a one-time 25,000 CR bonus. Collect all 60 stars for Legend. **Driver** shows nine milestones and your career totals.
+
+* **Speed hunt** gives you 90 seconds to cross distinct speed traps in either direction. Pause for the map. Results lock as soon as you reach the target count.
+* **Drift attack** gives you 75 seconds to bank points anywhere in the city. An unfinished slide does not count. Straighten up with at least 1.35 seconds remaining.
+* **Circuit race**, **Neon relay** and **Hot pursuit** use their arcade rules plus the listed career goals. Pause to check your objectives. Leaving or restarting before the result pays nothing.
+
+Meet the primary goal to bank stars. Each new star adds 750 CR once, and replaying a cleared event pays half the base purse. A win adds 1,200 CR, other qualifying podiums add 500 CR. Repeat runs can fill in missing stars without losing earlier ones. Times include penalties. Drift records use banked points, pursuit records use peak speed on successful escapes.
+
+### Workshop
+
+Browse with the arrows. **Buy & drive** selects a new career car. **Use in career** switches between owned cars for free. Open **Performance** to compare Sport, Pro and Elite with the current build. Buy each stage in order. Refit any owned stage for free or use **Fit stock** to remove all upgrades without losing them.
+
+| Part | Effect per stage |
+| --- | --- |
+| Engine | +5% base acceleration and +3.5% cruising speed, with gearing adjusted |
+| Turbo | Up to +8% acceleration, ramping in from 90 to 180 km/h |
+| Tyres | +7% lateral grip and a tighter slide |
+| Brakes | +9% braking force |
+| Aero | Rear wing kit and up to +6% grip at high speed |
+| Nitro | +15 capacity, +3 units per second while drifting |
+| Weight | +3% base acceleration and +3% steering response |
+
+The workshop compares unboosted top speed, full-tank duration and performance relative to the stock Street R. The driving line takes upgraded brakes, tyres and aero into account. **Style** is free on every car. Change the rim finish, underglow, vinyl and rear plate. Select a camera angle for a live preview.
+
+Career data is saved locally in the current browser at the current site address. The offline file can have a separate save. Browsers that block storage keep progress only for the session.
+
 ### Finish cameras
 
 After a circuit race, the camera cycles through Orbit, Front, Crane, Side and Chase while the car keeps driving. Press your camera key (**C** by default) or tap the arrows to hold a view. Tap **AUTO** to resume cycling. Winners get gold confetti and a gold rank. Disabling cinematics or requesting reduced motion starts with a steady chase view and no celebration effects. Manual camera selection remains available.

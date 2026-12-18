@@ -1,0 +1,370 @@
+import {
+  chapters,
+  thresholds,
+  events,
+  goals,
+  restore,
+  fit,
+  select,
+  stars,
+  count,
+  lock,
+  clears,
+  prices,
+  parts,
+  stages,
+  upgradeCost,
+  performanceKit,
+  purse,
+  formats,
+  plateText,
+  factory,
+  type Career,
+} from './career.ts'
+import { fleet, type Spec } from './garage.ts'
+import { cruiseSpeed } from './gearbox.ts'
+import { circuits, tunes } from './race.ts'
+import { skies } from './weather.ts'
+import { palette, swatches, decals } from './styling.ts'
+import { drawAtlas } from './atlas.ts'
+import { route } from './challenges.ts'
+
+const $ = (id: string) => document.getElementById(id)!
+export const cr = (n: number) => n.toLocaleString('en-US') + ' CR'
+const num = (n: number) => String(n + 1).padStart(2, '0')
+const getCar = (id: number) => fleet.find((c) => c.id === id)!
+const tag = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
+const progress = (n: number, total: number) =>
+  '<div class="progress"><i style="width:' + (100 * n) / total + '%"></i></div>'
+const storageKey = 'nr.career.v1'
+export function loadCareer() {
+  try {
+    return restore(localStorage.getItem(storageKey))
+  } catch {
+    return restore(null)
+  }
+}
+type Hooks = {
+  available: (id: number) => boolean
+  outline: (course: (typeof circuits)[number], canvas: HTMLCanvasElement) => void
+  time: (n: number) => string
+  preview: (car: Spec, angle: number) => void
+  exit: () => void
+  launch: (event: number) => void
+  tune: () => number
+  click: () => void
+}
+export function tour(p: Career, hooks: Hooks) {
+  const panel = $('tour') as HTMLDialogElement,
+    body = $('tourContent')
+  let tab = 0,
+    screen = 0,
+    focus = 0,
+    part = 0,
+    level = 1,
+    angle = 0.94
+  let car = getCar(p.driver),
+    message = '',
+    persistent = true
+  let launching = false
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(p))
+      persistent = true
+    } catch {
+      persistent = false
+    }
+  }
+  function status() {
+    $('wallet').innerHTML = '<span>★ ' + stars(p) + '/60</span> ' + cr(p.credits)
+    $('tourStatus').textContent = persistent ? message : 'Session only · Browser storage unavailable'
+  }
+  function open(page = 0, id = p.driver, round = -1) {
+    tab = page
+    message = ''
+    launching = false
+    car = getCar(id)
+    focus = round
+    if (focus < 0) focus = events.findIndex((_, i) => !p.results[i].mask && !lock(p, i))
+    if (focus < 0) focus = events.findIndex((_, i) => p.results[i].mask !== 7 && !lock(p, i))
+    if (focus < 0) focus = events.length - 1
+    screen = 0
+    part = 0
+    angle = 0.94
+    resetLevel()
+    panel.showModal()
+    render()
+  }
+  function resetLevel() {
+    level = Math.min(3, p.cars[car.id].purchased[part] + 1)
+  }
+  $('closeTour').onclick = () => panel.close()
+  panel.onclose = () => {
+    if (!launching) hooks.exit()
+  }
+  function render(keep = false) {
+    const scroll = keep ? panel.scrollTop : 0
+    const prev =
+      keep && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.do : ''
+    panel.classList.toggle('workshop', tab === 1)
+    document.body.classList.toggle('inWorkshop', tab === 1)
+    panel
+      .querySelectorAll<HTMLElement>('[data-tab]')
+      .forEach((el, i) => el.setAttribute('aria-pressed', String(i === tab)))
+    if (tab === 0) map()
+    if (tab === 1) shop()
+    if (tab === 2) driver()
+    status()
+    panel.scrollTop = scroll
+    if (prev) body.querySelector<HTMLElement>('[data-do="' + prev + '"]')?.focus({ preventScroll: true })
+  }
+  function map() {
+    const chapter = Math.floor(focus / 4),
+      e = events[focus],
+      rec = p.results[focus],
+      why = lock(p, focus)
+    const circuit = circuits.find((c) => c.id === e[2])!,
+      selected = getCar(p.driver)
+    const best =
+      e[1] === 'drift'
+        ? rec.best + ' pts'
+        : e[1] === 'escape'
+          ? rec.best + ' km/h'
+          : hooks.time(rec.best / 100)
+    const entry = hooks.available(selected.id)
+    body.innerHTML = `
+      <div class="headliner"><div><small>NEON RUSH &nbsp; / &nbsp; WORLD TOUR</small><h3>${chapters[chapter]}</h3></div>
+      <div class="chapterScore">${clears(p, chapter)} / 4 cleared${progress(clears(p, chapter), 4)}</div></div>
+      <div class="chapters">${chapters
+        .map(
+          (name, i) => `<button data-do="chapter:${i}" aria-pressed="${i === chapter}">
+        <b>${num(i)}</b> <span>${name}</span> <small>${lock(p, i * 4) ? thresholds[i] + ' ★' : clears(p, i) + '/4'}</small></button>`,
+        )
+        .join('')}</div>
+      <div class="eventGrid"><div class="eventList">${events
+        .map((item, i) =>
+          Math.floor(i / 4) !== chapter
+            ? ''
+            : `
+        <button data-do="event:${i}" aria-pressed="${i === focus}">
+          <b>${num(i)}</b><span>${item[0]}<small>${formats[item[1]]} · ${skies[item[3]][0]}</small></span>
+          <strong>${lock(p, i) ? 'LOCK' : tag(count(p.results[i].mask))}</strong>
+        </button>`,
+        )
+        .join('')}
+        <button class="tourCar" data-do="garage"><span><small>CAREER CAR · ${tunes[hooks.tune()].name}</small>${selected.name}</span> Change ›</button>
+      </div>
+      <div class="brief">
+        <div class="venue"><div><small>${formats[e[1]]} &nbsp; / &nbsp; ${skies[e[3]][1]}</small>
+        <strong>${circuit.name}</strong><span>${rec.mask ? 'Best · ' + best : 'First clear · ' + cr(purse(focus))}</span></div>
+        <canvas width="360" height="300"></canvas></div>
+        <div class="tasks">${goals(e)
+          .map(
+            ([goal], i) =>
+              `<div class="${rec.mask & (1 << i) ? 'won' : ''}"><b>${rec.mask & (1 << i) ? '★' : '☆'}</b> ${goal} <small>${i ? 'BONUS' : 'GOAL'}</small></div>`,
+          )
+          .join('')}</div>
+        <div class="hint">${why || e[9]}</div>
+        <button class="go" data-do="launch" ${why || !entry ? 'disabled' : ''}>${why ? 'Locked' : !entry ? 'Choose another car' : (rec.mask ? 'Replay' : 'Race') + ' &nbsp; / &nbsp; ' + cr(rec.mask ? purse(focus) / 2 : purse(focus)) + ' &nbsp; →'}</button>
+      </div></div>`
+    const canvas = body.querySelector('canvas')!
+    if (e[1] === 'relay' || e[1] === 'traps' || e[1] === 'drift') {
+      canvas.width = 672
+      canvas.height = 624
+      drawAtlas(
+        canvas,
+        { x: 0, z: 0 },
+        0,
+        route.map(() => 0),
+        e[1] === 'relay' ? 0 : undefined,
+      )
+    } else hooks.outline(circuit, canvas)
+  }
+  function shop() {
+    const { id } = car,
+      owned = p.owned.includes(id),
+      cost = prices[id],
+      active = p.driver === id
+    const { look, purchased, fitted } = p.cars[id]
+    const price = level > purchased[part] ? upgradeCost(part, level - 1) : 0
+    const installed = fitted[part] === level
+    const config = (arr: number[]) => performanceKit(car, hooks.tune(), arr)
+    const now = config(fitted),
+      next = config(fitted.map((n, i) => (i === part ? level : n)))
+    function metrics(k: typeof now) {
+      return [
+        Math.round(cruiseSpeed(k.boost) * 3.6),
+        Math.round(k.acc * 100 * (part === 1 ? 1 + k.turbo : 1)) + '%',
+        Math.round((k.grip / 7) * 100 * (part === 4 ? 1 + k.aero : 1)) + '%',
+        Math.round(k.brakes * 100) + '%',
+        (k.capacity / 28).toFixed(1) + ' s',
+        Math.round(k.turn * 100) + '%',
+      ]
+    }
+    const a = metrics(now),
+      b = metrics(next)
+    const swatch = (
+      type: 'rim' | 'glow',
+      name: string,
+    ) => `<div class="swatchRow"><strong>${name}</strong>
+       ${palette.map((tone, i) => `<button data-do="${type}:${i}" aria-label="${name} ${swatches[i]}" aria-pressed="${look[type] === i}" style="--chip:${tone || 'transparent'}">${!i ? '×' : ''}</button>`).join('')}</div>`
+    body.innerHTML = `<div class="shopPane">
+      <div class="chooseCar"><button aria-label="Previous model" data-do="car:-1">‹</button>
+      <div><small>${car.role} &nbsp; / &nbsp; ${active ? 'Career car' : owned ? 'Owned' : 'Showroom'}</small>
+      <strong>${car.name}</strong></div><button aria-label="Next model" data-do="car:1">›</button></div>
+      ${active ? '' : `<button class="purchase" data-do="select" ${cost > p.credits && !owned ? 'disabled' : ''}>${owned ? 'Use in career' : cost > p.credits ? 'Buy car · Need ' + cr(cost - p.credits) + ' more' : 'Buy & drive · ' + cr(cost)}</button>`}
+      <div class="seg">${['Performance', 'Style'].map((name, i) => `<button data-do="screen:${i}" aria-pressed="${screen === i}">${name}</button>`).join('')}</div>
+      ${
+        screen === 0
+          ? `<div class="partList">${parts
+              .map(
+                ([name], i) => `<button data-do="part:${i}" aria-pressed="${i === part}">${name}
+        <span>${[1, 2, 3].map((n) => `<i class="${fitted[i] >= n ? 'on' : purchased[i] >= n ? 'have' : ''}"></i>`).join('')}</span></button>`,
+              )
+              .join('')}
+        <button data-do="factory" ${fitted.some(Boolean) ? '' : 'disabled'}>Fit stock</button></div>
+      <div class="seg">${stages.map((s, i) => `<button data-do="stage:${i}" aria-pressed="${level === i}" ${i > purchased[part] + 1 ? 'disabled' : ''}>${s}</button>`).join('')}</div>
+      <div class="partInfo"><strong>${level ? parts[part][level] : 'Factory ' + parts[part][0].toLowerCase()}</strong>
+        <span>${stages[fitted[part]]} fitted</span></div>
+      <div class="hint">${parts[part][5]} per stage</div>
+      <div class="dyno">${['Max km/h', part === 1 ? 'Peak pull' : 'Launch', part === 4 ? 'Fast grip' : 'Grip', 'Brake', 'Nitro', 'Steer'].map((label, i) => `<div><small>${label}</small>${a[i]}${a[i] !== b[i] ? '<b> → ' + b[i] + '</b>' : ''}</div>`).join('')}</div>
+      <button class="go" data-do="fit" ${!owned || installed || price > p.credits ? 'disabled' : ''}>${!owned ? 'Buy car to upgrade' : installed ? 'Installed' : price > p.credits ? 'Need ' + cr(price - p.credits) + ' more' : price ? 'Install · ' + cr(price) : 'Fit for free'}</button>`
+          : `${swatch('rim', 'Rims')}${swatch('glow', 'Glow')}
+      <small>Door vinyl</small><div class="seg">${decals.map((name, i) => `<button data-do="decal:${i}" aria-pressed="${look.decal === i}">${name}</button>`).join('')}</div>
+      <label class="plateLabel">Rear plate<input id="plate" maxlength="8" autocomplete="off" placeholder="NR  01" value="${look.plate}"></label>
+      <div class="hint">A–Z, 0–9, spaces and dashes. Leave blank for factory trim.</div>
+      <button class="purchase" data-do="clear">Restore factory style</button>`
+      }
+      <div class="seg angles">${['Rear', 'Side', 'Front'].map((s, i) => `<button data-do="angle:${i}">${s}</button>`).join('')}</div>
+    </div>`
+    hooks.preview(car, angle)
+    if (screen === 1) {
+      const input = $('plate') as HTMLInputElement
+      input.oninput = () => {
+        look.plate = input.value = plateText(input.value)
+        save()
+        hooks.preview(car, 0)
+        angle = 0
+        status()
+      }
+    }
+  }
+  function driver() {
+    const cleared = p.results.filter((r) => r.mask).length
+    const elite = p.results.filter((r) => r.mask === 7).length
+    const badges = [
+      ['First flag', 'Clear a tour event', cleared, 1],
+      ['Podium club', 'Finish in the top three', p.podiums, 3],
+      ['Velocity', 'Reach 330 km/h', p.peak, 330],
+      ['Sideways', 'Bank 10,000 drift points', p.drift, 10000],
+      ['Long haul', 'Drive 100 km', Math.floor(p.km / 1000), 100],
+      ['Collector', 'Own the full fleet', p.owned.length, 5],
+      [
+        'Chief engineer',
+        'Max out a car',
+        Math.max(...Object.values(p.cars).map((c) => c.purchased.reduce((a, b) => a + b, 0))),
+        21,
+      ],
+      ['Champion', 'Win the finale', Number(!!p.results.at(-1)?.mask), 1],
+      ['Perfect season', 'Three stars in every event', elite, events.length],
+    ] as const
+    body.innerHTML = `<div class="headliner"><div><small>DRIVER &nbsp; / &nbsp; ${p.runs} STARTS</small>
+      <h3>${stars(p) === 60 ? 'Legend' : p.results.at(-1)?.mask ? 'Champion' : stars(p) >= 30 ? 'Elite' : stars(p) >= 12 ? 'Pro' : stars(p) >= 5 ? 'Challenger' : 'Rookie'}</h3></div>
+      <div>${cleared} / 20 cleared · ${p.wins} wins<br>${cr(p.earned)} earned</div></div>
+      <div class="badges">${badges
+        .map(
+          ([name, desc, n, total]) => `<div class="${n >= total ? 'won' : ''}">
+        <strong>${n >= total ? '★ ' : '◇ '}${name}</strong><span>${desc}</span>${progress(n, total)}<small>${n.toLocaleString('en-US')} / ${total.toLocaleString('en-US')}</small></div>`,
+        )
+        .join('')}</div>`
+  }
+  panel.onclick = (event) => {
+    const el = (event.target as Element).closest('button')
+    if (!el || el.disabled) return
+    message = ''
+    if (el.dataset.tab) {
+      tab = Number(el.dataset.tab)
+      if (tab === 1) {
+        car = getCar(p.driver)
+        resetLevel()
+      }
+      render()
+      return
+    }
+    if (!el.dataset.do) return
+    const [action, arg] = el.dataset.do.split(':'),
+      n = Number(arg),
+      id = car.id
+    const kit = p.cars[id]
+    switch (action) {
+      case 'chapter':
+        focus = n * 4
+        break
+      case 'event':
+        focus = n
+        break
+      case 'garage':
+        tab = 1
+        car = getCar(p.driver)
+        resetLevel()
+        break
+      case 'launch':
+        if (lock(p, focus) || !hooks.available(p.driver)) return
+        launching = true
+        panel.close()
+        hooks.launch(focus)
+        return
+      case 'screen':
+        screen = n
+        break
+      case 'car': {
+        const list = fleet.filter((c) => hooks.available(c.id))
+        car = list[(list.indexOf(car) + n + list.length) % list.length]
+        resetLevel()
+        break
+      }
+      case 'part':
+        part = n
+        resetLevel()
+        break
+      case 'stage':
+        level = n
+        break
+      case 'angle':
+        angle = [0, Math.PI / 2, 2.7][n]
+        break
+      case 'fit':
+        if (fit(p, id, part, level)) {
+          message = stages[level] + ' ' + parts[part][0] + ' fitted'
+          hooks.click()
+          save()
+        }
+        break
+      case 'select':
+        if (select(p, id)) {
+          message = car.name + ' selected for the tour'
+          hooks.click()
+          save()
+        }
+        break
+      case 'factory':
+        kit.fitted = factory()
+        message = 'Stock fitted · Purchased parts kept'
+        save()
+        break
+      case 'clear':
+        kit.look = { rim: 0, glow: 0, decal: 0, plate: '' }
+        save()
+        break
+      case 'decal':
+      case 'rim':
+      case 'glow':
+        kit.look[action] = n
+        angle = 1.35
+        save()
+        break
+    }
+    render(action !== 'garage')
+  }
+  return { open, save, preview: () => panel.open && tab === 1 }
+}

@@ -1,0 +1,716 @@
+.brand button {
+  height: 42px;
+  padding: 0 16px;
+  text-transform: uppercase;
+  font-size: 15px;
+  letter-spacing: 0.07em;
+}
+#openTour {
+  color: var(--aqua);
+  border-color: #54fff77a;
+  background: linear-gradient(110deg, #12556894, #131034);
+}
+#openTour::before {
+  content: '★ ';
+  color: #ffdc75;
+}
+#openTour:hover {
+  background: #154254;
+}
+@media (max-width: 1050px) {
+  .brand strong,
+  .brand .slashes {
+    display: none;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .brand button {
+    padding: 0 8px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 920px) and (min-aspect-ratio: 111/100) {
+  .brand {
+    position: fixed;
+    right: 4vw;
+    top: calc(4vh + 49px);
+  }
+  .brand button {
+    height: 32px;
+  }
+}
+@media (max-width: 575px) and (max-height: 590px) {
+  .brand {
+    visibility: visible;
+    top: calc(2vh + 40px);
+    right: 4vw;
+    position: fixed;
+  }
+}
+@media (max-width: 410px) {
+  .brand button {
+    font-size: 13px;
+    padding: 0 5px;
+  }
+  #openTour::before {
+    content: none;
+  }
+}
+@media (max-height: 590px) {
+  .brand button {
+    height: 32px;
+  }
+}
+.inWorkshop :is(header, #menu, #garage, #help) {
+  visibility: hidden;
+}
+@media (max-width: 920px) and (min-aspect-ratio: 111/100) {
+  header { justify-content: end; }
+}
+.inWorkshop #shade {
+  background: linear-gradient(90deg, #040420ce, transparent 80%);
+}
+#tour {
+  --edge: #aaaaff33;
+  --dim: #bcbcd9;
+  --gold: #ffda7a;
+  color: white;
+  width: min(1010px, 94vw);
+  max-width: 100%;
+  max-height: 94dvh;
+  background: radial-gradient(60% 90% at 94% 0, #38257680, transparent), #0c0b22f7;
+  border: 1px solid #948ad566;
+  border-radius: 16px;
+  box-shadow: 0 24px 110px #02021199;
+  padding: 0;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #7263ab #110f26;
+}
+#tour::backdrop {
+  background: #040318a6;
+  backdrop-filter: blur(9px);
+}
+#tour.workshop {
+  width: min(43vw, 465px);
+  margin: auto auto auto 3vw;
+}
+#tour.workshop::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#tour button {
+  touch-action: pan-y;
+  font-size: 17px;
+  line-height: 1.12;
+  min-height: 38px;
+  border-color: var(--edge);
+  background: #9894ef0c;
+}
+#tour button:enabled:hover {
+  border-color: var(--aqua);
+  background: #29254c;
+}
+#tour button:disabled {
+  opacity: 0.54;
+  cursor: default;
+}
+#tour button[aria-pressed='true'] {
+  background: #1a3448;
+  border-color: #54fff79c;
+  color: var(--aqua);
+}
+#tour button:focus-visible {
+  outline-offset: 1px;
+  outline-width: 2px;
+}
+#tour small {
+  display: block;
+  font:
+    700 13px Rajdhani,
+    sans-serif;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+#tourHead,
+#tour nav,
+.headliner,
+.chooseCar,
+.partInfo,
+.swatchRow,
+.plateLabel,
+.venue,
+.tasks div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#tourHead {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--edge);
+  position: sticky;
+  top: 0;
+  background: #100f29;
+  z-index: 1;
+}
+#tour nav button {
+  padding: 0 18px;
+  background: transparent;
+  border: 0;
+}
+#tour nav button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--aqua);
+  background: #54fff710;
+}
+#wallet {
+  margin-left: auto;
+  color: var(--aqua);
+  text-align: right;
+  font-weight: bold;
+  font-size: 19px;
+  white-space: nowrap;
+}
+#wallet span {
+  color: var(--gold);
+  margin-right: 14px;
+}
+#tour #closeTour {
+  font-size: 24px;
+  min-width: 35px;
+  padding: 0;
+}
+#tourContent {
+  padding: clamp(15px, 2.6vw, 32px) clamp(15px, 3vw, 38px) 0;
+}
+#tourStatus {
+  padding: 6px 16px;
+  color: var(--aqua);
+  text-align: center;
+  font-size: 15px;
+  min-height: 22px;
+}
+#tour h3 {
+  font: italic 900 clamp(24px, 3vw, 40px) var(--display);
+  margin: 3px 0;
+  letter-spacing: -0.04em;
+}
+.headliner {
+  margin-bottom: 18px;
+}
+.headliner small {
+  color: var(--aqua) !important;
+}
+.headliner > div + div {
+  text-align: right;
+  color: #dddfff;
+}
+.progress {
+  background: #71699855;
+  height: 5px;
+  overflow: hidden;
+  transform: skew(-18deg);
+  margin: 6px 0;
+}
+.progress i {
+  background: linear-gradient(90deg, #7163ff, #54fff7);
+  display: block;
+  height: 100%;
+}
+.chapters,
+.eventGrid,
+.partList,
+.dyno,
+.seg,
+.badges {
+  display: grid;
+  gap: 8px;
+}
+.chapters {
+  grid-template-columns: repeat(5, 1fr);
+  margin-bottom: 18px;
+}
+#tour .chapters button {
+  padding: 10px 4px;
+  font-size: 16px;
+}
+.chapters b {
+  color: var(--aqua);
+  margin-right: 3px;
+}
+#tour .chapters small {
+  margin-top: 4px;
+  letter-spacing: 0.05em;
+}
+.eventGrid {
+  grid-template-columns: 0.93fr 1.1fr;
+  gap: clamp(12px, 2.7vw, 30px);
+}
+.eventList {
+  display: grid;
+  gap: 7px;
+}
+#tour .eventList button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 10px 15px;
+  gap: 13px;
+  font-size: 20px;
+}
+.eventList button > b {
+  font: italic 900 18px var(--display);
+  color: #aba5de;
+}
+#tour .eventList button[aria-pressed='true'] {
+  background: linear-gradient(105deg, #175466a6, #12223d);
+  box-shadow: inset 3px 0 var(--aqua);
+}
+.eventList button strong {
+  margin-left: auto;
+  color: var(--gold);
+  white-space: nowrap;
+  font-size: 17px;
+}
+#tour .eventList small {
+  margin-top: 3px;
+  letter-spacing: 0.03em;
+}
+#tour .eventList .tourCar {
+  justify-content: space-between;
+  background: #8872f921;
+  color: #d6caff;
+  font-size: 17px;
+}
+.brief {
+  display: flex;
+  flex-direction: column;
+}
+.venue {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: 15px 18px;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 10px, #e4eaff09 11px 12px),
+    linear-gradient(100deg, #24204a, #473a88);
+}
+.venue strong,
+.chooseCar strong {
+  display: block;
+  font-size: clamp(21px, 2vw, 29px);
+  line-height: 1.1;
+  margin: 4px 0;
+}
+.venue span,
+.partInfo span {
+  color: var(--gold);
+  font-size: 16px;
+}
+.venue canvas {
+  width: 29%;
+  height: 85px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px #72d4ff44);
+}
+.tasks {
+  margin-top: 8px;
+}
+.tasks div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+  justify-content: flex-start;
+}
+.tasks small {
+  margin-left: auto !important;
+}
+.tasks b,
+.won,
+.eventList .won {
+  color: var(--gold);
+}
+.hint {
+  color: var(--dim);
+  font-size: 16px;
+  line-height: 1.25;
+  margin: 10px 0 14px;
+}
+#tour .go,
+#tour .go:enabled:hover,
+#tour .purchase {
+  background: var(--aqua);
+  color: #09081e;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 11px;
+  width: 100%;
+  margin-top: auto;
+}
+#tour .go:enabled:hover {
+  background: white;
+}
+#tour .purchase {
+  background: #ffdc80;
+  margin-top: 9px;
+  padding: 7px;
+}
+#tour .purchase:enabled:hover {
+  color: white;
+}
+#tour.workshop #tourHead {
+  padding: 8px 12px;
+}
+#tour.workshop nav {
+  gap: 2px;
+}
+#tour.workshop nav button {
+  padding: 0 7px;
+  font-size: 15px;
+}
+#tour.workshop #wallet {
+  font-size: 16px;
+}
+#tour.workshop #wallet span {
+  display: none;
+}
+#tour.workshop #tourContent {
+  padding: 14px 18px 0;
+}
+.chooseCar {
+  text-align: center;
+}
+.chooseCar button {
+  width: 40px;
+  font-size: 26px !important;
+}
+.chooseCar strong {
+  font-size: 22px;
+}
+.seg {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 12px 0;
+  gap: 5px;
+}
+#tour .seg button {
+  font-size: 16px;
+  padding: 6px 3px;
+  min-width: 0;
+}
+.partList {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+#tour .partList button {
+  padding: 8px 1px;
+  font-size: 16px;
+}
+.partList span {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  margin-top: 6px;
+  transform: skew(-17deg);
+}
+.partList i {
+  height: 4px;
+  width: 19%;
+  background: #454164;
+}
+.partList .on {
+  background: var(--aqua);
+}
+.partList .have {
+  background: #b998ff;
+}
+.shopPane .hint {
+  margin: 4px 0 11px;
+  font-size: 15px;
+}
+.dyno,
+.badges {
+  grid-template-columns: repeat(3, 1fr);
+}
+.dyno {
+  margin-bottom: 12px;
+  gap: 5px;
+}
+.dyno div {
+  font-size: 16px;
+  padding: 6px;
+  background: #aaaaff0c;
+}
+.dyno b {
+  color: var(--aqua);
+}
+#tour .angles {
+  margin: 10px 0 0;
+}
+#tour .angles button {
+  color: #c9c2ee;
+  font-size: 15px;
+  min-height: 30px;
+}
+.swatchRow {
+  margin: 21px 0;
+}
+.swatchRow strong {
+  flex: 1;
+}
+#tour .swatchRow button {
+  border-radius: 50%;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: var(--chip);
+}
+#tour .swatchRow button[aria-pressed='true'] {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.plateLabel input {
+  width: 58%;
+  background: #121026;
+  border: 1px solid #77719e;
+  border-radius: 5px;
+  padding: 7px;
+  color: white;
+  font: 700 19px Rajdhani;
+  letter-spacing: 0.13em;
+}
+.badges > div {
+  padding: 17px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #a9a6ee08;
+}
+.badges strong {
+  display: block;
+  font-size: 22px;
+}
+.badges span {
+  display: block;
+  color: var(--dim);
+  min-height: 44px;
+  font-size: 16px;
+}
+.badges .won {
+  background: linear-gradient(120deg, #ffcf6617, #ffffff04);
+}
+#receipt {
+  margin: 6px 0 0;
+  color: white;
+  font-size: clamp(15px, 1.35vw, 21px);
+  white-space: pre-line;
+}
+#receipt small {
+  display: block;
+  color: #d0ceec;
+  margin-top: 3px;
+}
+#receipt b {
+  color: #ffdc76;
+}
+#overlay section #backTour {
+  width: 100%;
+  color: var(--aqua);
+  height: auto;
+  padding: 7px 10px;
+  background: #191539b3;
+}
+#mission {
+  position: absolute;
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 13px;
+  color: #ffe2a1;
+  background: #101023c9;
+  letter-spacing: 0.07em;
+  font-size: 16px;
+  white-space: nowrap;
+}
+#hud:has(#guide:not([hidden])) #mission {
+  display: none;
+}
+@media (max-width: 819px) and (min-height: 521px), (max-width: 619px) {
+  #tour.workshop {
+    width: min(96vw, 495px);
+    margin: auto auto 1.5dvh;
+    max-height: 57dvh;
+  }
+}
+@media (max-width: 819px) {
+  #mission {
+    font-size: 13px;
+    top: 11vh;
+  }
+  #hud:has(#conditions:not([hidden])) #mission,
+  #hud:has(#slope:not([hidden])) #mission {
+    display: none;
+  }
+  .chapters span {
+    display: none;
+  }
+  #tour .chapters small {
+    display: inline;
+  }
+  #tour .eventList button {
+    padding: 8px;
+    font-size: 17px;
+    gap: 6px;
+  }
+  #tour .eventList button strong {
+    font-size: 14px;
+  }
+  .badge,
+  .badges > div {
+    padding: 11px;
+  }
+}
+@media (max-width: 670px) {
+  #tour #tourHead {
+    padding: 7px;
+    gap: 5px;
+  }
+  #tour nav {
+    gap: 2px;
+  }
+  #tour nav button,
+  #tour.workshop nav button {
+    padding: 0 6px;
+    font-size: 15px;
+  }
+  #wallet {
+    font-size: 15px;
+  }
+  #wallet span {
+    margin: 0;
+    display: block;
+    font-size: 13px;
+  }
+  .eventGrid {
+    grid-template-columns: 1fr;
+  }
+  .eventList {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #tour .eventList button:not(.tourCar) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+    align-content: center;
+  }
+  .eventList button strong {
+    grid-column: 2;
+    margin: 0;
+  }
+  #tour .eventList button small {
+    font-size: 11px;
+  }
+  .eventList .tourCar {
+    grid-column: 1/-1;
+  }
+  .eventList button > b {
+    font-size: 13px;
+  }
+  .headliner {
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+  .headliner small {
+    font-size: 11px !important;
+  }
+  .chapters {
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  #tour .chapters small {
+    display: block;
+  }
+  #tour .chapters button {
+    padding: 6px 0;
+  }
+  .badges {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .venue {
+    padding: 10px;
+  }
+  .venue canvas {
+    height: 68px;
+  }
+  .tasks div {
+    font-size: 16px;
+  }
+}
+@media (max-height: 520px) {
+  @media (min-width: 620px) {
+    #tour.workshop {
+      width: 46vw;
+      min-width: 290px;
+      margin-left: 1vw;
+    }
+  }
+  #tour.workshop #tourHead {
+    padding: 5px;
+    gap: 3px;
+  }
+  #tour.workshop #tourContent {
+    padding: 8px 10px 0;
+  }
+  #tour.workshop nav button {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+  #tour.workshop button {
+    font-size: 14px;
+  }
+  #tour.workshop #wallet {
+    font-size: 14px;
+  }
+  #tourHead {
+    position: relative;
+  }
+  #mission {
+    display: none;
+  }
+  #overlay:has(#receipt:not([hidden])) {
+    place-items: safe start center;
+  }
+  .results #overlay:has(#receipt:not([hidden])) {
+    place-items: safe start start;
+  }
+  .results #overlay:has(#receipt:not([hidden])) #title {
+    font-size: 54px;
+    margin: 5px 0 14px;
+  }
+  .results #overlay:has(#receipt:not([hidden])) #detail {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  #tour nav button,
+  #tour.workshop nav button {
+    padding: 0 3px;
+    font-size: 14px;
+  }
+  #tour.workshop #tourHead {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  #tour.workshop #tourContent {
+    padding: 10px 9px 0;
+  }
+  #tour .seg button {
+    font-size: 14px;
+  }
+  #tour .partList button {
+    font-size: 14px;
+  }
+}

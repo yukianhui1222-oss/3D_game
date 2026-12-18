@@ -284,6 +284,8 @@ export function supercar(id: SuperId, color: string, env: T.Texture) {
     box(carbon, 0, 0.803, 2.206, 1.96, 0.059, 0.126)
     box(red, 0, 0.585, tail + 0.073, 0.536, 0.015, 0.017)
   }
+  const forged = alloy.clone()
+  forged.name = 'Forged'
   const wheels: T.Group[] = [],
     pivots: T.Group[] = []
   const circles = (mat: T.Material, r: number, depth: number) =>
@@ -314,8 +316,8 @@ export function supercar(id: SuperId, color: string, env: T.Texture) {
             .translate(s * 0.17, 0.134, 0.005)
             .rotateX((2 * j * Math.PI) / n),
         )
-      wheel.add(new T.Mesh(mergeGeometries(spokes), alloy))
-      const lip = new T.Mesh(new T.TorusGeometry(0.273, 0.014, 6, 36).rotateY(Math.PI / 2), alloy)
+      wheel.add(new T.Mesh(mergeGeometries(spokes), forged))
+      const lip = new T.Mesh(new T.TorusGeometry(0.273, 0.014, 6, 36).rotateY(Math.PI / 2), forged)
       lip.position.x = s * 0.17
       wheel.add(lip)
       const hub = circles(paint, 0.066, 0.037)

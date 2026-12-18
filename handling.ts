@@ -2,7 +2,12 @@ import { clamp, type tunes } from './race.ts'
 import { gripFactor, brakingFactor } from './weather.ts'
 import { cruiseSpeed, type Gearbox } from './gearbox.ts'
 
-type Tune = (typeof tunes)[number]
+type Tune = (typeof tunes)[number] & {
+  brakes?: number
+  turbo?: number
+  aero?: number
+  tyres?: number
+}
 type Road = { angle: number; offset: number; grade?: number } | null
 type Controls = {
   turn: number
@@ -61,8 +66,7 @@ export class Handling {
     if (road) {
       const error = road.angle - angle
       const edge = ramp((Math.abs(road.offset) - 9.2) / 0.95)
-      if (forward > 0)
-        assist = Math.sin(error) * 0.86 * (1 - blend) * ramp((Math.cos(error) - 0.4) / 0.3)
+      if (forward > 0) assist = Math.sin(error) * 0.86 * (1 - blend) * ramp((Math.cos(error) - 0.4) / 0.3)
       // Also let a stopped car pull away from the rail when the driver accelerates.
       if (forward > 0 || throttle) edgeAssist = Math.sin(error) * 1.2 * edge
     }
@@ -83,9 +87,12 @@ export class Handling {
     if (throttle) {
       if (along < 0) accel = 29
       else if (along > cruise) accel = -0.24 * (along - cruise)
-      else accel = 15 * cfg.acc * (1 - (along / cruise) ** 3)
+      else
+        accel =
+          15 * cfg.acc * (1 + (cfg.turbo ?? 0) * ramp((along - 25) / 25)) * (1 - (along / cruise) ** 3)
     } else if (brake) {
-      accel = (along > 0 ? -28 * brakingFactor(wet) : -9) - 0.0039 * along * Math.abs(along)
+      accel =
+        (along > 0 ? -28 * brakingFactor(wet) * (cfg.brakes ?? 1) : -9) - 0.0039 * along * Math.abs(along)
     } else {
       // Keep low-speed engine braking, but let the car coast at highway speeds.
       accel = -0.0011 * along * Math.abs(along)
@@ -99,10 +106,11 @@ export class Handling {
     along += (drive - gravity * ramp(speed / 2)) * dt
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
-    const grip = (cfg.grip + (2.6 - cfg.grip) * blend) * gripFactor(wet)
+    const downforce = 1 + (cfg.aero ?? 0) * ramp((speed - 25) / 45)
+    const slideGrip = 2.6 * (1 + (cfg.tyres ?? 0) * 0.6)
+    const grip = (cfg.grip + (slideGrip - cfg.grip) * blend) * gripFactor(wet) * downforce
     const remaining = side * Math.exp(-grip * dt)
-    if (along > 0)
-      along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
+    if (along > 0) along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
     side = remaining
     const limit = Math.min(cruise + 16, box?.ceiling ?? Infinity)
     if (along > limit) along = Math.max(limit, Math.min(forward, along))

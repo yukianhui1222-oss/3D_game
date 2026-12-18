@@ -1,4 +1,19 @@
 import './style.css'
+import './tour.css'
+import {
+  events,
+  durationFor,
+  goals,
+  modeFor,
+  runStats,
+  settle,
+  formats,
+  paceFor,
+  performanceKit,
+  type Round,
+} from './career.ts'
+import { cr, loadCareer, tour } from './tour.ts'
+import { styling } from './styling.ts'
 import { circuitResult, CooldownLap, views } from './finish.ts'
 import { celebration } from './celebration.ts'
 import { duration, filmCamera, grid, lenses, opening, type Film } from './cinematics.ts'
@@ -15,7 +30,7 @@ import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { loadGT3, reflections } from './porsche.ts'
-import { fleet, setup, savedPaint } from './garage.ts'
+import { fleet, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { car, paints } from './car.ts'
 import { drawAtlas } from './atlas.ts'
@@ -99,8 +114,13 @@ function syncAudio() {
 // Some browsers allow playback only after a trusted gesture. Retry from
 // the gesture itself, without changing the player's mute preference.
 function unlockAudio(event: Event) {
-  if (sound && audio?.state !== 'running' && !document.hidden &&
-      !($('sound').contains(event.target as Node))) syncAudio()
+  if (
+    sound &&
+    audio?.state !== 'running' &&
+    !document.hidden &&
+    !$('sound').contains(event.target as Node)
+  )
+    syncAudio()
 }
 for (const event of ['pointerdown', 'pointerup', 'keydown']) {
   document.addEventListener(event, unlockAudio, { capture: true })
@@ -264,7 +284,74 @@ async function init() {
   const saved = fleet.findIndex((spec) => spec.id === get('car'))
   let selected = cars[saved] ? saved : porsche ? 0 : fleet.length - 1
   let hero = cars[selected]!
-  let cfg = setup(fleet[selected], tune)
+  const profile = loadCareer()
+  if (!cars[fleet.findIndex((s) => s.id === profile.driver)]) profile.driver = 1
+  const kit = () => profile.cars[fleet[selected].id]
+  const dress = cars.map((model, i) => model && styling(fleet[i].id, model.group, model.paint))
+  let cfg = performanceKit(fleet[selected], tune, kit().fitted)
+  let round = -1,
+    event: Round | undefined,
+    run = runStats()
+  const visits = route.map(() => 0)
+  const traps = () => (event?.[1] === 'traps' ? visits : trapBests)
+  let arcade = { choice, mode, weather, selected }
+  let previewAngle = 0
+  function applyCar() {
+    hero = cars[selected]!
+    cfg = performanceKit(fleet[selected], tune, kit().fitted)
+    dress[selected]!(kit().look, kit().fitted[4])
+    for (const model of cars) if (model) model.group.visible = model === hero
+    hero.group.position.set(0, 0, 0)
+    hero.group.rotation.set(0, 0, 0)
+    hero.steerFront(0)
+    for (const e of hero.exhaust) e.visible = false
+    hero.red.color.setHex(0xff1c56)
+  }
+  function restoreArcade() {
+    document.body.classList.remove('inWorkshop')
+    event = undefined
+    round = -1
+    ;({ choice, mode, weather, selected } = arcade)
+    menu()
+  }
+  const hub = tour(profile, {
+    available: (id) => !!cars[fleet.findIndex((c) => c.id === id)],
+    outline,
+    time,
+    preview: (spec, a) => {
+      selected = fleet.indexOf(spec)
+      previewAngle = a
+      applyCar()
+    },
+    exit: restoreArcade,
+    launch: (i) => {
+      document.body.classList.remove('inWorkshop')
+      round = i
+      event = events[i]
+      mode = modeFor[event[1]]
+      choice = circuits.findIndex((c) => c.id === event![2])
+      weather = event[3]
+      selected = fleet.findIndex((c) => c.id === profile.driver)
+      loadCourse()
+      applyCar()
+      start(true)
+    },
+    tune: () => tune,
+    click: () => {
+      if (sound && audio) chime(audio, [660, 880])
+    },
+  })
+  function openHub(page: number, focus = -1) {
+    arcade = { choice, mode, weather, selected }
+    hub.open(page, page ? fleet[selected].id : profile.driver, focus)
+  }
+  $('openTour').onclick = () => openHub(0)
+  $('openShop').onclick = () => openHub(1)
+  $('backTour').onclick = () => {
+    const target = round
+    restoreArcade()
+    openHub(0, target)
+  }
   let orbit = 0,
     dragX: number | undefined
   const canvas = renderer.domElement
@@ -398,20 +485,16 @@ async function init() {
       ctx.fillStyle = '#8e8ac8'
       for (const { x, z, w, d } of world.buildings) {
         if (Math.abs(x - pos.x) < 120 + w / 2 && Math.abs(z - pos.z) < 100 + d / 2)
-          ctx.fillRect(
-            180 + (x - pos.x - w / 2) * 1.5,
-            150 + (z - pos.z - d / 2) * 1.5,
-            w * 1.5,
-            d * 1.5,
-          )
+          ctx.fillRect(180 + (x - pos.x - w / 2) * 1.5, 150 + (z - pos.z - d / 2) * 1.5, w * 1.5, d * 1.5)
       }
       route.forEach((g, i) => {
+        if (event?.[1] === 'drift') return
         if (mode === 3 && i !== relay.index) return
         let x = (g.x - pos.x) * 1.5,
           z = (g.z - pos.z) * 1.5
         const scale = Math.max(1, Math.abs(x) / 165, Math.abs(z) / 135)
         if (mode === 1 && scale > 1) return
-        ctx.fillStyle = mode === 3 ? '#ffcb45' : trapBests[i] ? '#54fff7' : '#ffa74c'
+        ctx.fillStyle = mode === 3 ? '#ffcb45' : traps()[i] ? '#54fff7' : '#ffa74c'
         ctx.beginPath()
         ctx.arc(180 + x / scale, 150 + z / scale, 12, 0, Math.PI * 2)
         ctx.fill()
@@ -481,7 +564,10 @@ async function init() {
     text('shotName', views[lap.view])
     if (lastView >= 0 && lap.cinematic) {
       $('lensCut').animate(
-        [{ opacity: 0.62, transform: 'translateX(-52%)' }, { opacity: 0, transform: 'translateX(62%)' }],
+        [
+          { opacity: 0.62, transform: 'translateX(-52%)' },
+          { opacity: 0, transform: 'translateX(62%)' },
+        ],
         { duration: 350, easing: 'ease-out' },
       )
     }
@@ -538,12 +624,9 @@ async function init() {
       bot.model.group.visible = false
       bot.b.setEnabled(false)
     }
-    hero = cars[selected]!
+    applyCar()
     const spec = fleet[selected]
     paint = garagePaint[selected]
-    cfg = setup(spec, tune)
-    for (const model of cars) if (model) model.group.visible = model === hero
-    hero.steerFront(0)
     text('carName', spec.name)
     text('carRole', spec.role)
     const available = cars.filter((model) => model !== null)
@@ -556,10 +639,6 @@ async function init() {
     Array.from($('paints').children).forEach((el, i) =>
       el.setAttribute('aria-pressed', String(i === paint)),
     )
-    hero.group.position.set(0, 0, 0)
-    hero.group.rotation.set(0, 0, 0)
-    for (const e of hero.exhaust) e.visible = false
-    hero.red.color.setHex(0xff1c56)
     text('mode', modes[mode])
     text(
       'sub',
@@ -575,7 +654,7 @@ async function init() {
     document.querySelectorAll('#ticks i').forEach((e, i) => e.classList.toggle('lit', mode === i))
     text('start', 'DRIVE  →')
     ;($('start') as HTMLButtonElement).disabled = false
-    text('tune', tunes[tune].name.toUpperCase())
+    text('tune', tunes[tune].name.toUpperCase() + (kit().fitted.some(Boolean) ? ' +' : ''))
     $('tune').title = 'Switch handling: Street, Drift, Turbo'
     camera.fov = 46
     camera.updateProjectionMatrix()
@@ -645,6 +724,7 @@ async function init() {
   }
   function reset() {
     if (clock < 0 || state !== 'drive') return
+    run.reset++
     if (mode === 0) {
       penalty += 3
       message('RESET   +3s')
@@ -660,11 +740,16 @@ async function init() {
   }
   function start(preview = false) {
     leaveResults()
+    run = runStats()
+    visits.fill(0)
+    show('receipt', false)
+    show('backTour', false)
+    show('mission', !!event)
     relay = new Relay()
     chain = new DriftChain()
     feedbackUntil = impactUntil = peak = 0
     world.openCity(inCity())
-    gates(mode === 3 ? 0 : mode === 1 ? -1 : -2)
+    gates(mode === 3 ? 0 : mode === 1 && event?.[1] !== 'drift' ? -1 : -2)
     walls.blocks.setEnabled(inCity())
     walls.barrier.setEnabled(!inCity())
     accumulator = 0
@@ -676,9 +761,9 @@ async function init() {
     $('map').classList.toggle('expandable', inCity())
     $('map').title = inCity() ? 'Pause and view district map' : ''
     progress.distance = progress.high = elapsed = caught = penalty = miles = 0
-    fuel = 100
+    fuel = cfg.capacity
     waitingForRefill = false
-    clock = mode === 1 ? 0 : -3
+    clock = mode === 1 && !event ? 0 : -3
     boost = false
     warning = ''
     place(0)
@@ -709,13 +794,13 @@ async function init() {
     show('pause', true)
     drawHUD()
   }
-  function dialog(title: string, msg: string, end = false) {
-    if (mode === 1) set('cruise', cruiseBest)
+  function dialog(title: string, msg: string, end = false, place = 0) {
+    if (mode === 1 && !event) set('cruise', cruiseBest)
     if (!cooldown) motor?.mute()
     state = cooldown ? 'finished' : end ? 'over' : 'paused'
     keys.clear()
     show('overlay', true)
-    const hasMap = inCity() && !end
+    const hasMap = inCity() && !end && event?.[1] !== 'drift'
     show('district', hasMap)
     $('overlay').classList.toggle('withMap', hasMap)
     if (hasMap) {
@@ -724,17 +809,69 @@ async function init() {
         $('atlas') as HTMLCanvasElement,
         hero.group.position,
         angle,
-        trapBests,
+        traps(),
         mode === 3 ? relay.index : undefined,
       )
     }
     text('title', title)
     const results = ['Top speed  ' + peak + ' km/h', 'Drift  ' + chain.total + ' pts']
-    if (mode === 1) results.push('Traps  ' + trapBests.filter(Boolean).length + '/' + route.length)
+    if (mode === 1 && event?.[1] !== 'drift')
+      results.push('Traps  ' + traps().filter(Boolean).length + '/' + (event?.[4] ?? route.length))
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
     text('detail', [msg, results.join('  ·  ')].filter(Boolean).join('\n'))
     text('again', end ? 'RACE AGAIN' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
+    show('backTour', !!event)
+    show('receipt', !!event)
+    if (event) {
+      text('tag', 'TOUR  /  ' + event[0].toUpperCase())
+      Object.assign(run, {
+        place,
+        seconds: elapsed + penalty,
+        speed: peak,
+        drift: chain.total,
+        chain: chain.best,
+        traps: visits.filter(Boolean).length,
+        gates: relay.index,
+        metres: miles,
+        escaped: mode === 2 && elapsed >= 60 && caught < 5,
+      })
+      const award = end ? settle(profile, round, run) : undefined
+      const tasks = goals(event, run)
+      if (award) {
+        hub.save()
+        const { completed, payout, pb, added, unlock, first, base, prize, bonus } = award
+        const note = unlock
+          ? 'Unlocked · ' + unlock
+          : first && round === events.length - 1
+            ? 'Champion · 25,000 CR bonus'
+            : (pb ? 'New best · ' : '') + (added ? added + ' new ★' : 'Repeat finish')
+        const breakdown = ['Purse ' + cr(base)]
+        if (prize) breakdown.push('Podium ' + cr(prize))
+        if (added) breakdown.push('Stars ' + cr(added * 750))
+        if (bonus > added * 750) breakdown.push('Title ' + cr(bonus - added * 750))
+        $('receipt').innerHTML = completed
+          ? '<b>' +
+            tasks.map(([, ok]) => (ok ? '★' : '☆')).join('') +
+            ' &nbsp; +' +
+            cr(payout) +
+            '</b> &nbsp; ' +
+            note +
+            '<small>' +
+            breakdown.join(' · ') +
+            '</small>'
+          : '<b>Retry</b> · ' + tasks[0][0]
+        if (completed && sound && audio && !cooldown) chime(audio, [440, 659, 880])
+      } else {
+        $('receipt').textContent =
+          tasks.map(([label]) => label).join(' · ') +
+          '\n' +
+          run.clean +
+          ' heavy impacts · ' +
+          run.reset +
+          ' resets'
+      }
+    }
     show('reset', !end)
     show('pauseKeys', !end)
     $('again').focus({ preventScroll: true })
@@ -745,7 +882,9 @@ async function init() {
         'PAUSED',
         [
           'Two laps · Reset adds 3s',
-          'Gold marks unvisited traps. Pink marks your car.',
+          event?.[1] === 'drift'
+            ? 'Straighten for 1.35s to bank a chain.'
+            : 'Gold marks unvisited traps. Pink marks your car.',
           'Keep patrols 14 m away for 60 seconds.',
           'Follow the arrow · +9s per gate · Reset costs 2s',
         ][mode],
@@ -762,7 +901,7 @@ async function init() {
   $('camera').onclick = switchCamera
   $('recover').onclick = reset
   $('start').onclick = () => start(true)
-  $('home').onclick = menu
+  $('home').onclick = () => (event ? restoreArcade() : menu())
   $('pause').onclick = pause
   $('map').onclick = () => {
     if (inCity()) pause()
@@ -770,8 +909,14 @@ async function init() {
   $('reset').onclick = () => start()
   $('again').onclick = () => (state === 'paused' ? resume() : start())
   addEventListener('keydown', (e) => {
-    if (state === 'finished' && !e.altKey && !e.metaKey && !e.ctrlKey && !e.isComposing &&
-        keys.matches('camera', e.code)) {
+    if (
+      state === 'finished' &&
+      !e.altKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.isComposing &&
+      keys.matches('camera', e.code)
+    ) {
       e.preventDefault()
       if (!e.repeat) changeView(1)
       return
@@ -812,7 +957,7 @@ async function init() {
     const gravity = (9.81 * grade) / Math.hypot(1, grade)
     const desired = police
       ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
-      : course.pace(bot.d, i) - gravity * 1.6
+      : course.pace(bot.d, i) * (event ? paceFor(round) : 1) - gravity * 1.6
     bot.pace += clamp(
       desired * Math.sqrt(gripFactor(sky.wet)) - bot.pace,
       -((police ? 28 : 17) * brakingFactor(sky.wet) + gravity) * fixed,
@@ -849,9 +994,9 @@ async function init() {
 
   function finishCircuit(side: number) {
     const { total, place, label } = circuitResult(course, elapsed, penalty, bots.slice(0, 4))
-    const record = get(recordKey())
+    const record = event ? profile.results[round].best / 100 : get(recordKey())
     const best = !record || total < record
-    if (best) set(recordKey(), total)
+    if (!event && best) set(recordKey(), total)
     const motion = films && !reducedMotion.matches
     cooldown = new CooldownLap(course, progress.distance, side, speed, angle, motion)
     document.body.classList.add('results')
@@ -868,10 +1013,10 @@ async function init() {
     show('hud', false)
     show('chequered', true)
     show('finishTime', true)
-    show('personalBest', best)
+    show('personalBest', !event && best)
     text('totalTime', time(total))
     text('chequered', place === 1 ? 'RACE WON' : 'RACE FINISHED')
-    dialog(label, penalty ? '+' + penalty + 's penalty included' : '', true)
+    dialog(label, penalty ? '+' + penalty + 's penalty included' : '', true, place)
     line.hide()
     trails.clear()
     for (const jet of hero.exhaust) jet.visible = false
@@ -891,7 +1036,7 @@ async function init() {
       pose(hero.group, lap.heading, yaw, course.laneGrade(d, lap.side))
       hero.steerFront(clamp(Math.sin(course.yaw(d + 9) - yaw), -1, 1))
       hero.wheels.forEach((wheel, i) => {
-        wheel.rotation.x -= lap.speed * seconds / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
+        wheel.rotation.x -= (lap.speed * seconds) / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
       })
       fx.tick(seconds, hero.group, hero.points, 0, 0, sky.wet, lap.speed)
       for (const bot of bots.slice(0, 4)) {
@@ -900,7 +1045,7 @@ async function init() {
         const heading = course.yaw(bot.d)
         bot.model.group.position.copy(course.point(bot.d, bot.side))
         pose(bot.model.group, heading, heading, course.laneGrade(bot.d, bot.side))
-        for (const wheel of bot.model.wheels) wheel.rotation.x -= lap.speed * seconds / 0.37
+        for (const wheel of bot.model.wheels) wheel.rotation.x -= (lap.speed * seconds) / 0.37
       }
     }
     showView(lap)
@@ -910,16 +1055,18 @@ async function init() {
     // Keep the tracking camera clear in a photo finish.
     for (const bot of bots.slice(0, 4)) {
       const p = bot.model.group.position
-      bot.model.group.visible = p.distanceToSquared(camera.position) > 12 &&
+      bot.model.group.visible =
+        p.distanceToSquared(camera.position) > 12 &&
         (Math.abs(course.delta(bot.d, lap.distance)) > 5 || Math.abs(bot.side - lap.side) > 2.4)
     }
     world.sky.position.copy(camera.position)
     world.environment(sky, hero.group)
     fx.render(camera)
-    if (sound) motor?.update(box, false, false, sky, lap.speed, {
-      rev: Math.min(0.85, lap.speed / 110),
-      distance: camera.position.distanceTo(hero.group.position) + 6,
-    })
+    if (sound)
+      motor?.update(box, false, false, sky, lap.speed, {
+        rev: Math.min(0.85, lap.speed / 110),
+        distance: camera.position.distanceTo(hero.group.position) + 6,
+      })
     renderer.render(scene, camera)
   }
   function step() {
@@ -963,7 +1110,7 @@ async function init() {
     const { along, side, slip } = motion
     angle = motion.angle
     boost = motion.boost
-    fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? 22 : 3), 0, 100)
+    fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? cfg.refill : 3), 0, cfg.capacity)
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     bots.forEach((_, i) => tickBot(i))
@@ -981,6 +1128,7 @@ async function init() {
     const score = chain.update(fixed, slip, impact)
     hero.group.position.set(q.x, n?.height ?? 0, q.z)
     if (impact && elapsed > impactUntil) {
+      run.clean++
       impactUntil = elapsed + 0.28
       const after = body.linvel()
       fx.impact(hero.group.position, motion.x - after.x, motion.z - after.z)
@@ -1014,17 +1162,17 @@ async function init() {
     if (mode === 3) {
       if (relay.update(fixed, q.x, q.z)) {
         gates(relay.index)
-        fuel = Math.min(100, fuel + 32)
+        fuel = Math.min(cfg.capacity, fuel + 32)
         if (relay.finished) {
-          const best = get('relay')
+          const best = event ? profile.results[round].best / 100 : get('relay')
           const total = elapsed + penalty
-          if (!best || total < best) set('relay', total)
-          if (audio && sound) chime(audio, [523, 659, 784, 1046])
+          if (!event && (!best || total < best)) set('relay', total)
+          if (!event && audio && sound) chime(audio, [523, 659, 784, 1046])
           dialog(
             'FINISH',
             time(total) +
               (penalty ? '  ·  +' + penalty + 's included' : '') +
-              (!best || total < best ? '  ·  New best time' : ''),
+              (!event && (!best || total < best) ? '  ·  New best time' : ''),
             true,
           )
         } else message('GATE  +' + extension + 's  ·  NITRO +32', [659, 988])
@@ -1032,11 +1180,16 @@ async function init() {
         dialog("TIME'S UP", relay.index + ' / ' + route.length + ' gates cleared', true)
       }
     }
-    if (mode === 1)
+    if (mode === 1 && event?.[1] !== 'drift')
       route.forEach((g, i) => {
         if (!crosses(g, p.x, p.z, q.x, q.z)) return
         const kmh = Math.round(speed * 3.6)
         if (kmh < 1) return
+        if (event) {
+          if (!visits[i]) message('TRAP 0' + (i + 1) + '  ·  ' + kmh + ' KM/H', [785, 988])
+          visits[i] = Math.max(visits[i], kmh)
+          return
+        }
         const pb = kmh > trapBests[i]
         if (pb) {
           trapBests[i] = kmh
@@ -1047,7 +1200,19 @@ async function init() {
           [785, 988, 1175],
         )
       })
-    if (mode === 1 && Math.round(speed * 3.6) > cruiseBest) {
+    if (event && (event[1] === 'drift' || event[1] === 'traps')) {
+      const drift = event[1] === 'drift'
+      const points = drift ? chain.total : visits.filter(Boolean).length
+      const done = points >= event[4]
+      if (elapsed >= durationFor[event[1]] || (!drift && done)) {
+        dialog(
+          done ? 'CLEAR' : "TIME'S UP",
+          time(elapsed) + ' · ' + (drift ? points + ' pts' : points + ' traps'),
+          true,
+        )
+      }
+    }
+    if (!event && mode === 1 && Math.round(speed * 3.6) > cruiseBest) {
       cruiseBest = Math.round(speed * 3.6)
     }
     if (mode === 2) {
@@ -1058,14 +1223,14 @@ async function init() {
       if (closest < 24) warning = 'PATROL  ' + Math.ceil(closest) + ' m'
       if (elapsed >= 60 || caught >= 5) {
         const survived = Math.min(elapsed, 60)
-        if (survived > get(recordKey())) set(recordKey(), survived)
+        if (!event && survived > get(recordKey())) set(recordKey(), survived)
         dialog(caught >= 5 ? 'BUSTED' : 'ESCAPED', time(survived) + ' survived', true)
       }
     }
   }
   let cruiseBest = get('cruise')
   addEventListener('pagehide', () => {
-    if (mode === 1) set('cruise', cruiseBest)
+    if (!event && mode === 1) set('cruise', cruiseBest)
   })
 
   const digits = document.querySelector('#speed b')!,
@@ -1094,6 +1259,37 @@ async function init() {
               Math.round(caught * 20) +
               '%',
     )
+    if (event) {
+      const kind = event[1]
+      if (kind === 'drift' || kind === 'traps') {
+        const pts = kind === 'drift' ? chain.total : visits.filter(Boolean).length
+        text(
+          'stats',
+          (kind === 'drift' ? 'DRIFT  ' : 'TRAPS  ') +
+            pts +
+            ' / ' +
+            event[4] +
+            '\n' +
+            time(Math.max(0, durationFor[kind] - elapsed)),
+        )
+      }
+      text(
+        'mission',
+        event[0].toUpperCase() +
+          '  /  ' +
+          (kind === 'race'
+            ? event[4] === 1
+              ? 'WIN'
+              : event[4] === 5
+                ? 'FINISH'
+                : 'TOP ' + event[4]
+            : kind === 'drift'
+              ? 'BEST ' + chain.best
+              : kind === 'traps'
+                ? 'PEAK ' + peak
+                : 'HITS ' + run.clean),
+      )
+    }
     if (course.id !== 'bay') {
       const d = progress.distance
       const grade = Math.round(course.profile.grade(d) * 100)
@@ -1141,7 +1337,7 @@ async function init() {
     $('speed').classList.toggle('redline', rev > 0.9)
     $('tach').style.setProperty('--unused', 100 * (1 - rev) + '%')
     digits.textContent = String(Math.round(speed * 3.6))
-    meter.style.transform = 'scaleX(' + fuel / 100 + ')'
+    meter.style.transform = 'scaleX(' + fuel / cfg.capacity + ')'
     minimap()
   }
   const aim = new T.Vector3()
@@ -1169,7 +1365,18 @@ async function init() {
   addEventListener('resize', resize)
   resize()
   function follow(dt: number) {
-    if (state === 'menu') {
+    if (state === 'menu' && hub.preview()) {
+      const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
+      const dist = portrait ? Math.max(9.4, 7.6 / camera.aspect) : Math.max(7.6, 14 / camera.aspect)
+      camera.position.set(
+        -Math.sin(previewAngle) * dist,
+        1.96 + Math.sin(menuTime) * 0.09,
+        Math.cos(previewAngle) * dist,
+      )
+      camera.lookAt(0, 0.68, 0)
+      if (portrait) camera.rotateX(-0.235)
+      else camera.rotateY(Math.atan((0.424 * Math.min(innerWidth * 0.43, 465)) / innerHeight))
+    } else if (state === 'menu') {
       menuTime += dt * 0.18
       const narrow = camera.aspect < 1.12
       const t = orbit + (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
@@ -1195,8 +1402,7 @@ async function init() {
         .copy(hero.group.position)
         .add(new T.Vector3(Math.sin(a) * 8, view === 2 ? 1.05 : 0.68, -Math.cos(a) * 8))
       if (!inCity()) {
-        const slope =
-          course.laneGrade(progress.distance, 0) * Math.cos(a - course.yaw(progress.distance))
+        const slope = course.laneGrade(progress.distance, 0) * Math.cos(a - course.yaw(progress.distance))
         cameraGrade += (slope - cameraGrade) * (1 - Math.exp(-dt * 12))
         camera.position.y -= back * cameraGrade
         aim.y += 8 * cameraGrade
@@ -1220,7 +1426,9 @@ async function init() {
   }
   let filmTime = 0
   const shotCamera = new T.PerspectiveCamera()
-  const fade = $('filmFade'), logo = $('filmLogo'), caption = $('filmCaption')
+  const fade = $('filmFade'),
+    logo = $('filmLogo'),
+    caption = $('filmCaption')
   const progressBar = $('filmProgress')
   const wheelAngles: number[] = []
   function beginFilm(kind: Film) {
@@ -1241,10 +1449,18 @@ async function init() {
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
     } else {
-      text('filmLabel', course.id === 'bay' ? 'NEON RUSH'
-        : course.id === 'bahrain' ? 'SAKHIR · BAHRAIN' : course.style.toUpperCase())
-      text('filmTitle', course.name)
-      const detail: string[] = [modes[mode], skies[weather][1]]
+      text(
+        'filmLabel',
+        course.id === 'bay'
+          ? 'NEON RUSH'
+          : course.id === 'bahrain'
+            ? 'SAKHIR · BAHRAIN'
+            : course.style.toUpperCase(),
+      )
+      text('filmTitle', event?.[0] ?? course.name)
+      const detail: string[] = event
+        ? [formats[event[1]], course.name, skies[weather][1], goals(event)[0][0]]
+        : [modes[mode], skies[weather][1]]
       if (!inCity()) detail.push((course.length / 1000).toFixed(3) + ' km')
       text('filmDetail', detail.join('   /   '))
     }
@@ -1281,7 +1497,8 @@ async function init() {
       const heading = course.yaw(preview.travel)
       pose(car, heading, heading, course.profile.grade(preview.travel))
       hero.wheels.forEach((wheel, i) => {
-        wheel.rotation.x = wheelAngles[i] - preview.travel / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
+        wheel.rotation.x =
+          wheelAngles[i] - preview.travel / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
       })
       for (const jet of hero.exhaust) jet.visible = t > 2.3 && t < 2.46
       fade.style.opacity = String(preview.fade)
@@ -1304,12 +1521,16 @@ async function init() {
     if (sound) {
       const rev = preview?.rev ?? intro.rev
       motor?.update(box, rev > 0.16, false, sky, preview?.speed ?? 0, {
-        rev, distance: camera.position.distanceTo(car.position),
+        rev,
+        distance: camera.position.distanceTo(car.position),
       })
     }
-    world.environment(sky, car, -4, preview
-      ? { lights: preview.lights, lens: lenses[fleet[selected].id] }
-      : undefined)
+    world.environment(
+      sky,
+      car,
+      -4,
+      preview ? { lights: preview.lights, lens: lenses[fleet[selected].id] } : undefined,
+    )
   }
   let last = performance.now()
   function loop(now: number) {
@@ -1349,7 +1570,7 @@ async function init() {
     }
     if (sound && state === 'drive') motor?.update(box, key('throttle') && clock >= 0, boost, sky, speed)
     if (state === 'drive') {
-      if (useLine && !inCity()) line.show(course, progress.distance, speed, sky.wet)
+      if (useLine && !inCity()) line.show(course, progress.distance, speed, sky.wet, cfg)
       else line.hide()
     }
     if (state === 'drive' || state === 'menu') {

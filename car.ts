@@ -33,6 +33,8 @@ export function car(color: string, police = false) {
   const black = new T.MeshStandardMaterial({ color: 0x101023, roughness: 0.65 })
   const glass = new T.MeshStandardMaterial({ color: 0x162245, metalness: 0.6, roughness: 0.18 })
   const silver = new T.MeshStandardMaterial({ color: 0xaeaecd, metalness: 0.4 })
+  const alloy = silver.clone()
+  alloy.name = 'Forged'
   const red = new T.MeshBasicMaterial({ color: 0xff1c56 })
   const white = new T.MeshBasicMaterial({ color: 0xcaefff })
   const cyan = new T.MeshBasicMaterial({ color: 0x37faff })
@@ -141,14 +143,14 @@ export function car(color: string, police = false) {
         tire.add(mesh)
       }
       disk(0.37, 0.24, 0, black)
-      disk(0.277, 0.02, 0.124, silver)
+      disk(0.277, 0.02, 0.124, alloy)
       disk(0.25, 0.022, 0.128, black)
       const spokes = []
       for (let n = 0; n < 5; n++)
         spokes.push(
           new T.BoxGeometry(0.022, 0.463, 0.03).rotateX((n * Math.PI) / 5).translate(s * 0.15, 0, 0),
         )
-      tire.add(new T.Mesh(mergeGeometries(spokes), silver))
+      tire.add(new T.Mesh(mergeGeometries(spokes), alloy))
       disk(0.071, 0.04, 0.155, paint)
       wheels.push(tire)
       group.add(tire)
