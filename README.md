@@ -61,6 +61,15 @@ Link slides within 1.35 seconds to build a drift chain up to ×5. Straighten out
 
 Touch screens have driving, camera and reset buttons. The garage offers five colours, three handling presets (Street, Drift and Turbo) and five visual settings (Dusk, Rain, Day, Night and Auto). Auto cycles over two minutes. Rain is a visual effect. Records and preferences use local browser storage where available.
 
+## Circuit scenery
+
+The venues use original procedural models, with approximate placement and proportions for the widened road. The pit lanes, stands and buildings are scenery. Five pairs of start lights follow the existing three-second countdown.
+
+- [Monza](https://www.formula1.com/en/latest/article/engines-espresso-and-tifosi-passion-the-ultimate-fan-guide-to-monza.1rkB3TtIgupczEs1naB0C8) features a projecting podium, parkland and a crossing beneath the historic oval.
+- [Silverstone](https://www.hilton.com/en-gb/hotels/bhxssgi-hilton-garden-inn-silverstone/) pairs the Wing with a hotel and footbridge on Hamilton Straight.
+- [Spa](https://oversteer48.com/gold-4-spa-francorchamps/) has forested slopes and stepped stands on the run from La Source to Raidillon.
+- [Bahrain](https://www.bahraingp.com/blog/news/f1-fans-first-to-witness-bahrains-iconic-bic-tower-in-a-whole-new-light/) features the eight-storey tower, tent roofs, palms and floodlights.
+
 ## Build and test
 
 ```sh

@@ -1,122 +1,161 @@
 import * as T from 'three'
-import { terrain } from './terrain.ts'
 import type { Circuit } from './race.ts'
+import { terrain } from './terrain.ts'
+import { venue, type Box } from './venues.ts'
 
-type Box = (
-  pos: T.Vector3,
-  w: number,
-  h: number,
-  d: number,
-  color: number,
-  angle?: number,
-  material?: T.Material,
-) => void
-
-// Place scenery outside the full road envelope, including the inside of hairpins.
-export function scenery(course: Circuit, group: T.Group, box: Box, random: () => number) {
-  const { samples, id, near } = course
+export function scenery(
+  course: Circuit,
+  group: T.Group,
+  box: Box,
+  random: () => number,
+  canvas: Parameters<typeof venue>[4],
+) {
+  const { samples, id, near, point } = course
   const ground = terrain(course, group)
+  const { signals, reserved } = venue(course, group, box, random, canvas)
   const desert = id === 'bahrain',
     park = id === 'monza',
     airfield = id === 'silverstone'
-  const accent = parseInt(course.colors[0].slice(1), 16)
-  const contrast = parseInt(course.colors[1].slice(1), 16)
-  // Pit garages, timing boxes and grandstands along the starting straight.
-  for (let j = -9; j < 8; j++) {
-    const z = j * 12
-    const block = (x: number, y: number, w: number, h: number, d: number, color: number) =>
-      box(new T.Vector3(x, y, z), w, h, d, color)
-    block(30, 3, 16, 14, 12, 0x27233e)
-    block(21.8, 7.7, 0.5, 3.2, 11.6, 0x455c89)
-    block(21.7, 3, 0.7, 5, 10, 0x100e27)
-    block(21, 5.65, 2, 0.22, 11, accent)
-    block(29.6, 10.35, 19, 0.7, 12, 0xd8d6ee)
-    block(20, 10.35, 0.2, 0.4, 12, contrast)
-    block(-35, 5, 1, 18, 1, 0x8883a4)
-    block(-26, 14, 21, 0.6, 12, 0x1d203d)
-    block(-26, -1.6, 16, 4, 12, 0x27233e)
-    block(-16, 13.55, 0.32, 0.26, 12, accent)
-    for (let k = 0; k < 8; k++) {
-      block(-19 - k * 2, 1 + k * 1.14, 2.1, 1.5, 12, (j + k) % 3 === 0 ? 0xada3c7 : 0x45416a)
-      for (let seat = 0; seat < 9; seat++) {
-        const t = random()
-        if (t < 0.16) continue
-        box(
-          new T.Vector3(-19 - k * 2, 2.35 + k * 1.14, z + seat * 1.3 - 5.2),
-          0.68,
-          1.3,
-          0.74,
-          t < 0.5 ? contrast : t < 0.7 ? accent : 0xddd3ec,
-        )
+  const cones: [T.Matrix4, number][] = [],
+    crowns: [T.Matrix4, number][] = []
+  const dummy = new T.Object3D()
+  function plant(
+    batch: typeof cones,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: number,
+    angle = 0,
+    tilt = 0,
+  ) {
+    dummy.position.set(x, y, z)
+    dummy.rotation.set(0, angle, tilt, 'YXZ')
+    dummy.scale.set(w, h, d)
+    dummy.updateMatrix()
+    batch.push([dummy.matrix.clone(), c])
+  }
+  const leaves = [0x336034, 0x4b773a, 0x729549, 0x3d6e31]
+  // Keep the first belt of forest close, then vary the silhouette into the distance.
+  for (let i = 0; i < samples.length; i += airfield ? 10 : 3) {
+    for (const side of [-1, 1]) {
+      const d = (i * course.length) / samples.length
+      const range = desert
+        ? 29 + random() * 250
+        : airfield
+          ? 56 + random() * 215
+          : 23 + random() ** 1.65 * 190
+      const { x, z } = point(d, side * range)
+      if (reserved(x, z)) continue
+      const clear = near(x, z).distance
+      if (clear < 24) continue
+      const y = ground(x, z)
+      if (desert) {
+        if (range < 90 || random() > 0.12) continue
+        const size = 20 + random() * 65
+        if (clear > size + 22)
+          plant(
+            crowns,
+            x,
+            y - 3,
+            z,
+            size,
+            5 + size * 0.1,
+            size * 0.66,
+            random() > 0.5 ? 0xc89f71 : 0xcfa676,
+            random() * 6,
+          )
+      } else if (airfield && random() < 0.045 && clear > 72) {
+        if (reserved(x + 20, z) || reserved(x - 20, z)) continue
+        const a = course.yaw(d)
+        box(new T.Vector3(x, y + 4, z), 46, 16, 30, 0x525c62, a)
+        box(new T.Vector3(x, y + 12, z), 48, 0.65, 31, 0xbdc5cb, a)
+        for (const k of [-15, 0, 15])
+          box(new T.Vector3(x + Math.cos(a) * k, y + 5, z + Math.sin(a) * k), 13, 12, 30.1, 0x263846, a)
+      } else {
+        if (airfield && random() < 0.65) continue
+        const h = park ? 12 + random() * 13 : airfield ? 6 + random() * 7 : 14 + random() * 20
+        box(new T.Vector3(x, y + h * 0.2, z), 0.66, h * 0.6, 0.66, 0x453a31)
+        if (park || airfield) {
+          const col = leaves[Math.floor(random() * 4)]
+          plant(crowns, x, y + h * 0.65, z, h * 0.39, h * 0.4, h * 0.39, col, random() * 6)
+          plant(
+            crowns,
+            x + 3,
+            y + h * 0.79,
+            z - 2,
+            h * 0.24,
+            h * 0.34,
+            h * 0.27,
+            leaves[Math.floor(random() * 4)],
+            random() * 6,
+          )
+        } else {
+          for (let k = 0; k < 3; k++)
+            plant(
+              cones,
+              x,
+              y + h * (0.4 + 0.2 * k),
+              z,
+              h * (0.22 - 0.04 * k),
+              h * 0.53,
+              h * (0.22 - 0.04 * k),
+              [0x193c2e, 0x20503b, 0x316040][k],
+              random() * 6,
+            )
+        }
       }
     }
   }
   if (desert) {
-    const tower = new T.Group()
-    tower.position.set(68, ground(68, -52), -52)
-    for (let k = 0; k < 8; k++) {
-      const r = 10 + k * 0.7
-      for (const edge of [false, true]) {
-        const part = new T.Mesh(
-          new T.CylinderGeometry(r + (edge ? 3 : 0), r, edge ? 1 : 5.2, 32),
-          new T.MeshBasicMaterial({ color: edge ? 0xffcf94 : k % 2 ? 0x6d3850 : 0x402a48 }),
+    // Palm rows and the patches of landscaping between the Sakhir straights.
+    for (let d = 0; d < course.length; d += 23) {
+      if (
+        !(
+          (d > 215 && d < 450) ||
+          (d > 1100 && d < 1570) ||
+          (d > 2870 && d < 3400) ||
+          (d > 4840 && d < 5190)
         )
-        part.position.y = 3 + k * 6 + (edge ? 2.6 : 0)
-        tower.add(part)
-      }
-    }
-    group.add(tower)
-  }
-  const cones: T.Matrix4[] = [],
-    colors: number[] = []
-  const dummy = new T.Object3D()
-  function cone(x: number, y: number, z: number, r: number, h: number, c: number) {
-    dummy.position.set(x, y + h / 2, z)
-    dummy.scale.set(r, h, r)
-    dummy.rotation.y = random() * 6
-    dummy.updateMatrix()
-    cones.push(dummy.matrix.clone())
-    colors.push(c)
-  }
-
-  // Distribute scenery along the course instead of filling the entire bounding box.
-  for (let i = 0; i < samples.length; i += 4) {
-    for (const side of [-1, 1]) {
-      const range = 26 + random() ** 1.25 * 235
-      const p = course.point((course.length * i) / samples.length, side * range)
-      const { x, z } = p
-      if (Math.abs(x) < 95 && Math.abs(z) < 155) continue
-      if (near(x, z).distance < 26) continue
-      const base = ground(x, z)
-      if (desert) {
-        if (range < 72 || random() > 0.28) continue
-        const size = 15 + random() * 45
-        if (near(x, z).distance > size + 22)
-          cone(x, base - 2, z, size, size * 0.44, random() > 0.5 ? 0x9f5650 : 0xb97153)
-      } else if (airfield && range > 80 && random() < 0.09) {
-        if (near(x, z).distance < 58) continue
-        box(new T.Vector3(x, base + 4, z), 46, 16, 30, 0x3d455d)
-        box(new T.Vector3(x, base + 12, z), 49, 0.8, 31, 0x8ea6bc)
-        for (const a of [-15, 0, 15]) box(new T.Vector3(x + a, base + 6, z), 13, 10, 30.1, 0x191e35)
-      } else {
-        if (airfield && random() > 0.12) continue
-        const h = park ? 10 + random() * 11 : 10 + random() * 22
-        box(new T.Vector3(x, base + h * 0.2, z), 0.8, h * 0.6, 0.8, 0x281b47)
-        cone(x, base + h * 0.2, z, h * (park ? 0.36 : 0.22), h * 0.54, park ? 0x11533f : 0x133a48)
-        cone(x, base + h * 0.45, z, h * (park ? 0.29 : 0.17), h * 0.55, park ? 0x308256 : 0x127562)
+      )
+        continue
+      for (const s of [-1, 1]) {
+        const { x, z } = point(d, s * (24 + random() * 9))
+        if (near(x, z).distance < 22 || reserved(x, z)) continue
+        const h = 8 + random() * 5,
+          y = ground(x, z)
+        box(new T.Vector3(x, y + h * 0.47, z), 0.49, h * 1.1, 0.49, 0x966641)
+        for (let j = 0; j < 9; j++) {
+          const a = (Math.PI * 2 * j) / 9
+          plant(
+            crowns,
+            x + Math.cos(a) * 2,
+            y + h,
+            z - Math.sin(a) * 2,
+            3.1,
+            0.32,
+            0.67,
+            j % 2 ? 0x396735 : 0x668544,
+            a,
+            random() * 0.7 - 0.35,
+          )
+        }
       }
     }
   }
-  if (cones.length) {
-    const mesh = new T.InstancedMesh(
-      new T.ConeGeometry(1, 1, 7),
-      new T.MeshLambertMaterial({ flatShading: true }),
-      cones.length,
-    )
-    cones.forEach((matrix, i) => {
-      mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, new T.Color(colors[i]))
+  for (const [batch, geo] of [
+    [cones, new T.ConeGeometry(1, 1, 7)],
+    [crowns, new T.IcosahedronGeometry(1, 0)],
+  ] as const) {
+    if (!batch.length) continue
+    const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ flatShading: true }), batch.length)
+    batch.forEach(([m, c], i) => {
+      mesh.setMatrixAt(i, m)
+      mesh.setColorAt(i, new T.Color(c))
     })
     group.add(mesh)
   }
+  return signals
 }

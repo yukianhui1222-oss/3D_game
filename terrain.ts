@@ -54,7 +54,11 @@ export function terrain(course: Circuit, group: T.Group) {
   for (let i = 0; i < size; i++) {
     const x = vertices.getX(i),
       z = vertices.getZ(i)
-    if (distance[i] < pinned) heights[i] -= 1.65
+    // Keep the pit complex level, including the narrow strip between Spa's two straights.
+    if (x > -44 && x < 49 && z > -168 && z < 180 && distance[i] >= pinned) {
+      heights[i] = -1.65
+      distance[i] = pinned - 1
+    } else if (distance[i] < pinned) heights[i] -= 1.65
     else if (id === 'spa')
       heights[i] += 12 + 9 * Math.sin(x / 60) * Math.cos(z / 75) + 6 * Math.sin((x + z) / 31)
     else heights[i] += 2 * Math.sin(x / 45) * Math.cos(z / 58)

@@ -909,7 +909,12 @@ async function init() {
       camera.updateProjectionMatrix()
     }
     world.sky.position.copy(camera.position)
-    world.environment(weather, state === 'menu' ? menuTime * 5 : elapsed, hero.group.position)
+    world.environment(
+      weather,
+      state === 'menu' ? menuTime * 5 : elapsed,
+      hero.group.position,
+      state === 'menu' ? 0 : clock,
+    )
   }
   let last = performance.now()
   function loop(now: number) {

@@ -228,3 +228,45 @@ test('slope acceleration follows the direction of travel', () => {
   assert.ok(speed(-0.15) > speed(0))
   assert.ok(speed(0.15, Math.PI) > speed(0, Math.PI))
 })
+import { venue } from './venues.ts'
+import { Texture, Vector3, Euler } from 'three'
+for (const c of circuits.slice(1)) {
+  test(c.name + ' keeps stands and pits clear of the racing line and releases the lights at GO', () => {
+    const g = new Group()
+    const boxes = []
+    const { signals } = venue(
+      c,
+      g,
+      (p, w, h, d, color, a = 0, material, pitch = 0) => boxes.push({ p, w, h, d, a, pitch }),
+      () => 0.5,
+      () => new Texture(),
+    )
+    const lamps = g.children.filter((o) => o.geometry.type === 'CircleGeometry')
+    assert.equal(lamps.length, 10)
+    for (const [clock, lit] of [
+      [-3, 2],
+      [-1.8, 6],
+      [-0.1, 10],
+      [0, 0],
+      [15, 0],
+    ]) {
+      signals(clock)
+      assert.equal(lamps.filter((m) => m.material.color.getHex() === 0xff1808).length, lit)
+    }
+    for (const { p, w, h, d, a, pitch } of boxes) {
+      const r = c.near(p.x, p.z)
+      assert.ok([p.x, p.y, p.z, w, h, d, a, pitch].every(Number.isFinite))
+      if (r.distance > Math.hypot(w, h, d) / 2 + 11) continue
+      const orientation = new Euler(pitch, -a, 0, 'YXZ')
+      for (const x of [-w / 2, 0, w / 2])
+        for (const z of [-d / 2, 0, d / 2]) {
+          const v = new Vector3(x, -h / 2, z).applyEuler(orientation).add(p)
+          const road = c.near(v.x, v.z)
+          assert.ok(
+            road.distance > 11 || v.y > road.height + 5.95,
+            'clearance at ' + road.d + ' near ' + p.toArray(),
+          )
+        }
+    }
+  })
+}

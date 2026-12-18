@@ -1267,3 +1267,13 @@ body:not(.play) #game canvas:active {
     height: 17px;
   }
 }
+/* Clear the GP starting lights while preserving the city countdown. */
+#slope:not([hidden]) ~ #notice {
+  top: 4%;
+  font-size: clamp(22px, min(4vw, 6vh), 60px);
+}
+@media (max-width: 540px) {
+  #slope:not([hidden]) ~ #notice {
+    top: 11%;
+  }
+}
