@@ -6,7 +6,7 @@ import gt3Url from './gt3rs.glb?url&inline'
 import { glow, groundShadow } from './car.ts'
 
 // A small panoramic light rig keeps the curved paint readable on dark streets.
-function reflections() {
+export function reflections() {
   const panel = document.createElement('canvas')
   panel.width = 512
   panel.height = 256
@@ -34,11 +34,10 @@ function reflections() {
   return env
 }
 
-export async function loadGT3(color: string) {
+export async function loadGT3(color: string, env = reflections()) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene: group } = await loader.loadAsync(gt3Url)
   const finishes = new Map<string, T.MeshStandardMaterial>()
-  const env = reflections()
   group.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return
     const mat = obj.material as T.MeshStandardMaterial

@@ -75,12 +75,13 @@
       </div>
     </dialog>
     <aside id="garage">
-      <button id="vehicle" disabled title="Switch car · Drag the car to rotate">
-        <span id="carNumber">GARAGE</span><strong id="carName">Loading…</strong>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M3 7h17l-5-5M21 17H4l5 5" />
-        </svg>
-      </button>
+      <div id="vehicle" role="group" aria-label="Garage">
+        <button id="previousCar" disabled aria-label="Previous car">‹</button>
+        <button id="nextCar" disabled title="Next car · Drag the car to rotate">
+          <span id="carNumber">GARAGE</span><strong id="carName" aria-live="polite">Loading…</strong>
+          <span id="carRole"></span><span aria-hidden="true" class="carArrow">›</span>
+        </button>
+      </div>
       <div id="paints" aria-label="Paint"></div>
       <button id="tune">STREET</button><button id="weather">DUSK</button>
     </aside>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { TrailPoints } from './garage.ts'
 import { glow } from './car.ts'
 import { route } from './challenges.ts'
 
@@ -88,11 +89,11 @@ export function makeTrails(scene: T.Scene) {
     nz: number,
     na: number,
     jet: boolean,
-    gt: boolean,
+    points: TrailPoints,
     surface: (x: number, z: number) => number,
   ) {
-    const offset = gt ? (jet ? 0.065 : 0.787) : jet ? 0.72 : 1,
-      back = gt ? (jet ? 2.34 : 1.21) : jet ? 2.34 : 1.45
+    const offset = jet ? points.pipe : points.track,
+      back = jet ? points.tail : points.axle
     for (const s of [-1, 1]) {
       const ax = x - back * Math.sin(a) + s * offset * Math.cos(a),
         az = z + back * Math.cos(a) + s * offset * Math.sin(a)
@@ -103,7 +104,7 @@ export function makeTrails(scene: T.Scene) {
       part.z = (az + bz) / 2
       const ay = surface(ax, az),
         by = surface(bx, bz)
-      part.y = (ay + by) * 0.5 + (jet ? 0.34 : 0.055)
+      part.y = (ay + by) * 0.5 + (jet ? points.jetHeight : 0.055)
       part.pitch = Math.atan2(ay - by, Math.hypot(bx - ax, bz - az))
       part.angle = Math.atan2(bx - ax, bz - az)
       part.length = Math.hypot(bx - ax, bz - az, by - ay) + 0.04

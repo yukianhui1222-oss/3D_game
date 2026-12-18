@@ -797,9 +797,69 @@ body:not(.play) #game canvas:active {
   font-size: 13px;
   letter-spacing: 0.1em;
 }
-#vehicle svg {
-  width: 19px;
+#garage #vehicle {
+  padding: 0;
+  gap: 0;
+  border-radius: 6px;
+}
+#vehicle #previousCar,
+#vehicle #nextCar {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  border: 0;
+  padding: 0 12px;
+  background: transparent;
+  letter-spacing: 0.02em;
+  gap: 12px;
+}
+#vehicle #previousCar,
+#vehicle .carArrow {
+  font: 26px/1 Arial;
   color: var(--aqua);
+}
+#vehicle #previousCar {
+  border-right: 1px solid #ffffff24;
+}
+#vehicle button:hover {
+  background: #322e5c !important;
+}
+#vehicle #carRole {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #fff;
+  border-radius: 3px;
+  background: #fff2;
+  padding: 3px 6px;
+}
+@media (max-width: 790px) {
+  #vehicle #carRole {
+    display: none;
+  }
+  #vehicle #nextCar {
+    gap: 7px;
+  }
+}
+@media (max-height: 590px) {
+  #vehicle #previousCar,
+  #vehicle #nextCar {
+    height: 32px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 580px) {
+  #vehicle #carRole {
+    display: block;
+  }
+  #vehicle #carNumber {
+    display: none;
+  }
+}
+@media (max-width: 580px) and (max-height: 590px), (max-width: 365px) {
+  #vehicle #carRole {
+    display: none;
+  }
 }
 @media (min-aspect-ratio: 111/100) {
   #garage #vehicle {
@@ -813,7 +873,7 @@ body:not(.play) #game canvas:active {
     right: auto;
     left: 50%;
     transform: translateX(-50%);
-    gap: 10px;
+    gap: 0;
   }
   #vehicle strong {
     font-size: 17px;
@@ -823,7 +883,7 @@ body:not(.play) #game canvas:active {
   #garage #vehicle {
     top: 2vh;
     min-height: 32px;
-    padding: 3px 10px;
+    padding: 0;
   }
   #vehicle strong {
     font-size: 16px;
@@ -840,7 +900,7 @@ body:not(.play) #game canvas:active {
     top: 2vh;
     bottom: auto;
     min-height: 32px;
-    padding: 3px 9px;
+    padding: 0;
   }
   #carNumber {
     display: none;

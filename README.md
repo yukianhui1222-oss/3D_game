@@ -34,7 +34,17 @@ The four Grand Prix tracks are unofficial arcade adaptations. Monza is the initi
 
 ## Garage
 
-The 2023 Porsche 911 GT3 RS is selected on first launch. Press the model name to switch to the original NR Street R. Drag across the car to orbit the camera. Paint and vehicle selections are saved locally. Both cars use the same arcade handling presets in all four modes.
+Use the arrows beside the car name to browse the garage. Drag across the car to orbit the camera. The game remembers your selection and each car's paint separately on this device. Existing Street R and GT3 RS saves still work.
+
+| Car | Character |
+| --- | --- |
+| Porsche 911 GT3 RS | First-launch default, original handling |
+| Veloce V12 | Low wedge body, stronger launch and higher speed limit |
+| Strata LM | Roof scoop, dorsal fin and high rear wing, quickest steering and most lateral grip |
+| Kairo GT | Long hood and quad round tail lights, loose rear for sliding |
+| NR Street R | Original arcade coupe and handling |
+
+The Veloce, Strata and Kairo are original, procedurally modelled cars. Their handling differences apply on top of the Street, Drift or Turbo preset in every mode. They also join the circuit race as rivals.
 
 The compressed `gt3rs.glb` includes the exterior and seven textures from the supplied Porsche OBJ. It is bundled into the offline game. The original project is only needed to regenerate the asset with `node convert-gt3.mjs /path/to/Blender_Ready`. The converter expects the original 25-part OBJ and its textures directory.
 
