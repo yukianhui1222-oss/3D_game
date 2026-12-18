@@ -50,9 +50,13 @@ The compressed `gt3rs.glb` includes the exterior and seven textures from the sup
 
 ## Controls
 
-Open **Keys** in the garage or click the key hints while paused. Select a primary or alternate slot and press a key. Press Esc to cancel capture, or Delete to clear an alternate. A key already in use swaps with the old binding when both actions can keep a primary key. Esc always pauses or resumes the race. Add a second pause key if desired.
+Open **Controls** in the garage or click the key hints while paused. Select a primary or alternate slot and press a key. Press Esc to cancel capture, or Delete to clear an alternate. A key already in use swaps with the old binding when both actions can keep a primary key. Esc always pauses or resumes the race. Add a second pause key if desired.
 
 Choose **Save changes** to apply the layout across all modes in this browser. Closing the panel discards edits. **Restore defaults** resets the draft. Touch controls are independent.
+
+The dashboard shows speed, engine RPM, shift lights and nitro. Automatic shifting is on by default. Tap the gear display or enable **Manual gearbox** in Controls to use the eight-speed manual. Watch for the red shift light. Downshifts that would exceed the redline are blocked. Touch players can use the + and − paddles. Turn on Sound for individual synthesized engines, downshift blips and exhaust pops.
+
+The optional racing line in Circuit race and Hot pursuit estimates cornering and braking speeds from the road geometry. Green means accelerate, amber means ease off, and red means brake. It does not account for traffic. Free drive and Neon relay keep their city navigation.
 
 Default keyboard layout
 
@@ -63,6 +67,8 @@ Default keyboard layout
 | A D / ← → | Steer |
 | Space | Drift while turning at speed to refill nitro |
 | Shift | Hold for nitro while moving forward |
+| Q / E | Shift down / up in manual mode |
+| L | Toggle racing line on circuits |
 | C | Cycle between three camera views |
 | R | Reset vehicle |
 | Esc | Pause or resume |

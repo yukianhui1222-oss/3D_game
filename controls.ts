@@ -24,6 +24,8 @@ export function controls() {
   const rows = document.getElementById('bindings')!
   const hint = document.getElementById('keyHint')!
   const apply = document.getElementById('applyKeys')!
+  const manual = document.querySelector<HTMLInputElement>('#manual')!
+  const guide = document.querySelector<HTMLInputElement>('#lineEnabled')!
   const tips = 'Select a key to change it. Assigned keys swap when possible.'
   let listening: { action: Action; slot: 0 | 1; button: HTMLButtonElement } | undefined
   const buttons = new Map<Action, HTMLButtonElement[]>()
@@ -92,6 +94,8 @@ export function controls() {
       draft = structuredClone(active)
       listening = undefined
       render()
+      manual.checked = document.body.classList.contains('manual')
+      guide.checked = document.body.classList.contains('racingLine')
       dialog.showModal()
       dialog.scrollTop = 0
     }
@@ -100,12 +104,17 @@ export function controls() {
   document.getElementById('defaultKeys')!.onclick = () => {
     listening = undefined
     draft = structuredClone(defaults)
+    manual.checked = false
+    guide.checked = true
     render('Default keys restored. Save to apply.')
   }
   apply.onclick = () => {
     listening = undefined
     active = structuredClone(draft)
     updateHelp()
+    document.dispatchEvent(
+      new CustomEvent('driveOptions', { detail: { manual: manual.checked, line: guide.checked } }),
+    )
     try {
       localStorage.setItem(storageKey, JSON.stringify(active))
     } catch {
@@ -158,6 +167,7 @@ export function controls() {
     btn.oncontextmenu = (e) => e.preventDefault()
   }
   return {
+    primary,
     clear: () => held.clear(),
     down: (action: Action) =>
       held.has('touch:' + action) || active[action].some((code) => held.has(code)),

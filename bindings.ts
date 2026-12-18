@@ -8,6 +8,9 @@ export const labels = {
   camera: 'Camera',
   reset: 'Reset vehicle',
   pause: 'Pause / Resume',
+  upshift: 'Shift up',
+  downshift: 'Shift down',
+  racingLine: 'Racing line',
 }
 export type Action = keyof typeof labels
 export const actions = Object.keys(labels) as Action[]
@@ -22,6 +25,9 @@ export const defaults: Bindings = {
   camera: ['KeyC', ''],
   reset: ['KeyR', ''],
   pause: ['Escape', ''],
+  upshift: ['KeyE', ''],
+  downshift: ['KeyQ', ''],
+  racingLine: ['KeyL', ''],
 }
 
 const names: Record<string, string> = {
@@ -62,6 +68,19 @@ export function readBindings(json: string | null): Bindings {
   try {
     const data = JSON.parse(json || 'null')
     if (data?.pause?.[0] !== 'Escape') return structuredClone(defaults)
+    // Fill only new actions, preserving legacy custom keys even if E/Q/L are taken.
+    const added = ['upshift', 'downshift', 'racingLine'] as const
+    const taken = new Set(Object.values(data).flat())
+    for (const action of added) {
+      if (Object.hasOwn(data, action)) continue
+      const free = [
+        defaults[action][0],
+        ...Array.from('TFGHJKUYIOPMNBZXCVASDRW', (c) => 'Key' + c),
+      ].find((k) => !taken.has(k))
+      if (!free) return structuredClone(defaults)
+      data[action] = [free, '']
+      taken.add(free)
+    }
     const seen = new Set<string>()
     const result = {} as Bindings
     for (const action of actions) {

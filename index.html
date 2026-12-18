@@ -16,12 +16,17 @@
     <header>
       <div class="brand"><b class="slashes"></b> NR <span>/</span><small>ARCADE</small></div>
       <div class="tools">
-        <button id="editKeys" aria-label="Key bindings" aria-haspopup="dialog" title="Key bindings">
+        <button
+          id="editKeys"
+          aria-label="Driving controls and key bindings"
+          aria-haspopup="dialog"
+          title="Transmission, racing line and key bindings"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="1" y="5" width="22" height="14" rx="2" />
             <path d="M5 9h.1M9 9h.1M13 9h.1M17 9h.1M5 12h.1M9 12h.1M13 12h.1M17 12h.1M8 15h8" />
           </svg>
-          <span>Keys</span>
+          <span>Controls</span>
         </button>
         <button id="sound" aria-label="Sound" aria-pressed="false" title="Toggle sound">
           <svg viewBox="0 0 24 24">
@@ -64,8 +69,12 @@
     </dialog>
     <dialog id="controls" aria-labelledby="keysTitle">
       <div class="pickerHeader">
-        <h2 id="keysTitle">Key bindings</h2>
+        <h2 id="keysTitle">Controls</h2>
         <button id="closeKeys" aria-label="Cancel changes" title="Cancel changes">×</button>
+      </div>
+      <div class="driveOptions">
+        <label><input id="manual" type="checkbox" /> Manual gearbox</label>
+        <label><input id="lineEnabled" type="checkbox" checked /> Racing line</label>
       </div>
       <div id="bindings"><small>Action</small><small>Primary</small><small>Alternate</small></div>
       <div id="keyHint" role="status"></div>
@@ -111,9 +120,20 @@
         ><button id="recover" aria-label="Reset vehicle">↻</button>
       </div>
       <div id="speed">
-        <b>0</b> KM/H
-        <div>
+        <div class="tachHead"><span id="rpm">1000 RPM</span><span id="shiftHint"></span></div>
+        <div id="tach"><span></span></div>
+        <div class="cluster">
+          <button id="transmission" title="Toggle automatic or manual gears">
+            <strong id="gear">1</strong><span id="gearMode">AUTO</span>
+          </button>
+          <b>0</b><span>KM/H</span>
+        </div>
+        <div class="reserve">
           NITRO <i><u></u></i>
+        </div>
+        <div id="paddles" hidden>
+          <button id="gearDown" aria-label="Shift down">−</button
+          ><button id="gearUp" aria-label="Shift up">+</button>
         </div>
       </div>
       <div id="touch">
@@ -135,9 +155,9 @@
         <p id="detail"></p>
         <button
           id="pauseKeys"
-          aria-label="Key bindings"
+          aria-label="Driving controls and key bindings"
           aria-haspopup="dialog"
-          title="Key bindings"
+          title="Transmission, racing line and key bindings"
         ></button>
         <button class="primary" id="again">RESUME</button><button id="reset">Restart</button
         ><button id="home">Main menu</button>

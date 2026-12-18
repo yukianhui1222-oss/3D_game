@@ -324,18 +324,119 @@ kbd {
   right: 4vw;
   bottom: 5vh;
   color: var(--aqua);
-  text-align: right;
+  width: clamp(218px, 20vw, 360px);
+  font-size: clamp(14px, 1.26vw, 23px);
+  background: linear-gradient(110deg, #08091c30, #08091cdb 36%, #080820b5);
+  border-radius: 8px;
+  padding: 0.66em 0.86em 0.72em;
+  font-variant-numeric: tabular-nums;
 }
-#speed b {
-  font: 900 italic clamp(38px, 5.4vw, 108px) var(--display);
-  color: white;
-}
-#speed div {
+#speed .cluster,
+#speed .reserve,
+.tachHead,
+#paddles {
   display: flex;
   align-items: center;
+  gap: 0.62em;
+}
+.tachHead {
+  justify-content: space-between;
+  letter-spacing: 0.09em;
+  font-size: 0.9em;
+  color: #f0f5ff;
+}
+#shiftHint {
+  color: var(--aqua);
+}
+#tach {
+  height: 0.62em;
+  margin: 0.17em 0 0.45em;
+  transform: skew(-16deg);
+  background: #bacbff40;
+  mask: repeating-linear-gradient(90deg, #000 0 calc(4% - 2px), transparent calc(4% - 2px) 4%);
+}
+#tach span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2aa4ff, var(--aqua) 70%, #ffe442 80%, #ff2767 93%);
+  clip-path: inset(0 var(--unused, 100%) 0 0);
+}
+#speed.redline #tach span {
+  background: #ff3978;
+}
+#speed.redline #shiftHint {
+  color: #ff7394;
+}
+#speed b {
+  margin-left: auto;
+  letter-spacing: -0.065em;
+  font: 900 italic 3.5em/1 var(--display);
+  color: white;
+}
+#speed .cluster > span {
+  align-self: flex-end;
+  margin-bottom: 0.2em;
+}
+#transmission {
+  display: grid;
+  place-items: center;
+  background: var(--aqua);
+  color: #090822;
+  border: 0;
+  min-width: 3.3em;
+  font-size: inherit;
+  padding: 0.22em;
+  pointer-events: auto;
+  line-height: 1;
+  transform: skew(-6deg);
+}
+.manual #transmission {
+  background: #ffd168;
+}
+#gear {
+  font: 900 2em/1.1 var(--display);
+}
+#gearMode {
+  font-size: 0.75em;
+  letter-spacing: 0.06em;
+}
+#speed .reserve {
+  letter-spacing: 0.1em;
+  font-size: 0.86em;
+  margin-top: 0.5em;
+}
+#paddles {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 7px);
+}
+#paddles button {
+  pointer-events: auto;
+  width: 54px;
+  height: 44px;
+  font-size: 28px;
+}
+.driveOptions {
+  display: flex;
   gap: 10px;
-  font-size: 15px;
-  letter-spacing: 0.08em;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.driveOptions label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff0c;
+  flex: auto;
+  padding: 9px;
+  border: 1px solid #c9bfff4d;
+  border-radius: 5px;
+}
+.driveOptions input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--aqua);
 }
 #speed i {
   height: 10px;
@@ -603,9 +704,7 @@ section button {
   font-size: clamp(14px, 1.6vw, 23px);
   letter-spacing: 0.05em;
 }
-#speed {
-  min-width: clamp(142px, 16vw, 255px);
-}
+
 #stats {
   white-space: pre;
 }
@@ -699,11 +798,40 @@ section button {
     stroke: currentColor;
     stroke-width: 2;
   }
-  #speed b {
-    font-size: clamp(30px, 6vw, 52px);
-  }
   #speed {
-    font-size: 14px;
+    font-size: 12px;
+    width: min(53vw, 192px);
+    padding: 6px 8px;
+  }
+  #speed b {
+    font-size: clamp(29px, 8vw, 39px);
+  }
+  #speed .cluster {
+    gap: 5px;
+  }
+  #transmission {
+    min-width: 3em;
+  }
+  #speed .reserve {
+    margin-top: 4px;
+  }
+  #speed i {
+    height: 7px;
+  }
+  #shiftHint {
+    letter-spacing: 0;
+  }
+  @media (max-height: 480px) {
+    #paddles {
+      right: calc(100% + 6px);
+      bottom: 0;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #paddles button {
+      height: 40px;
+      width: 44px;
+    }
   }
 }
 @media (max-width: 620px) {
@@ -1112,7 +1240,7 @@ body:not(.play) #game canvas:active {
   }
 }
 :root {
-  --key-tool: 96px;
+  --key-tool: 122px;
 }
 #editKeys {
   display: flex;

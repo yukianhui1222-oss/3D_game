@@ -1,4 +1,8 @@
 import './style.css'
+import { Gearbox } from './gearbox.ts'
+import { powerSound } from './engine.ts'
+import { racingLine } from './line.ts'
+import { carEffects } from './particles.ts'
 import { controls } from './controls.ts'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
@@ -43,21 +47,16 @@ let mode = 0,
   tune = clamp(get('tune') | 0, 0, 2)
 let state: 'menu' | 'drive' | 'paused' | 'over' = 'menu'
 let audio: AudioContext | undefined,
-  osc: OscillatorNode,
-  gain: GainNode,
+  motor: ReturnType<typeof powerSound> | undefined,
   sound = false
 $('sound').onclick = () => {
   if (!audio) {
     audio = new AudioContext()
-    osc = audio.createOscillator()
-    gain = audio.createGain()
-    osc.type = 'triangle'
-    gain.gain.value = 0
-    osc.connect(gain).connect(audio.destination)
-    osc.start()
+    motor = powerSound(audio)
   }
   audio.resume()
   sound = !sound
+  if (!sound) motor?.mute()
   $('sound').setAttribute('aria-pressed', String(sound))
 }
 if (!document.fullscreenEnabled) show('full', false)
@@ -77,6 +76,34 @@ async function init() {
   const progress = new Progress(course)
   const gates = makeGates(scene),
     trails = makeTrails(scene)
+  const box = new Gearbox()
+  const line = racingLine(scene),
+    fx = carEffects(scene)
+  let useLine = get('hideLine') !== 1
+  function options(manual: boolean, enabled: boolean) {
+    box.manual = manual
+    useLine = enabled
+    document.body.classList.toggle('manual', manual)
+    document.body.classList.toggle('racingLine', enabled)
+    text('gearMode', manual ? 'MAN' : 'AUTO')
+    show('paddles', manual)
+  }
+  options(get('manual') === 1, useLine)
+  document.addEventListener('driveOptions', (e) => {
+    const { manual, line } = (e as CustomEvent).detail
+    options(manual, line)
+    set('manual', Number(manual))
+    set('hideLine', Number(!line))
+  })
+  $('transmission').onclick = () => {
+    options(!box.manual, useLine)
+    set('manual', Number(box.manual))
+  }
+  function shift(direction: 1 | -1) {
+    if (state === 'drive' && clock >= 0) box.shift(direction)
+  }
+  $('gearUp').onclick = () => shift(1)
+  $('gearDown').onclick = () => shift(-1)
   const inCity = () => mode === 1 || mode === 3
   let relay = new Relay(),
     chain = new DriftChain(),
@@ -369,6 +396,8 @@ async function init() {
     gates(-2)
     trails.clear()
     state = 'menu'
+    line.hide()
+    fx.clear()
     keys.clear()
     document.body.classList.remove('play')
     show('overlay', false)
@@ -473,6 +502,8 @@ async function init() {
     }
     speed = 0
     handling.reset()
+    box.reset(fleet[selected].id, cfg.boost)
+    fx.clear()
     hero.steerFront(0)
     boost = false
     for (const e of hero.exhaust) e.visible = false
@@ -545,6 +576,7 @@ async function init() {
   }
   function dialog(title: string, msg: string, end = false) {
     if (mode === 1) set('cruise', cruiseBest)
+    motor?.mute()
     state = end ? 'over' : 'paused'
     keys.clear()
     show('overlay', true)
@@ -610,6 +642,13 @@ async function init() {
       else pause()
     } else if (action === 'camera') switchCamera()
     else if (action === 'reset') reset()
+    else if (action === 'upshift') shift(1)
+    else if (action === 'downshift') shift(-1)
+    else if (action === 'racingLine' && !inCity()) {
+      options(box.manual, !useLine)
+      set('hideLine', Number(!useLine))
+      message(useLine ? 'RACING LINE ON' : 'RACING LINE OFF')
+    }
   })
   addEventListener('blur', pause)
   document.addEventListener('visibilitychange', () => {
@@ -680,19 +719,25 @@ async function init() {
     // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
     const nitro = key('nitro')
     if (!nitro || fuel >= 15) waitingForRefill = false
+    const velocity = body.linvel()
+    const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
+    const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3
+    const pop = box.tick(fixed, forward, throttle, boosted)
+    if (pop && sound) motor?.pop()
     const motion = handling.step(
       fixed,
       cfg,
       angle,
-      body.linvel(),
+      velocity,
       {
         turn: input,
         throttle,
         brake,
         handbrake: key('drift'),
-        nitro: nitro && !waitingForRefill && fuel > 0,
+        nitro: boosted,
       },
       road,
+      box,
     )
     const { along, side, slip } = motion
     angle = motion.angle
@@ -713,8 +758,11 @@ async function init() {
     peak = Math.max(peak, Math.round(speed * 3.6))
     const impact = Math.hypot(along, side) - speed > 6
     const score = chain.update(fixed, slip, impact)
+    hero.group.position.set(q.x, n?.height ?? 0, q.z)
     if (impact && elapsed > impactUntil) {
       impactUntil = elapsed + 0.28
+      const after = body.linvel()
+      fx.impact(hero.group.position, motion.x - after.x, motion.z - after.z)
       message(score < 0 ? 'CHAIN LOST' : 'IMPACT', [98, 56])
     } else if (score > 0) {
       const best = get('drift')
@@ -724,8 +772,8 @@ async function init() {
     if (!impact && (boost || slip > 3))
       trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, hero.points, surface)
     miles += speed * fixed
-    hero.group.position.set(q.x, n?.height ?? 0, q.z)
     pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, clamp(handling.yawRate, -1.5, 1.5) * 0.021)
+    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash)
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
     hero.steerFront(handling.steer)
@@ -874,6 +922,16 @@ async function init() {
         (turn === 1 ? '↱ RIGHT' : turn === -1 ? '↰ LEFT' : next ? '↑' : 'FINISH')
     }
     $('stats').classList.toggle('urgent', mode === 3 && relay.left < 4)
+    const rev = box.rpm / box.engine.red
+    text('rpm', Math.round(box.rpm / 50) * 50 + ' RPM')
+    text('gear', box.reverse ? 'R' : String(box.gear))
+    const up = rev > 0.89 && box.gear < 8 && !box.reverse
+    text(
+      'shiftHint',
+      up ? 'SHIFT ↑' : box.manual ? keys.primary('downshift') + ' / ' + keys.primary('upshift') : '',
+    )
+    $('speed').classList.toggle('redline', rev > 0.9)
+    $('tach').style.setProperty('--unused', 100 * (1 - rev) + '%')
     digits.textContent = String(Math.round(speed * 3.6))
     meter.style.transform = 'scaleX(' + fuel / 100 + ')'
     minimap()
@@ -973,12 +1031,14 @@ async function init() {
       trails.render(dt)
       drawHUD()
     }
-    if (audio) {
-      gain.gain.setTargetAtTime(sound && state === 'drive' ? 0.055 : 0, audio.currentTime, 0.04)
-      osc.frequency.setTargetAtTime(39 + speed * 1.6 + (speed % 17) * 3, audio.currentTime, 0.06)
+    if (sound && state === 'drive') motor?.update(box, key('throttle') && clock >= 0, boost)
+    if (state === 'drive') {
+      if (useLine && !inCity()) line.show(course, progress.distance, speed)
+      else line.hide()
     }
     if (state === 'drive' || state === 'menu') {
       follow(dt)
+      if (state === 'drive') fx.render(camera)
       renderer.render(scene, camera)
     }
     requestAnimationFrame(loop)

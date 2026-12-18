@@ -1,0 +1,141 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Group, Scene, PerspectiveCamera } from 'three'
+import { Gearbox, engines } from './gearbox.ts'
+import { Handling } from './handling.ts'
+import { fleet, setup } from './garage.ts'
+import { circuits, tunes } from './race.ts'
+import { planLine, cue, racingLine } from './line.ts'
+import { carEffects } from './particles.ts'
+import { defaults, readBindings, owner } from './bindings.ts'
+
+const dt = 1 / 60
+function launch(id, tune, manual = false) {
+  const box = new Gearbox(),
+    h = new Handling()
+  const cfg = setup(
+    fleet.find((m) => m.id === id),
+    tune,
+  )
+  box.reset(id, cfg.boost)
+  box.manual = manual
+  let v = { x: 0, z: 0 }
+  function run(frames, nitro = false) {
+    for (let i = 0; i < frames; i++) {
+      box.tick(dt, -v.z, true, nitro)
+      v = h.step(
+        dt,
+        cfg,
+        0,
+        v,
+        { throttle: true, brake: false, handbrake: false, turn: 0, nitro },
+        null,
+        box,
+      )
+      assert.ok(box.rpm >= box.engine.idle && box.rpm <= box.engine.red)
+    }
+    return -v.z
+  }
+  return { box, run }
+}
+test('all cars and presets reach eighth under nitro and retain the previous high-speed coast', () => {
+  assert.equal(new Set(Object.values(engines).map((e) => e.tone.join())).size, 5)
+  for (const m of fleet)
+    for (const i of tunes.keys()) {
+      const { box, run } = launch(m.id, i)
+      assert.ok(run(720) * 3.6 > 260)
+      const top = run(200, true)
+      assert.equal(box.gear, 8)
+      assert.ok(Math.abs(top - box.limit) < 0.01)
+      const after = run(60)
+      assert.ok(after < top && after > top * 0.95)
+    }
+})
+test('manual limiter, upshift torque cut, overrun, protected downshift and reverse', () => {
+  const { box, run } = launch(2, 0, true)
+  const first = run(240)
+  assert.equal(box.gear, 1)
+  assert.equal(first, box.ceiling)
+  box.shift(1)
+  run(1)
+  assert.ok(box.cut > 0 && box.flash > 0 && box.torque < 1)
+  assert.ok(run(120) > first)
+  box.shift(-1)
+  run(1)
+  assert.equal(box.gear, 2)
+  assert.ok(box.tick(dt, 30, false, false))
+  box.shift(-1)
+  box.tick(dt, 17, false, false)
+  assert.equal(box.gear, 1)
+  assert.ok(box.blip > 0)
+  box.tick(dt, -4, false, false)
+  assert.ok(box.reverse)
+  box.reset(4, 1)
+  assert.ok(box.manual && !box.reverse && !box.cut && !box.flash && !box.blip)
+  assert.equal(box.rpm, engines[4].idle)
+})
+test('legacy key maps retain custom E/Q/L assignments without conflicts', () => {
+  const { upshift, downshift, racingLine, ...map } = structuredClone(defaults)
+  map.camera = ['KeyE', 'KeyQ']
+  map.reset[0] = 'KeyL'
+  const saved = readBindings(JSON.stringify(map))
+  for (const [action, pair] of Object.entries(map)) assert.deepEqual(saved[action], pair)
+  for (const action of ['upshift', 'downshift', 'racingLine'])
+    assert.equal(owner(saved, saved[action][0]), action)
+  assert.deepEqual(readBindings(JSON.stringify(saved)), saved)
+})
+test('racing lines stay on track, smoothly cross the lap seam and anticipate corners', () => {
+  assert.deepEqual(
+    [10, 46, 60].map((v) => cue(50, v)),
+    [0, 1, 2],
+  )
+  const scene = new Scene(),
+    line = racingLine(scene)
+  for (const c of circuits) {
+    const { path, step, at, speeds } = planLine(c)
+    let last = c.near(path.at(-1).x, path.at(-1).z).offset
+    for (const [i, p] of path.entries()) {
+      const offset = c.near(p.x, p.z).offset
+      assert.ok(Math.abs(offset) < 6.6 && Math.abs(offset - last) < step * 0.36, c.name + ' at ' + i)
+      assert.ok(Math.abs(p.y - c.profile.height(i * step)) < 0.01)
+      assert.ok(speeds[i] >= 16 && speeds[i] <= 112)
+      assert.ok(speeds[i] ** 2 - speeds[at(i + 1)] ** 2 <= 55 * p.distanceTo(path[at(i + 1)]))
+      last = offset
+    }
+    assert.ok(Math.min(...speeds) < 40 && Math.max(...speeds) > 65)
+    line.show(c, -3, 68)
+    line.show(c, c.length * 2, 55)
+    const mesh = scene.children[0]
+    assert.ok(mesh.visible && mesh.geometry.attributes.position.array.every(Number.isFinite))
+    line.hide()
+    assert.ok(!mesh.visible)
+  }
+})
+test('tyre smoke, sparks and exhaust bursts are pooled, expire and clear on reset', (t) => {
+  globalThis.document = {
+    createElement: () => ({
+      getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+    }),
+  }
+  t.after(() => {
+    delete globalThis.document
+  })
+  const s = new Scene(),
+    fx = carEffects(s),
+    car = new Group(),
+    cam = new PerspectiveCamera()
+  const anchors = { axle: 1.2, track: 0.8, pipe: 0.2, tail: 2.3, jetHeight: 0.4 }
+  const [smoke, sparks, flame] = s.children
+  for (let i = 0; i < 120; i++) fx.tick(dt, car, anchors, 8, 0.1)
+  fx.impact(car.position, 8, 4)
+  fx.render(cam)
+  assert.ok(smoke.count > 0 && sparks.count > 0 && flame.visible)
+  assert.equal(flame.children[0].position.z, anchors.tail)
+  for (let i = 0; i < 90; i++) fx.tick(dt, car, anchors, 0, 0)
+  fx.render(cam)
+  assert.ok(!smoke.count && !sparks.count && !flame.visible)
+  fx.impact(car.position, 12, 0)
+  fx.clear()
+  fx.render(cam)
+  assert.equal(sparks.count, 0)
+})

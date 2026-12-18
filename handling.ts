@@ -1,4 +1,5 @@
 import { clamp, type tunes } from './race.ts'
+import { cruiseSpeed, type Gearbox } from './gearbox.ts'
 
 type Tune = (typeof tunes)[number]
 type Road = { angle: number; offset: number; grade?: number } | null
@@ -34,6 +35,7 @@ export class Handling {
     velocity: { x: number; z: number },
     controls: Controls,
     road: Road,
+    box?: Gearbox,
   ) {
     const { turn, throttle, brake, handbrake, nitro } = controls
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
@@ -74,7 +76,7 @@ export class Handling {
     let side = velocity.x * cz + velocity.z * sx
     // Net longitudinal acceleration in m/s². Above cruising speed, ease off
     // the excess only, so holding the throttle carries momentum out of nitro.
-    const cruise = 78 * (1 + 0.7 * (cfg.boost - 1))
+    const cruise = cruiseSpeed(cfg.boost)
     let accel: number
     if (throttle) {
       if (along < 0) accel = 29
@@ -90,7 +92,9 @@ export class Handling {
     // Resolve gravity along the vehicle heading, including reversing and sliding.
     const grade = road?.grade ? road.grade * Math.cos(road.angle - angle) : 0
     const gravity = (9.81 * grade) / Math.hypot(1, grade)
-    along += (accel + (boost ? 23 : 0) - gravity * ramp(speed / 2)) * dt
+    const power = accel + (boost ? 23 : 0)
+    const drive = power > 0 && along >= 0 ? power * (box?.torque ?? 1) : power
+    along += (drive - gravity * ramp(speed / 2)) * dt
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
     const grip = cfg.grip + (2.6 - cfg.grip) * blend
@@ -98,7 +102,7 @@ export class Handling {
     if (along > 0)
       along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
     side = remaining
-    const limit = cruise + 16
+    const limit = Math.min(cruise + 16, box?.ceiling ?? Infinity)
     if (along > limit) along = Math.max(limit, Math.min(forward, along))
     along = Math.max(-12, along)
     const slip = along > 6 ? Math.abs(side) * blend : 0
