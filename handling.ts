@@ -1,4 +1,5 @@
 import { clamp, type tunes } from './race.ts'
+import { gripFactor, brakingFactor } from './weather.ts'
 import { cruiseSpeed, type Gearbox } from './gearbox.ts'
 
 type Tune = (typeof tunes)[number]
@@ -36,6 +37,7 @@ export class Handling {
     controls: Controls,
     road: Road,
     box?: Gearbox,
+    wet = 0,
   ) {
     const { turn, throttle, brake, handbrake, nitro } = controls
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
@@ -83,7 +85,7 @@ export class Handling {
       else if (along > cruise) accel = -0.24 * (along - cruise)
       else accel = 15 * cfg.acc * (1 - (along / cruise) ** 3)
     } else if (brake) {
-      accel = (along > 0 ? -28 : -9) - 0.0039 * along * Math.abs(along)
+      accel = (along > 0 ? -28 * brakingFactor(wet) : -9) - 0.0039 * along * Math.abs(along)
     } else {
       // Keep low-speed engine braking, but let the car coast at highway speeds.
       accel = -0.0011 * along * Math.abs(along)
@@ -97,7 +99,7 @@ export class Handling {
     along += (drive - gravity * ramp(speed / 2)) * dt
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
-    const grip = cfg.grip + (2.6 - cfg.grip) * blend
+    const grip = (cfg.grip + (2.6 - cfg.grip) * blend) * gripFactor(wet)
     const remaining = side * Math.exp(-grip * dt)
     if (along > 0)
       along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))

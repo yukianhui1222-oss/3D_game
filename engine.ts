@@ -1,3 +1,4 @@
+import type { Weather } from './weather.ts'
 import { engines, type Gearbox } from './gearbox.ts'
 
 export function powerSound(ctx: AudioContext) {
@@ -42,10 +43,47 @@ export function powerSound(ctx: AudioContext) {
   hiss.gain.value = 0
   air.connect(band).connect(hiss).connect(output)
   air.start()
+  const ambience = ctx.createGain()
+  ambience.gain.value = 0
+  ambience.connect(ctx.destination)
+  function channel(type: BiquadFilterType, hz: number) {
+    const f = ctx.createBiquadFilter(),
+      level = ctx.createGain()
+    f.type = type
+    f.frequency.value = hz
+    level.gain.value = 0
+    air.connect(f).connect(level).connect(ambience)
+    return level.gain
+  }
+  const rain = channel('highpass', 2200),
+    wind = channel('bandpass', 360)
+  function thunder() {
+    const now = ctx.currentTime
+    const roll = ctx.createBufferSource(),
+      low = ctx.createBiquadFilter(),
+      env = ctx.createGain()
+    roll.buffer = noise
+    roll.loop = true
+    roll.playbackRate.value = 0.42
+    low.type = 'lowpass'
+    low.frequency.setValueAtTime(330, now)
+    low.frequency.exponentialRampToValueAtTime(68, now + 2.4)
+    env.gain.setValueAtTime(0.001, now)
+    env.gain.exponentialRampToValueAtTime(1.35, now + 0.06)
+    env.gain.exponentialRampToValueAtTime(0.44, now + 0.34)
+    env.gain.exponentialRampToValueAtTime(0.85, now + 0.61)
+    env.gain.exponentialRampToValueAtTime(0.001, now + 3.5)
+    roll.connect(low).connect(env).connect(ambience)
+    roll.start()
+    roll.stop(now + 3.55)
+  }
   let profile: Gearbox['engine'] | undefined
-  function update(box: Gearbox, gas: boolean, boost: boolean) {
+  function update(box: Gearbox, gas: boolean, boost: boolean, weather: Weather, speed: number) {
     const e = box.engine,
       now = ctx.currentTime
+    ambience.gain.setTargetAtTime(1, now, 0.09)
+    rain.setTargetAtTime(weather.air.rain * 0.065, now, 0.2)
+    wind.setTargetAtTime(0.13 * Math.min(1, speed / 100) + weather.air.storm * 0.09, now, 0.18)
     if (profile !== e) {
       block.setPeriodicWave(waves.get(e)!)
       profile = e
@@ -75,7 +113,8 @@ export function powerSound(ctx: AudioContext) {
     crack.start(now, Math.random() * 0.5, 0.12)
   }
   function mute() {
+    ambience.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
     output.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
   }
-  return { update, pop, mute }
+  return { update, pop, mute, thunder }
 }

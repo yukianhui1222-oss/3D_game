@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import { scenery } from './scenery.ts'
+import { asphalt } from './asphalt.ts'
+import type { Weather } from './weather.ts'
 import { glow } from './car.ts'
 
 function canvas(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
@@ -17,6 +19,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
   const { count, length, near, point, samples, yaw, id, colors } = course
   const root = new T.Group()
   scene.add(root)
+  const pavement = asphalt(root)
   const bay = id === 'bay'
   let seed = 713
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -32,12 +35,23 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     new T.SphereGeometry(720, 48, 32),
     new T.ShaderMaterial({
       defines: bay ? {} : { CIRCUIT: 1 },
-      uniforms: { day: { value: 0 }, night: { value: 0 } },
+      uniforms: {
+        day: { value: 0 },
+        night: { value: 0 },
+        cloud: { value: 0 },
+        flash: { value: 0 },
+        age: { value: 0 },
+        haze: { value: new T.Color() },
+      },
       side: T.BackSide,
       depthWrite: false,
       vertexShader:
         'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform float day,night;varying vec3 v;void main(){
+      fragmentShader: `uniform float day,night,cloud,flash,age;uniform vec3 haze;varying vec3 v;
+    float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+    float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+      return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
+    void main(){
    vec3 n=normalize(v);float h=max(n.y,0.);
    vec3 col=mix(vec3(.028,.008,.12),vec3(.001,.002,.021),smoothstep(.04,.48,h));
    col+=vec3(.67,.04,.26)*exp(-h*11.);
@@ -58,6 +72,12 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
    col=mix(mix(duskSky,daySky,day),nightSky,night);
    col+=mix(vec3(1.,.65,.36),vec3(.75,.86,1.),day)*(1.-night)*(.52*exp(-sun*8.)+1.-smoothstep(.04,.044,sun));
    #endif
+   if(cloud>.001){
+     vec2 uv=n.xz*2.4/(.23+h)+vec2(.06,.011)*age;
+     float clouds=.6*noise(uv)+.27*noise(uv*2.53)+.13*noise(uv*6.8);
+     vec3 overcast=mix(haze,vec3(.08,.13,.21)*(1.-night*.76)*(.32+clouds*1.38),smoothstep(0.,.35,h));
+     col=mix(col,overcast,cloud)+flash*vec3(.38,.49,.7)*clouds;
+   }
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }`,
@@ -197,6 +217,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     grid.anisotropy = 4
     const streets = new T.Mesh(new T.PlaneGeometry(2048, 2048), new T.MeshBasicMaterial({ map: grid }))
     streets.rotation.x = -Math.PI / 2
+    pavement.attach(streets)
     city.add(streets)
     city.visible = false
   } else {
@@ -271,6 +292,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     )
   }
   ribbon(-13, 13, 0, 0xffffff, roadMap)
+  pavement.attach(track.children.at(-1) as T.Mesh)
   const kerb = bay
     ? null
     : canvas(16, 256, (c) => {
@@ -566,20 +588,10 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     new T.LineBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.43, depthWrite: false }),
   )
   root.add(rain)
-  // Mirror the neon strips into irregular streaks on the wet road.
-  const slick = canvas(512, 512, (c) => {
-    for (let i = 0; i < 2700; i++) {
-      const left = rand() > 0.5,
-        k = rand() ** 2
-      c.fillStyle = bay ? (left ? colors[0] : colors[1]) : '#14161a'
-      c.globalAlpha = rand() * 0.13 * (1 - k)
-      c.fillRect(left ? k * 250 : 512 - k * 250, rand() * 512, 1 + rand() * 4, 4 + rand() * 130)
-    }
-  })
-  slick.wrapT = T.RepeatWrapping
-  ribbon(-12, 12, 0.024, 0xffffff, slick, true)
-  const sheen = track.children.at(-1) as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
-  sheen.material.opacity = 0.76
+  const overcast = new T.Color(0x889aaf),
+    lightning = new T.Color(0xc5dafa)
+  let fall = 0
+  let lastTime = 0
   const fog = scene.fog
   const dusk = new T.Color(
       id === 'monza'
@@ -594,13 +606,18 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     ),
     morning = new T.Color(0xb7ceef),
     night = new T.Color(0x141631)
-  function environment(weather: number, t: number, p: T.Vector3, clock = 0) {
+  function environment(w: Weather, body: T.Group, clock = 0) {
     signals?.(clock)
-    const phase = weather === 4 ? Math.sin((t * Math.PI) / 60) : 0
-    const light = weather === 2 ? 1 : Math.max(phase, 0),
-      dark = weather === 3 || weather === 1 ? 1 : Math.max(-phase, 0)
-    sky.material.uniforms.day.value = light
-    sky.material.uniforms.night.value = dark
+    const { day: light, night: dark, rain: amount, mist, storm } = w.air
+    const p = body.position
+    const u = sky.material.uniforms
+    u.day.value = light
+    u.night.value = dark
+    u.cloud.value = Math.min(1, amount * 1.65 + mist)
+    u.flash.value = w.flash
+    u.age.value = w.time
+    const road = !bay && w.wet > 0.01 ? near(p.x, p.z) : null
+    pavement.update(w, body, road?.angle ?? 0, road?.grade ?? 0)
     ambient.intensity = 1.85 + light * 1.7 - dark * 0.36
     fog.color.copy(dusk).lerp(morning, light).lerp(night, dark)
     if (!bay) {
@@ -611,22 +628,33 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         .lerp(night, dark)
       if (id === 'bahrain') lamps[0].material.opacity = 0.55 + dark * 0.45 - light * 0.45
     }
-    fog.density = weather === 1 ? 0.009 : bay ? 0.0046 : 0.0033
-    rain.visible = sheen.visible = weather === 1
+    fog.color.lerp(overcast, u.cloud.value * (1 - dark * 0.72)).lerp(lightning, w.flash * 0.55)
+    u.haze.value.copy(fog.color)
+    ambient.intensity += w.flash * 2.6 - amount * 0.29
+    fog.density = (bay ? 0.0046 : 0.0033) + amount * 0.003 + mist * 0.013
+    rain.visible = amount > 0.01
     if (rain.visible) {
-      rain.position.set(p.x, p.y, p.z)
+      rain.position.copy(p)
+      rain.material.opacity = 0.23 + amount * 0.21
+      const vertices = 2 * Math.floor(2000 * amount)
+      rainGeo.setDrawRange(0, vertices)
+      fall = (fall + Math.max(0, w.time - lastTime) * (17 + amount * 10)) % 20
       const attr = rainGeo.getAttribute('position')
-      for (let i = 0; i < attr.count; i += 2) {
-        const y = (((drops[i * 3 + 1] - t * 24) % 20) + 20) % 20
-        attr.setY(i, y)
-        attr.setY(i + 1, y - 0.5)
+      for (let i = 0; i < vertices; i += 2) {
+        const y = (drops[i * 3 + 1] - fall + 20) % 20
+        const x = ((((drops[i * 3] - p.x + y * (0.07 + storm * 0.19) + 27) % 54) + 54) % 54) - 27
+        const z = ((((drops[i * 3 + 2] - p.z + 27) % 54) + 54) % 54) - 27
+        attr.setXYZ(i, x, y, z)
+        attr.setXYZ(i + 1, x - (0.07 + storm * 0.19) * 0.55, y - 0.28 - 0.38 * amount, z)
       }
       attr.needsUpdate = true
     }
+    lastTime = w.time
   }
   return {
     sky,
     dispose() {
+      pavement.dispose()
       scene.remove(root)
       const materials = new Set<T.Material>()
       const textures = new Set<T.Texture>()

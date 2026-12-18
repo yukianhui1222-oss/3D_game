@@ -60,6 +60,13 @@
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>
+    <dialog id="forecast" aria-labelledby="forecastTitle">
+      <div class="pickerHeader">
+        <h2 id="forecastTitle">Weather</h2>
+        <button id="closeForecast" aria-label="Close weather">×</button>
+      </div>
+      <div id="weatherGrid"></div>
+    </dialog>
     <dialog id="picker" aria-labelledby="pickerTitle">
       <div class="pickerHeader">
         <h2 id="pickerTitle">Choose track</h2>
@@ -92,7 +99,7 @@
         </button>
       </div>
       <div id="paints" aria-label="Paint"></div>
-      <button id="tune">STREET</button><button id="weather">DUSK</button>
+      <button id="tune">STREET</button><button id="weather" aria-haspopup="dialog">DUSK</button>
     </aside>
     <footer id="help">
       <span><kbd>W A S D</kbd> Drive</span><span><kbd>SPACE</kbd> Drift</span
@@ -102,6 +109,7 @@
     <div id="hud" hidden>
       <div id="stats"></div>
       <div id="slope" hidden></div>
+      <div id="conditions" hidden></div>
       <canvas id="map" width="360" height="300"></canvas>
       <div id="notice"></div>
       <div id="bonus"></div>

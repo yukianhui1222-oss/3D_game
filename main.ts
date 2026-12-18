@@ -1,4 +1,5 @@
 import './style.css'
+import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
 import { Gearbox } from './gearbox.ts'
 import { powerSound } from './engine.ts'
 import { racingLine } from './line.ts'
@@ -117,17 +118,47 @@ async function init() {
     feedbackUntil = elapsed + 1.5
     if (audio && sound) chime(audio, notes)
   }
-  const skies = ['Dusk', 'Rain', 'Day', 'Night', 'Auto']
   let weather = clamp(get('weather') | 0, 0, skies.length - 1)
+  const sky = new Weather()
+  const forecast = $('forecast') as HTMLDialogElement
+  const icons = ['◒', '☂', '☀', '☾', '◑', '☔︎', '☁', 'ϟ', '≋', '↻']
+  const tones = [
+    '#ffab88',
+    '#b29aff',
+    '#ffda67',
+    '#c6ceff',
+    '#ffbe95',
+    '#7cdfff',
+    '#679dff',
+    '#e3b3ff',
+    '#c9dfe6',
+    '#53ffef',
+  ]
+  const choices = skies.map(([short, label, detail], i) => {
+    const b = document.createElement('button')
+    b.innerHTML =
+      '<b aria-hidden="true">' + icons[i] + '</b><span>' + label + '<small>' + detail + '</small></span>'
+    b.style.setProperty('--tone', tones[i])
+    b.onclick = () => {
+      weather = i
+      set('weather', i)
+      weatherLabel()
+      forecast.close()
+    }
+    $('weatherGrid').append(b)
+    return b
+  })
   function weatherLabel() {
-    text('weather', skies[weather].toUpperCase())
-    $('weather').title = 'Change weather · Auto cycles between day and night'
+    sky.reset(weather)
+    text('weather', skies[weather][0].toUpperCase())
+    $('weather').title = 'Choose weather · ' + skies[weather][1]
+    choices.forEach((b, i) => b.setAttribute('aria-pressed', String(i === weather)))
   }
   $('weather').onclick = () => {
-    weather = (weather + 1) % skies.length
-    set('weather', weather)
-    weatherLabel()
+    forecast.showModal()
+    choices[weather].focus()
   }
+  $('closeForecast').onclick = () => forecast.close()
   weatherLabel()
   const physics = new R.World({ x: 0, y: 0, z: 0 })
   const fixed = 1 / 60
@@ -396,6 +427,7 @@ async function init() {
     gates(-2)
     trails.clear()
     state = 'menu'
+    sky.reset(weather)
     line.hide()
     fx.clear()
     keys.clear()
@@ -540,6 +572,7 @@ async function init() {
     walls.barrier.setEnabled(!inCity())
     accumulator = 0
     state = 'drive'
+    sky.reset(weather)
     keys.clear()
     document.body.classList.add('play')
     for (const id of ['overlay', 'menu', 'garage', 'help']) show(id, false)
@@ -665,8 +698,8 @@ async function init() {
       ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
       : course.pace(bot.d, i) - gravity * 1.6
     bot.pace += clamp(
-      desired - bot.pace,
-      -((police ? 28 : 17) + gravity) * fixed,
+      desired * Math.sqrt(gripFactor(sky.wet)) - bot.pace,
+      -((police ? 28 : 17) * brakingFactor(sky.wet) + gravity) * fixed,
       ((police ? 24 : 12.5) - gravity) * fixed,
     )
     if (!police) {
@@ -710,6 +743,7 @@ async function init() {
       chime(audio, [before === 1 ? 880 : 440])
     if (clock < 0) return
     elapsed += fixed
+    if (sky.advance(fixed) && sound) motor?.thunder()
     const p = body.translation(),
       road = inCity() ? null : course.near(p.x, p.z)
     const throttle = key('throttle'),
@@ -738,6 +772,7 @@ async function init() {
       },
       road,
       box,
+      sky.wet,
     )
     const { along, side, slip } = motion
     angle = motion.angle
@@ -773,7 +808,7 @@ async function init() {
       trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, hero.points, surface)
     miles += speed * fixed
     pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, clamp(handling.yawRate, -1.5, 1.5) * 0.021)
-    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash)
+    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed)
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
     hero.steerFront(handling.steer)
@@ -900,6 +935,8 @@ async function init() {
           '%',
       )
     }
+    show('conditions', weather === 9 || sky.wet > 0.07 || sky.air.mist > 0.55)
+    text('conditions', sky.condition + '  ·  ' + sky.surface)
     text('notice', clock < 0 ? String(Math.ceil(-clock)) : clock < 0.8 && mode !== 1 ? 'GO!' : '')
     text('bonus', elapsed < feedbackUntil ? feedback : warning)
     $('flash').style.opacity = String(Math.max(0, (impactUntil - elapsed) / 0.28))
@@ -1010,12 +1047,8 @@ async function init() {
       camera.updateProjectionMatrix()
     }
     world.sky.position.copy(camera.position)
-    world.environment(
-      weather,
-      state === 'menu' ? menuTime * 5 : elapsed,
-      hero.group.position,
-      state === 'menu' ? 0 : clock,
-    )
+    if (state === 'menu') sky.advance(dt)
+    world.environment(sky, hero.group, state === 'menu' ? 0 : clock)
   }
   let last = performance.now()
   function loop(now: number) {
@@ -1031,9 +1064,9 @@ async function init() {
       trails.render(dt)
       drawHUD()
     }
-    if (sound && state === 'drive') motor?.update(box, key('throttle') && clock >= 0, boost)
+    if (sound && state === 'drive') motor?.update(box, key('throttle') && clock >= 0, boost, sky, speed)
     if (state === 'drive') {
-      if (useLine && !inCity()) line.show(course, progress.distance, speed)
+      if (useLine && !inCity()) line.show(course, progress.distance, speed, sky.wet)
       else line.hide()
     }
     if (state === 'drive' || state === 'menu') {

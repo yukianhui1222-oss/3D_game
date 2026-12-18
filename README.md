@@ -75,7 +75,13 @@ Default keyboard layout
 
 Link slides within 1.35 seconds to build a drift chain up to ×5. Straighten out to bank points before a heavy impact or reset breaks the chain. The pause screen shows your score and peak speed.
 
-Touch screens have driving, camera and reset buttons. The garage offers five colours, three handling presets (Street, Drift and Turbo) and five visual settings (Dusk, Rain, Day, Night and Auto). Auto cycles over two minutes. Rain is a visual effect. Records and preferences use local browser storage where available.
+Touch screens have driving, camera and reset buttons. The garage offers five colours and three handling presets (Street, Drift and Turbo). Records and preferences use local browser storage where available.
+
+## Weather
+
+Click the current weather beside the handling preset in the garage. Select **Dynamic** for a race that starts clear and cycles through random rain and clearing spells. The first rain front arrives 8–14 seconds after the start. **Auto** keeps the original dry two-minute day/night cycle. Dusk, Day, Night, Rain, Drizzle, Heavy, Storm and Fog are fixed conditions.
+
+The HUD reports the current sky and road state in changing or adverse weather. Pavement takes time to get wet and dry out. Wet tyres have less lateral grip and braking force. Rivals and the racing line adjust to match. Wetness is shared across the course. Puddles use local planar reflections updated every other frame. Headlights come on in darkness and low visibility. Enable Sound to hear wind, rainfall and thunder after lightning.
 
 ## Circuit scenery
 

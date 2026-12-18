@@ -1,3 +1,4 @@
+import { brakingFactor, gripFactor } from './weather.ts'
 import * as T from 'three'
 import { clamp, type Circuit } from './race.ts'
 
@@ -22,7 +23,7 @@ export function planLine(course: Circuit) {
     for (let j = -9; j <= 9; j++) sum += offsets[at(i + j)] * (10 - Math.abs(j))
     return point(i * step, sum / 100)
   })
-  const speeds = path.map((p, i) => {
+  const corners = path.map((p, i) => {
     const a = path[at(i - 4)],
       b = path[at(i + 4)]
     const before = p.clone().sub(a),
@@ -32,17 +33,21 @@ export function planLine(course: Circuit) {
       (before.length() * after.length() * a.distanceTo(b))
     return clamp(Math.sqrt(15 / Math.max(k, 0.001)), 16, 112)
   })
-  // Work backwards from each apex, including the corner across the start/finish seam.
-  for (let i = count * 2 - 1; i >= 0; i--) {
-    const j = at(i),
-      next = at(i + 1)
-    const decel = 23 + 9.81 * course.profile.grade(j * step)
-    speeds[j] = Math.min(
-      speeds[j],
-      Math.sqrt(speeds[next] ** 2 + 2 * decel * path[j].distanceTo(path[next])),
-    )
+  function targets(wet: number) {
+    const speeds = corners.map((v) => (v === 112 ? v : v * Math.sqrt(gripFactor(wet))))
+    // Work backwards from each apex, including the corner across the start/finish seam.
+    for (let i = count * 2 - 1; i >= 0; i--) {
+      const j = at(i),
+        next = at(i + 1)
+      const decel = 23 * brakingFactor(wet) + 9.81 * course.profile.grade(j * step)
+      speeds[j] = Math.min(
+        speeds[j],
+        Math.sqrt(speeds[next] ** 2 + 2 * decel * path[j].distanceTo(path[next])),
+      )
+    }
+    return speeds
   }
-  return { path, speeds, step, at }
+  return { path, speeds: targets(0), wetSpeeds: targets(1), step, at }
 }
 export function cue(target: number, speed: number) {
   if (speed > target + 1) return 2
@@ -74,7 +79,7 @@ export function racingLine(scene: T.Scene) {
   const palette = [0x29ffac, 0xffcb27, 0xff2549].map((c) => new T.Color(c))
   let current: Circuit | undefined
   let plan: ReturnType<typeof planLine>
-  function show(course: Circuit, d: number, speed: number) {
+  function show(course: Circuit, d: number, speed: number, wet = 0) {
     if (current !== course) {
       plan = planLine(course)
       current = course
@@ -89,7 +94,7 @@ export function racingLine(scene: T.Scene) {
       const dx = next.x - p.x,
         dz = next.z - p.z,
         inv = 0.62 / Math.hypot(dx, dz)
-      const color = palette[cue(speeds[j], speed)]
+      const color = palette[cue(speeds[j] + (plan.wetSpeeds[j] - speeds[j]) * wet, speed)]
       const fade = clamp((count - i) / 18, 0, 1) * clamp(((first + i) * step - d) / 9, 0, 1)
       // Two halves of a chevron, stretched along the slope of the asphalt.
       for (let v = 0; v < 12; v++) {

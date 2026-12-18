@@ -8,6 +8,7 @@ export function carEffects(scene: T.Scene) {
     v: new T.Vector3(),
     life: 0,
     size: 0,
+    spray: false,
   }))
   const sparks = Array.from({ length: 64 }, () => ({ p: new T.Vector3(), v: new T.Vector3(), life: 0 }))
   const canvas = document.createElement('canvas')
@@ -74,7 +75,15 @@ export function carEffects(scene: T.Scene) {
     flare.visible = false
   }
   clear()
-  function tick(dt: number, body: T.Group, points: TrailPoints, slip: number, flash: number) {
+  function tick(
+    dt: number,
+    body: T.Group,
+    points: TrailPoints,
+    slip: number,
+    flash: number,
+    wet = 0,
+    speed = 0,
+  ) {
     flare.visible = flash > 0
     if (flare.visible) {
       flare.position.copy(body.position)
@@ -85,22 +94,31 @@ export function carEffects(scene: T.Scene) {
       })
     }
     wait -= dt
-    if (slip > 2.5 && wait <= 0) {
-      wait = 0.033
+    const spray = wet > 0.08 && speed > 5
+    if ((slip > 2.5 || spray) && wait <= 0) {
+      wait = spray ? 0.016 : 0.033
       for (const s of [-1, 1]) {
         const cloud = smoke[puff++ % smoke.length]
         cloud.life = 1
-        cloud.size = Math.min(1.8, 0.65 + slip * 0.06)
+        cloud.spray = spray
+        cloud.size = spray
+          ? Math.min(1.55, 0.24 + wet * speed * 0.024)
+          : Math.min(1.8, 0.65 + slip * 0.06)
         cloud.p
           .set(s * points.track, 0.22, points.axle)
           .applyQuaternion(body.quaternion)
           .add(body.position)
-        cloud.v.set(Math.random() - 0.5, 0.75 + Math.random(), Math.random() - 0.5)
+        if (spray)
+          cloud.v
+            .set(s * (1 + Math.random() * 2), 1.2 + Math.random() * 2.8, 1 + Math.random() * 1.7)
+            .applyQuaternion(body.quaternion)
+        else cloud.v.set(Math.random() - 0.5, 0.75 + Math.random(), Math.random() - 0.5)
       }
     }
     for (const c of smoke)
       if (c.life > 0) {
-        c.life -= dt / 1.14
+        c.life -= dt / (c.spray ? 0.55 : 1.14)
+        if (c.spray) c.v.y -= dt * 7
         c.p.addScaledVector(c.v, dt)
       }
     for (const k of sparks)
@@ -132,7 +150,10 @@ export function carEffects(scene: T.Scene) {
         dummy.scale.setScalar((0.36 + 2.35 * (1 - c.life)) * c.size * Math.min(1, c.life * 3))
         dummy.updateMatrix()
         clouds.setMatrixAt(i, dummy.matrix)
-        clouds.setColorAt(i++, tint.setScalar(0.68 + c.life * 0.2))
+        clouds.setColorAt(
+          i++,
+          c.spray ? tint.setRGB(0.61, 0.82, 1) : tint.setScalar(0.68 + c.life * 0.2),
+        )
       }
     clouds.count = i
     if (i) {
