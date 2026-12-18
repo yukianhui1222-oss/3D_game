@@ -207,6 +207,30 @@ async function init() {
       c.style.toUpperCase() + '  /  ' + (c.length / 1000).toFixed(3) + ' KM'
     button.querySelector('b')!.textContent = c.name
     button.querySelector('span span')!.textContent = c.description
+    if (c.id !== 'bay') {
+      const graph = document.createElement('canvas')
+      graph.className = 'profile'
+      graph.width = 320
+      graph.height = 52
+      const pen = graph.getContext('2d')!
+      const { low, high, height } = c.profile
+      pen.beginPath()
+      for (let x = 0; x <= 320; x++)
+        pen.lineTo(x, 47 - (42 * (height((c.length * x) / 320) - low)) / (high - low))
+      pen.strokeStyle = c.colors[0]
+      pen.lineWidth = 3
+      pen.stroke()
+      pen.lineTo(320, 52)
+      pen.lineTo(0, 52)
+      pen.fillStyle = c.colors[0] + '30'
+      pen.fill()
+      const row = document.createElement('div')
+      row.className = 'relief'
+      const rise = (high - low).toFixed(1) + ' m'
+      row.title = 'Elevation range · ' + rise
+      row.append(graph, '↕ ' + rise)
+      button.querySelector('span')!.append(row)
+    }
     button.onclick = () => {
       choice = i
       set('gpTrack', choice + 1)
@@ -391,6 +415,17 @@ async function init() {
     mode = (mode + 1) % modes.length
     menu()
   }
+  // Rapier resolves contacts in plan view. Visuals use the road's tangent plane
+  // so a sideways slide, a reverse and a normal ascent share the same surface.
+  let cameraGrade = 0
+  function pose(group: T.Group, heading: number, roadAngle: number, grade: number, roll = 0) {
+    group.rotation.set(Math.atan(grade), -roadAngle, 0, 'YXZ')
+    group.rotateY(roadAngle - heading)
+    group.rotateZ(roll)
+  }
+  function surface(x: number, z: number) {
+    return inCity() || course.id === 'bay' ? 0 : course.near(x, z).height
+  }
   function place(d: number) {
     const p = course.point(d)
     angle = camAngle = course.yaw(d)
@@ -407,10 +442,11 @@ async function init() {
     for (const e of hero.exhaust) e.visible = false
     chain.clear()
     trails.clear()
-    body.setTranslation(p, true)
+    body.setTranslation({ x: p.x, y: 0, z: p.z }, true)
     body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     hero.group.position.copy(p)
-    hero.group.rotation.set(0, -angle, 0)
+    cameraGrade = course.profile.grade(d)
+    pose(hero.group, angle, angle, cameraGrade)
   }
   function reset() {
     if (clock < 0 || state !== 'drive') return
@@ -441,6 +477,7 @@ async function init() {
     document.body.classList.add('play')
     for (const id of ['overlay', 'menu', 'garage', 'help']) show(id, false)
     show('hud', true)
+    show('slope', course.id !== 'bay')
     $('map').classList.toggle('expandable', inCity())
     $('map').title = inCity() ? 'Pause and view district map' : ''
     show('pause', true)
@@ -459,7 +496,9 @@ async function init() {
       bot.pace = bot.finish = 0
       const p = course.point(bot.d, bot.side)
       model.group.position.copy(p)
-      model.group.rotation.y = -course.yaw(bot.d)
+      const heading = course.yaw(bot.d)
+      pose(model.group, heading, heading, course.laneGrade(bot.d, bot.side))
+      p.y = 0
       b.setTranslation(p, true)
       b.setNextKinematicTranslation(p)
     })
@@ -544,8 +583,16 @@ async function init() {
     if (!bot.model.group.visible) return
     const police = i >= 4
     const gap = progress.distance - bot.d
-    const desired = police ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64) : course.pace(bot.d, i)
-    bot.pace += clamp(desired - bot.pace, -(police ? 28 : 17) * fixed, (police ? 24 : 11) * fixed)
+    const grade = course.profile.grade(bot.d)
+    const gravity = (9.81 * grade) / Math.hypot(1, grade)
+    const desired = police
+      ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64)
+      : course.pace(bot.d, i) - gravity * 1.6
+    bot.pace += clamp(
+      desired - bot.pace,
+      -((police ? 28 : 17) + gravity) * fixed,
+      ((police ? 24 : 11) - gravity) * fixed,
+    )
     if (!police) {
       bots.slice(0, 4).forEach((other) => {
         if (other.d > bot.d && other.d < bot.d + 6 && Math.abs(other.side - bot.side) < 3)
@@ -563,9 +610,10 @@ async function init() {
       : Math.sin(bot.d * 0.015) * 1.4 + (i % 2 ? -3.8 : 3.8)
     bot.side += (side - bot.side) * fixed * 3
     const p = course.point(bot.d, bot.side)
-    bot.b.setNextKinematicTranslation(p)
+    bot.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
     bot.model.group.position.copy(p)
-    bot.model.group.rotation.y = -course.yaw(bot.d)
+    const heading = course.yaw(bot.d)
+    pose(bot.model.group, heading, heading, course.laneGrade(bot.d, bot.side))
     for (const wheel of bot.model.wheels) wheel.rotation.x -= (bot.pace * fixed) / 0.37
     if (police) {
       bot.model.red.color.setHex(Math.sin(elapsed * 14) > 0 ? 0xff1240 : 0x65001e)
@@ -633,10 +681,11 @@ async function init() {
       if (score > best) set('drift', score)
       message((score > best ? 'BEST DRIFT  +' : 'DRIFT  +') + score, [590, 880])
     }
-    if (!impact && (boost || slip > 3)) trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, gt)
+    if (!impact && (boost || slip > 3))
+      trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, gt, surface)
     miles += speed * fixed
-    hero.group.position.set(q.x, 0, q.z)
-    hero.group.rotation.set(0, -angle, clamp(handling.yawRate, -1.5, 1.5) * 0.021)
+    hero.group.position.set(q.x, n?.height ?? 0, q.z)
+    pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, clamp(handling.yawRate, -1.5, 1.5) * 0.021)
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
     if (gt) porsche?.steerFront(handling.steer)
@@ -714,7 +763,7 @@ async function init() {
       if (closest < 24) warning = 'PATROL  ' + Math.ceil(closest) + ' m'
       if (elapsed >= 60 || caught >= 5) {
         const survived = Math.min(elapsed, 60)
-        if (survived > get('chase')) set('chase', survived)
+        if (survived > get(recordKey())) set(recordKey(), survived)
         dialog(caught >= 5 ? 'BUSTED' : 'ESCAPED', time(survived) + ' survived', true)
       }
     }
@@ -750,6 +799,18 @@ async function init() {
               Math.round(caught * 20) +
               '%',
     )
+    if (course.id !== 'bay') {
+      const d = progress.distance
+      const grade = Math.round(course.profile.grade(d) * 100)
+      const landmark = course.profile.landmark(d)
+      text(
+        'slope',
+        (landmark ? landmark + '  ·  ' : '') +
+          (grade > 0 ? '↗ +' : grade < 0 ? '↘ ' : '') +
+          grade +
+          '%',
+      )
+    }
     text('notice', clock < 0 ? String(Math.ceil(-clock)) : clock < 0.8 && mode !== 1 ? 'GO!' : '')
     text('bonus', elapsed < feedbackUntil ? feedback : warning)
     $('flash').style.opacity = String(Math.max(0, (impactUntil - elapsed) / 0.28))
@@ -826,6 +887,13 @@ async function init() {
       aim
         .copy(hero.group.position)
         .add(new T.Vector3(Math.sin(a) * 8, view === 2 ? 1.05 : 0.68, -Math.cos(a) * 8))
+      if (!inCity()) {
+        const slope =
+          course.laneGrade(progress.distance, 0) * Math.cos(a - course.yaw(progress.distance))
+        cameraGrade += (slope - cameraGrade) * (1 - Math.exp(-dt * 12))
+        camera.position.y -= back * cameraGrade
+        aim.y += 8 * cameraGrade
+      }
       if (inCity() && view !== 2) {
         const origin = hero.group.position
         const ray = new R.Ray(origin, { x: -Math.sin(a), y: 0, z: Math.cos(a) })

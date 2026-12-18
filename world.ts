@@ -65,24 +65,15 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     l.position.set(x, y, z)
     root.add(l)
   }
-  const water = new T.Mesh(
-    new T.PlaneGeometry(7200, 7200),
-    new T.MeshBasicMaterial({
-      color:
-        id === 'spa'
-          ? 0x0b3037
-          : id === 'monza'
-            ? 0x173c35
-            : id === 'bahrain'
-              ? 0x6f394f
-              : id === 'silverstone'
-                ? 0x203942
-                : 0x120f2c,
-    }),
-  )
-  water.rotation.x = -Math.PI / 2
-  water.position.set(240, -0.32, 0)
-  root.add(water)
+  if (bay) {
+    const water = new T.Mesh(
+      new T.PlaneGeometry(7200, 7200),
+      new T.MeshBasicMaterial({ color: 0x120f2c }),
+    )
+    water.rotation.x = -Math.PI / 2
+    water.position.set(240, -0.32, 0)
+    root.add(water)
+  }
   const batches = new Map<T.Material, [T.Matrix4, number][]>()
   const plain = new T.MeshBasicMaterial(),
     dummy = new T.Object3D()
@@ -94,9 +85,10 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     color: number,
     angle = 0,
     material: T.Material = plain,
+    pitch = 0,
   ) {
     dummy.position.copy(p)
-    dummy.rotation.y = -angle
+    dummy.rotation.set(pitch, -angle, 0, 'YXZ')
     dummy.scale.set(w, h, d)
     dummy.updateMatrix()
     if (!batches.has(material)) batches.set(material, [])
@@ -236,8 +228,8 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       const p = samples[i % count],
         a = samples[(i + 1) % count],
         b = samples[(i + count - 1) % count]
-      const t = a.clone().sub(b).normalize()
-      for (const k of [from, to]) pos.push(p.x - t.z * k, h, p.z + t.x * k)
+      const t = a.clone().sub(b).setY(0).normalize()
+      for (const k of [from, to]) pos.push(p.x - t.z * k, p.y + h, p.z + t.x * k)
       uv.push(0, (i * Math.round(length / 23)) / count, 1, (i * Math.round(length / 23)) / count)
       const j = 2 * i
       if (i < count) idx.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
@@ -339,7 +331,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       const color = s === 1 ? pink : aqua
       const at = (offset: number, h: number) => {
         const p = point(d, s * offset)
-        p.y = h
+        p.y += h
         return p
       }
       const marker = markers.get(course.boards.get(i) ?? 0)
@@ -349,10 +341,11 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       }
       if (bay && i % 5 === 0) box(at(3.8, 0.008), 0.105, 0.01, 3.6, 0xb9b7db, ang)
       const p = at(12.45, 0.42)
+      const pitch = Math.atan(course.laneGrade(d, 12.45 * s))
       wallPositions.push(p)
-      box(p, 0.65, 0.84, (length / count) * (bay ? 1.34 : 1.54), 0x18132d, ang)
-      box(at(12.45, 0.86), 0.73, 0.095, (length / count) * (bay ? 1.34 : 1.54), color, ang)
-      if (i % 3 === 0) box(at(12.09, 0.45), 0.08, 0.35, 1.4, color, ang)
+      box(p, 0.65, 0.84, (length / count) * (bay ? 1.34 : 1.54), 0x18132d, ang, plain, pitch)
+      box(at(12.45, 0.86), 0.73, 0.095, (length / count) * (bay ? 1.34 : 1.54), color, ang, plain, pitch)
+      if (i % 3 === 0) box(at(12.09, 0.45), 0.08, 0.35, 1.4, color, ang, plain, pitch)
       if (i % (bay ? 12 : 23) === 0) {
         box(at(12.8, 3.8), 0.24, 8, 0.24, 0x242444, ang)
         box(at(12.61, 5), 0.19, 5.6, 0.2, color, ang)
@@ -450,7 +443,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     fog.density = weather === 1 ? 0.009 : 0.0046
     rain.visible = sheen.visible = weather === 1
     if (rain.visible) {
-      rain.position.set(p.x, 0, p.z)
+      rain.position.set(p.x, p.y, p.z)
       const attr = rainGeo.getAttribute('position')
       for (let i = 0; i < attr.count; i += 2) {
         const y = (((drops[i * 3 + 1] - t * 24) % 20) + 20) % 20

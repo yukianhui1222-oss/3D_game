@@ -74,6 +74,7 @@ export function makeTrails(scene: T.Scene) {
     z: 0,
     y: 0,
     angle: 0,
+    pitch: 0,
     length: 0,
     life: 0,
     jet: false,
@@ -88,6 +89,7 @@ export function makeTrails(scene: T.Scene) {
     na: number,
     jet: boolean,
     gt: boolean,
+    surface: (x: number, z: number) => number,
   ) {
     const offset = gt ? (jet ? 0.065 : 0.787) : jet ? 0.72 : 1,
       back = gt ? (jet ? 2.34 : 1.21) : jet ? 2.34 : 1.45
@@ -99,9 +101,12 @@ export function makeTrails(scene: T.Scene) {
       const part = segments[cursor++ % capacity]
       part.x = (ax + bx) / 2
       part.z = (az + bz) / 2
-      part.y = jet ? 0.34 : 0.045
+      const ay = surface(ax, az),
+        by = surface(bx, bz)
+      part.y = (ay + by) * 0.5 + (jet ? 0.34 : 0.055)
+      part.pitch = Math.atan2(ay - by, Math.hypot(bx - ax, bz - az))
       part.angle = Math.atan2(bx - ax, bz - az)
-      part.length = Math.hypot(bx - ax, bz - az) + 0.04
+      part.length = Math.hypot(bx - ax, bz - az, by - ay) + 0.04
       part.life = 1
       part.jet = jet
     }
@@ -112,7 +117,7 @@ export function makeTrails(scene: T.Scene) {
       p.life -= dt / (p.jet ? 0.16 : 1.5)
       if (p.life <= 0) continue
       dummy.position.set(p.x, p.y, p.z)
-      dummy.rotation.y = p.angle
+      dummy.rotation.set(p.pitch, p.angle, 0, 'YXZ')
       dummy.scale.set((p.jet ? 0.21 : 0.23) * p.life, p.jet ? 0.09 * p.life : 0.007, p.length)
       dummy.updateMatrix()
       mesh.setMatrixAt(i, dummy.matrix)

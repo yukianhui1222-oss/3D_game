@@ -1,7 +1,7 @@
 import { clamp, type tunes } from './race.ts'
 
 type Tune = (typeof tunes)[number]
-type Road = { angle: number; offset: number } | null
+type Road = { angle: number; offset: number; grade?: number } | null
 type Controls = {
   turn: number
   throttle: boolean
@@ -73,7 +73,11 @@ export class Handling {
     let along = velocity.x * sx - velocity.z * cz
     let side = velocity.x * cz + velocity.z * sx
     const accel = throttle ? (along < 0 ? 29 : 15 * cfg.acc) : brake ? (along > 0 ? -28 : -9) : 0
-    along += (accel + (boost ? 23 : 0) - 0.0039 * along * Math.abs(along)) * dt
+    // Resolve gravity along the vehicle heading, including reversing and sliding.
+    const grade = road?.grade ? road.grade * Math.cos(road.angle - angle) : 0
+    const gravity = (9.81 * grade) / Math.hypot(1, grade)
+    along +=
+      (accel + (boost ? 23 : 0) - gravity * ramp(speed / 2) - 0.0039 * along * Math.abs(along)) * dt
     if (!throttle && !brake && !boost) along *= Math.exp(-0.42 * dt)
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.

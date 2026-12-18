@@ -1,3 +1,4 @@
+import { elevation } from './elevation.ts'
 import { CatmullRomCurve3, Vector3, Vector2 } from 'three'
 import { monza, silverstone, spa, bahrain } from './gp-lines.ts'
 export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
@@ -99,6 +100,7 @@ function circuit(
   const length = path ? Math.round(path.getLength()) : curve.getLength()
   const count = path ? Math.ceil(length / 1.45) : 900,
     spacing = length / count
+  const profile = elevation(id, length)
   const wrap = (d: number) => ((d % length) + length) % length
   const delta = (a: number, b: number) => wrap(a - b + length / 2) - length / 2
   function position(d: number) {
@@ -111,6 +113,7 @@ function circuit(
   }
   function point(d: number, offset = 0) {
     const p = position(d)
+    p.y = profile.height(d)
     if (offset) {
       const a = yaw(d)
       p.x += Math.cos(a) * offset
@@ -118,7 +121,7 @@ function circuit(
     }
     return p
   }
-  const samples = Array.from({ length: count }, (_, i) => position(i * spacing))
+  const samples = Array.from({ length: count }, (_, i) => point(i * spacing))
   const angles = samples.map((_, i) => yaw(i * spacing))
   // Estimate the corner speed, then propagate braking backwards along the lap.
   const reach = Math.round(10 / spacing)
@@ -159,6 +162,13 @@ function circuit(
   const scale = Math.min(306 / (maxX - minX), 248 / (maxZ - minZ))
   const project = (p: { x: number; z: number }) =>
     [180 + (p.x - (minX + maxX) / 2) * scale, 150 + (p.z - (minZ + maxZ) / 2) * scale] as const
+  // The inner lane covers less horizontal distance for the same rise.
+  function laneGrade(d: number, offset: number) {
+    const slope = profile.grade(d)
+    if (!slope || !offset) return slope
+    const curvature = Math.sin(yaw(d + 1) - yaw(d - 1)) / 2
+    return slope / Math.max(0.55, 1 - offset * curvature)
+  }
   function near(x: number, z: number) {
     let min = Infinity,
       idx = 0
@@ -184,9 +194,12 @@ function circuit(
         d += dx * Math.sin(angle) - dz * Math.cos(angle)
       }
     }
+    const offset = dx * Math.cos(angle) + dz * Math.sin(angle)
     return {
       d: wrap(d),
-      offset: dx * Math.cos(angle) + dz * Math.sin(angle),
+      height: profile.height(d),
+      grade: laneGrade(d, offset),
+      offset,
       angle,
       distance: Math.sqrt(min),
     }
@@ -207,6 +220,8 @@ function circuit(
     project,
     pace,
     boards,
+    profile,
+    laneGrade,
   }
 }
 export const circuits = [

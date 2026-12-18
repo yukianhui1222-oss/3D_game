@@ -181,3 +181,50 @@ test('a rail does not snap the heading, and nitro release keeps momentum', () =>
   assert.ok(v.angle > 0 && v.angle < 0.01)
   assert.ok(v.along > 79 && v.along < 81)
 })
+
+import { Group } from 'three'
+import { terrain } from './terrain.ts'
+
+const relief = { monza: 12.8, silverstone: 11.3, spa: 102.2, bahrain: 16.9 }
+for (const c of circuits.slice(1)) {
+  test(c.name + ' elevation joins across laps and keeps terrain below both shoulders', () => {
+    const { profile, length } = c
+    assert.ok(Math.abs(profile.high - profile.low - relief[c.id]) < 1e-6)
+    assert.equal(profile.grade(0), 0)
+    const floor = terrain(c, new Group())
+    for (let d = -40; d < length; d += 4) {
+      assert.ok(Math.abs(profile.height(d + length) - profile.height(d)) < 1e-6)
+      assert.ok(Math.abs(profile.grade(d)) < 0.155)
+      for (const side of [-13, 0, 13]) {
+        const p = c.point(d, side),
+          r = c.near(p.x, p.z)
+        assert.ok(p.y > floor(p.x, p.z), 'terrain at ' + d)
+        assert.ok(Math.abs(p.y - r.height) < 0.04, 'road at ' + d)
+        assert.ok(Number.isFinite(r.grade))
+      }
+    }
+  })
+}
+test('Spa falls into Eau Rouge before climbing Raidillon, while Bay City remains level', () => {
+  const p = circuits.find((c) => c.id === 'spa').profile
+  assert.equal(p.landmark(890), 'Eau Rouge')
+  assert.equal(p.landmark(1040), 'Raidillon')
+  assert.ok(p.grade(600) < -0.04)
+  assert.ok(p.height(1200) - p.height(870) > 30)
+  assert.ok(p.grade(990) > 0.14)
+  assert.ok(circuits[0].samples.every((pt) => pt.y === 0))
+})
+test('slope acceleration follows the direction of travel', () => {
+  const speed = (grade, heading = 0) =>
+    new Handling().step(
+      1 / 60,
+      tunes[0],
+      heading,
+      { x: 0, z: -25 * Math.cos(heading) },
+      { turn: 0, brake: false, nitro: false, handbrake: false, throttle: true },
+      { angle: 0, offset: 0, grade },
+    ).along
+  assert.ok(speed(0.15) < speed(0))
+  assert.ok(speed(-0.15) > speed(0))
+  assert.ok(speed(0.15, Math.PI) > speed(0, Math.PI))
+})
