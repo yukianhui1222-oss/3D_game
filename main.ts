@@ -1,4 +1,5 @@
 import './style.css'
+import { circuitResult, CooldownLap } from './finish.ts'
 import { duration, filmCamera, grid, lenses, opening, type Film } from './cinematics.ts'
 import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
 import { Gearbox } from './gearbox.ts'
@@ -47,7 +48,7 @@ const key = keys.down
 let mode = 0,
   paint = clamp(get('paint') | 0, 0, paints.length - 1),
   tune = clamp(get('tune') | 0, 0, 2)
-let state: 'menu' | 'drive' | 'paused' | 'over' | Film = 'menu'
+let state: 'menu' | 'drive' | 'paused' | 'over' | 'finished' | Film = 'menu'
 let audio: AudioContext | undefined,
   motor: ReturnType<typeof powerSound> | undefined,
   sound = false
@@ -420,9 +421,20 @@ async function init() {
     warning = ''
   let menuTime = 0,
     accumulator = 0
+  let cooldown: CooldownLap | undefined
+  function leaveResults() {
+    if (!cooldown) return
+    cooldown = undefined
+    motor?.mute()
+    document.body.classList.remove('results', 'finishMotion')
+    show('chequered', false)
+    show('finishTime', false)
+    last = performance.now()
+  }
   const recordKey = () =>
     ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
   function menu() {
+    leaveResults()
     loadCourse()
     world.openCity(false)
     show('selectTrack', !inCity())
@@ -569,6 +581,7 @@ async function init() {
     place(progress.distance)
   }
   function start(preview = false) {
+    leaveResults()
     relay = new Relay()
     chain = new DriftChain()
     feedbackUntil = impactUntil = peak = 0
@@ -620,8 +633,8 @@ async function init() {
   }
   function dialog(title: string, msg: string, end = false) {
     if (mode === 1) set('cruise', cruiseBest)
-    motor?.mute()
-    state = end ? 'over' : 'paused'
+    if (!cooldown) motor?.mute()
+    state = cooldown ? 'finished' : end ? 'over' : 'paused'
     keys.clear()
     show('overlay', true)
     const hasMap = inCity() && !end
@@ -641,7 +654,7 @@ async function init() {
     const results = ['Top speed  ' + peak + ' km/h', 'Drift  ' + chain.total + ' pts']
     if (mode === 1) results.push('Traps  ' + trapBests.filter(Boolean).length + '/' + route.length)
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
-    text('detail', msg + '\n' + results.join('  ·  '))
+    text('detail', [msg, results.join('  ·  ')].filter(Boolean).join('\n'))
     text('again', end ? 'RACE AGAIN' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('reset', !end)
@@ -677,7 +690,7 @@ async function init() {
     if (inCity()) pause()
   }
   $('reset').onclick = () => start()
-  $('again').onclick = () => (state === 'over' ? start() : resume())
+  $('again').onclick = () => (state === 'paused' ? resume() : start())
   addEventListener('keydown', (e) => {
     if (state === 'opening' || state === 'grid') {
       if (e.code === 'Space') {
@@ -751,13 +764,71 @@ async function init() {
       bot.model.cyan.color.setHex(Math.sin(elapsed * 14) < 0 ? 0x44ffff : 0x0b2299)
     }
   }
-  const rank = () =>
-    1 +
-    bots
-      .slice(0, 4)
-      .filter((b) =>
-        progress.finished ? b.finish > 0 && b.finish <= elapsed + penalty : b.d > progress.distance,
-      ).length
+  const rank = () => 1 + bots.slice(0, 4).filter((b) => b.d > progress.distance).length
+
+  function finishCircuit(side: number) {
+    const { total, place, label } = circuitResult(course, elapsed, penalty, bots.slice(0, 4))
+    const record = get(recordKey())
+    const best = !record || total < record
+    if (best) set(recordKey(), total)
+    cooldown = new CooldownLap(course, progress.distance, side, speed, angle, films)
+    document.body.classList.add('results')
+    document.body.classList.toggle('finishMotion', films)
+    show('pause', false)
+    show('hud', false)
+    show('chequered', true)
+    show('finishTime', true)
+    show('personalBest', best)
+    text('totalTime', time(total))
+    text('chequered', place === 1 ? 'RACE WON' : 'RACE FINISHED')
+    dialog(label, penalty ? '+' + penalty + 's penalty included' : '', true)
+    line.hide()
+    trails.clear()
+    for (const jet of hero.exhaust) jet.visible = false
+    hero.red.color.setHex(0xff144a)
+    if (sound && audio) chime(audio, place === 1 ? [523, 659, 784, 1046] : [440, 659, 880])
+  }
+
+  function showResults(lap: CooldownLap, dt: number) {
+    accumulator += dt
+    while (accumulator >= fixed) {
+      const seconds = lap.tick(fixed, sky.wet)
+      accumulator -= fixed
+      if (sky.advance(seconds) && sound) motor?.thunder()
+      const d = lap.distance
+      const yaw = course.yaw(d)
+      hero.group.position.copy(course.point(d, lap.side))
+      pose(hero.group, lap.heading, yaw, course.laneGrade(d, lap.side))
+      hero.steerFront(clamp(Math.sin(course.yaw(d + 9) - yaw), -1, 1))
+      hero.wheels.forEach((wheel, i) => {
+        wheel.rotation.x -= lap.speed * seconds / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
+      })
+      fx.tick(seconds, hero.group, hero.points, 0, 0, sky.wet, lap.speed)
+      for (const bot of bots.slice(0, 4)) {
+        // Preserve each gap so cars cannot rear-end one another after physics stops.
+        bot.d += lap.speed * seconds
+        const heading = course.yaw(bot.d)
+        bot.model.group.position.copy(course.point(bot.d, bot.side))
+        pose(bot.model.group, heading, heading, course.laneGrade(bot.d, bot.side))
+        for (const wheel of bot.model.wheels) wheel.rotation.x -= lap.speed * seconds / 0.37
+      }
+    }
+    lap.frame(camera)
+    // Keep the tracking camera clear in a photo finish.
+    for (const bot of bots.slice(0, 4)) {
+      const p = bot.model.group.position
+      bot.model.group.visible = p.distanceToSquared(camera.position) > 12 &&
+        (Math.abs(course.delta(bot.d, lap.distance)) > 5 || Math.abs(bot.side - lap.side) > 2.4)
+    }
+    world.sky.position.copy(camera.position)
+    world.environment(sky, hero.group)
+    fx.render(camera)
+    if (sound) motor?.update(box, false, false, sky, lap.speed, {
+      rev: Math.min(0.85, lap.speed / 110),
+      distance: camera.position.distanceTo(hero.group.position) + 6,
+    })
+    renderer.render(scene, camera)
+  }
   function step() {
     const before = Math.ceil(-clock)
     clock += fixed
@@ -846,22 +917,7 @@ async function init() {
           : boost
             ? 'NITRO'
             : ''
-    if (mode === 0 && progress.finished) {
-      // Resolve the reset time penalty against opponents yet to cross.
-      for (const b of bots.slice(0, 4))
-        if (!b.finish && penalty > 0)
-          b.finish = elapsed + (course.length * 2 - b.d) / Math.max(1, b.pace)
-      const total = elapsed + penalty,
-        record = get(recordKey())
-      if (!record || total < record) set(recordKey(), total)
-      dialog(
-        '#' + rank() + ' / 5',
-        time(total) +
-          (penalty ? '  ·  +' + penalty + 's included' : '') +
-          (!record || total < record ? '\nNew best time' : ''),
-        true,
-      )
-    }
+    if (mode === 0 && progress.finished && n) finishCircuit(n.offset)
     if (mode === 3) {
       if (relay.update(fixed, q.x, q.z)) {
         gates(relay.index)
@@ -1190,8 +1246,12 @@ async function init() {
         step()
         accumulator -= fixed
       }
-      trails.render(dt)
-      drawHUD()
+      if (state === 'drive') {
+        trails.render(dt)
+        drawHUD()
+      }
+    } else if (state === 'finished' && cooldown) {
+      showResults(cooldown, dt)
     }
     if (sound && state === 'drive') motor?.update(box, key('throttle') && clock >= 0, boost, sky, speed)
     if (state === 'drive') {
