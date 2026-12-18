@@ -1,4 +1,5 @@
 import './style.css'
+import { duration, filmCamera, grid, lenses, opening, type Film } from './cinematics.ts'
 import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
 import { Gearbox } from './gearbox.ts'
 import { powerSound } from './engine.ts'
@@ -46,7 +47,7 @@ const key = keys.down
 let mode = 0,
   paint = clamp(get('paint') | 0, 0, paints.length - 1),
   tune = clamp(get('tune') | 0, 0, 2)
-let state: 'menu' | 'drive' | 'paused' | 'over' = 'menu'
+let state: 'menu' | 'drive' | 'paused' | 'over' | Film = 'menu'
 let audio: AudioContext | undefined,
   motor: ReturnType<typeof powerSound> | undefined,
   sound = false
@@ -81,6 +82,8 @@ async function init() {
   const line = racingLine(scene),
     fx = carEffects(scene)
   let useLine = get('hideLine') !== 1
+  let films = get('skipFilms') !== 1
+  document.body.classList.toggle('cinematics', films)
   function options(manual: boolean, enabled: boolean) {
     box.manual = manual
     useLine = enabled
@@ -91,7 +94,10 @@ async function init() {
   }
   options(get('manual') === 1, useLine)
   document.addEventListener('driveOptions', (e) => {
-    const { manual, line } = (e as CustomEvent).detail
+    const { manual, line, films: enabled } = (e as CustomEvent).detail
+    films = enabled
+    document.body.classList.toggle('cinematics', films)
+    set('skipFilms', Number(!films))
     options(manual, line)
     set('manual', Number(manual))
     set('hideLine', Number(!line))
@@ -562,7 +568,7 @@ async function init() {
     progress.reset()
     place(progress.distance)
   }
-  function start() {
+  function start(preview = false) {
     relay = new Relay()
     chain = new DriftChain()
     feedbackUntil = impactUntil = peak = 0
@@ -571,16 +577,13 @@ async function init() {
     walls.blocks.setEnabled(inCity())
     walls.barrier.setEnabled(!inCity())
     accumulator = 0
-    state = 'drive'
     sky.reset(weather)
     keys.clear()
     document.body.classList.add('play')
     for (const id of ['overlay', 'menu', 'garage', 'help']) show(id, false)
-    show('hud', true)
     show('slope', course.id !== 'bay')
     $('map').classList.toggle('expandable', inCity())
     $('map').title = inCity() ? 'Pause and view district map' : ''
-    show('pause', true)
     progress.distance = progress.high = elapsed = caught = penalty = miles = 0
     fuel = 100
     waitingForRefill = false
@@ -603,8 +606,16 @@ async function init() {
       b.setTranslation(p, true)
       b.setNextKinematicTranslation(p)
     })
-    camera.fov = 63
+    if (preview && films) beginFilm('grid')
+    else drive()
+  }
+  function drive() {
+    state = 'drive'
+    keys.clear()
+    camera.fov = 61
     camera.updateProjectionMatrix()
+    show('hud', true)
+    show('pause', true)
     drawHUD()
   }
   function dialog(title: string, msg: string, end = false) {
@@ -659,15 +670,22 @@ async function init() {
   const switchCamera = () => (view = (view + 1) % 3)
   $('camera').onclick = switchCamera
   $('recover').onclick = reset
-  $('start').onclick = start
+  $('start').onclick = () => start(true)
   $('home').onclick = menu
   $('pause').onclick = pause
   $('map').onclick = () => {
     if (inCity()) pause()
   }
-  $('reset').onclick = start
+  $('reset').onclick = () => start()
   $('again').onclick = () => (state === 'over' ? start() : resume())
   addEventListener('keydown', (e) => {
+    if (state === 'opening' || state === 'grid') {
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (!e.repeat) finishFilm()
+      }
+      return
+    }
     if (state !== 'drive' && state !== 'paused') return
     const action = keys.press(e, state === 'paused')
     if (action === 'pause') {
@@ -685,7 +703,11 @@ async function init() {
   })
   addEventListener('blur', pause)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause()
+    if (document.hidden) {
+      pause()
+      motor?.mute()
+    }
+    last = performance.now()
   })
   function tickBot(i: number) {
     const bot = bots[i]
@@ -1046,15 +1068,122 @@ async function init() {
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * (boost ? 5 : 2.5)))
       camera.updateProjectionMatrix()
     }
-    world.sky.position.copy(camera.position)
-    if (state === 'menu') sky.advance(dt)
-    world.environment(sky, hero.group, state === 'menu' ? 0 : clock)
+  }
+  let filmTime = 0
+  const shotCamera = new T.PerspectiveCamera()
+  const fade = $('filmFade'), logo = $('filmLogo'), caption = $('filmCaption')
+  const progressBar = $('filmProgress')
+  const wheelAngles: number[] = []
+  function beginFilm(kind: Film) {
+    state = kind
+    filmTime = 0
+    last = performance.now()
+    keys.clear()
+    document.body.classList.add('filming')
+    for (const id of ['menu', 'garage', 'help', 'hud', 'pause']) show(id, false)
+    line.hide()
+    show('film', true)
+    show('filmLogo', kind === 'opening')
+    show('filmCaption', kind === 'grid')
+    fade.style.opacity = kind === 'opening' ? '1' : '0'
+    caption.style.opacity = logo.style.opacity = '0'
+    progressBar.style.transform = 'scaleX(0)'
+    if (kind === 'opening') {
+      box.reset(fleet[selected].id, cfg.boost)
+      hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
+    } else {
+      text('filmLabel', course.id === 'bay' ? 'NEON RUSH'
+        : course.id === 'bahrain' ? 'SAKHIR · BAHRAIN' : course.style.toUpperCase())
+      text('filmTitle', course.name)
+      const detail: string[] = [modes[mode], skies[weather][1]]
+      if (!inCity()) detail.push((course.length / 1000).toFixed(3) + ' km')
+      text('filmDetail', detail.join('   /   '))
+    }
+  }
+  function finishFilm() {
+    if (state !== 'opening' && state !== 'grid') return
+    document.body.classList.remove('filming')
+    show('film', false)
+    motor?.mute()
+    last = performance.now()
+    if (state === 'opening') {
+      hero.wheels.forEach((wheel, i) => (wheel.rotation.x = wheelAngles[i]))
+      menu()
+      document.body.classList.add('revealGarage')
+      $('shade').onanimationend = () => document.body.classList.remove('revealGarage')
+    } else {
+      // Keep dynamic weather's first clear stretch independent of skip time.
+      if (weather === 9) sky.reset(weather)
+      drive()
+    }
+  }
+  $('skipFilm').onclick = finishFilm
+  function playFilm(kind: Film, dt: number) {
+    const t = filmTime
+    const car = hero.group
+    const preview = kind === 'opening' ? opening(t) : null
+    const intro = grid(t)
+    if (sky.advance(dt) && sound) motor?.thunder()
+    progressBar.style.transform = 'scaleX(' + t / duration[kind] + ')'
+    filmCamera(camera, kind, t, mode)
+    if (preview) {
+      const point = course.point(preview.travel)
+      car.position.copy(point)
+      const heading = course.yaw(preview.travel)
+      pose(car, heading, heading, course.profile.grade(preview.travel))
+      hero.wheels.forEach((wheel, i) => {
+        wheel.rotation.x = wheelAngles[i] - preview.travel / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
+      })
+      for (const jet of hero.exhaust) jet.visible = t > 2.3 && t < 2.46
+      fade.style.opacity = String(preview.fade)
+      logo.style.opacity = String(preview.logo)
+      logo.style.transform = 'skew(-11deg) scale(' + (1.06 - preview.logo * 0.06) + ')'
+    } else {
+      caption.style.opacity = String(intro.caption)
+      caption.style.transform = 'translateY(' + (1 - intro.caption) * 14 + 'px)'
+      if (intro.blend > 0) {
+        // Blend into the actual selected gameplay view, including the hood camera.
+        shotCamera.copy(camera)
+        camera.fov = 61
+        follow(0)
+        camera.position.lerp(shotCamera.position, 1 - intro.blend)
+        camera.quaternion.slerp(shotCamera.quaternion, 1 - intro.blend)
+        camera.fov = T.MathUtils.lerp(shotCamera.fov, 61, intro.blend)
+        camera.updateProjectionMatrix()
+      }
+    }
+    if (sound) {
+      const rev = preview?.rev ?? intro.rev
+      motor?.update(box, rev > 0.16, false, sky, preview?.speed ?? 0, {
+        rev, distance: camera.position.distanceTo(car.position),
+      })
+    }
+    world.environment(sky, car, -4, preview
+      ? { lights: preview.lights, lens: lenses[fleet[selected].id] }
+      : undefined)
   }
   let last = performance.now()
   function loop(now: number) {
-    const dt = clamp((now - last) / 1000, 0, 1)
+    let dt = clamp((now - last) / 1000, 0, 1)
     last = now
-    if (state === 'drive' || state === 'menu') adapt(dt)
+    if (state !== 'paused' && state !== 'over' && !document.hidden) adapt(dt)
+    if (document.hidden) {
+      requestAnimationFrame(loop)
+      return
+    }
+    if (state === 'opening' || state === 'grid') {
+      filmTime += dt
+      if (filmTime >= duration[state]) {
+        finishFilm()
+        dt = 0
+      } else {
+        playFilm(state, dt)
+        world.sky.position.copy(camera.position)
+        renderer.render(scene, camera)
+        requestAnimationFrame(loop)
+        return
+      }
+    }
     if (state === 'drive') {
       accumulator += dt
       while (accumulator >= fixed && state === 'drive') {
@@ -1071,15 +1200,23 @@ async function init() {
     }
     if (state === 'drive' || state === 'menu') {
       follow(dt)
+      world.sky.position.copy(camera.position)
+      if (state === 'menu') sky.advance(dt)
+      world.environment(sky, hero.group, state === 'menu' ? 0 : clock)
       if (state === 'drive') fx.render(camera)
       renderer.render(scene, camera)
     }
     requestAnimationFrame(loop)
   }
   menu()
+  document.body.classList.remove('loading')
+  if (films) beginFilm('opening')
+  last = performance.now()
   requestAnimationFrame(loop)
 }
 init().catch((err) => {
   console.error(err)
+  document.body.classList.remove('loading', 'filming')
+  show('film', false)
   show('error', true)
 })

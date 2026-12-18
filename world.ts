@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import { scenery } from './scenery.ts'
-import { asphalt } from './asphalt.ts'
+import { asphalt, type Ignition } from './asphalt.ts'
 import type { Weather } from './weather.ts'
 import { glow } from './car.ts'
 
@@ -606,7 +606,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     ),
     morning = new T.Color(0xb7ceef),
     night = new T.Color(0x141631)
-  function environment(w: Weather, body: T.Group, clock = 0) {
+  function environment(w: Weather, body: T.Group, clock = 0, ignition?: Ignition) {
     signals?.(clock)
     const { day: light, night: dark, rain: amount, mist, storm } = w.air
     const p = body.position
@@ -617,7 +617,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     u.flash.value = w.flash
     u.age.value = w.time
     const road = !bay && w.wet > 0.01 ? near(p.x, p.z) : null
-    pavement.update(w, body, road?.angle ?? 0, road?.grade ?? 0)
+    pavement.update(w, body, road?.angle ?? 0, road?.grade ?? 0, ignition)
     ambient.intensity = 1.85 + light * 1.7 - dark * 0.36
     fog.color.copy(dusk).lerp(morning, light).lerp(night, dark)
     if (!bay) {

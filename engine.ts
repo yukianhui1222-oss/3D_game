@@ -78,7 +78,10 @@ export function powerSound(ctx: AudioContext) {
     roll.stop(now + 3.55)
   }
   let profile: Gearbox['engine'] | undefined
-  function update(box: Gearbox, gas: boolean, boost: boolean, weather: Weather, speed: number) {
+  function update(
+    box: Gearbox, gas: boolean, boost: boolean, weather: Weather, speed: number,
+    shot?: { rev: number; distance: number },
+  ) {
     const e = box.engine,
       now = ctx.currentTime
     ambience.gain.setTargetAtTime(1, now, 0.09)
@@ -88,8 +91,9 @@ export function powerSound(ctx: AudioContext) {
       block.setPeriodicWave(waves.get(e)!)
       profile = e
     }
-    const rev = box.rpm / e.red,
-      base = box.rpm / 60
+    const rpm = shot ? e.idle + shot.rev * (e.red - e.idle) : box.rpm
+    const rev = rpm / e.red,
+      base = rpm / 60
     block.frequency.setTargetAtTime(base, now, 0.022)
     exhaust.frequency.setTargetAtTime(((base * e.cylinders) / 4) * 1.007, now, 0.026)
     whine.frequency.setTargetAtTime(base * (e.cylinders + 0.5), now, 0.03)
@@ -97,7 +101,8 @@ export function powerSound(ctx: AudioContext) {
     hiss.gain.setTargetAtTime(boost ? 0.56 : rev * 0.14, now, 0.05)
     const volume =
       (0.06 + rev * 0.07 + (gas || boost ? 0.07 : 0) + box.blip * 0.065) * (1 - box.cut * 0.7)
-    output.gain.setTargetAtTime(volume, now, 0.018)
+    const level = shot ? Math.min(1, 8 / (4 + shot.distance)) : 1
+    output.gain.setTargetAtTime(volume * level, now, 0.018)
   }
   function pop() {
     const now = ctx.currentTime,

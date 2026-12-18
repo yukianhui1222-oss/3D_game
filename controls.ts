@@ -26,6 +26,7 @@ export function controls() {
   const apply = document.getElementById('applyKeys')!
   const manual = document.querySelector<HTMLInputElement>('#manual')!
   const guide = document.querySelector<HTMLInputElement>('#lineEnabled')!
+  const films = document.querySelector<HTMLInputElement>('#filmsEnabled')!
   const tips = 'Select a key to change it. Assigned keys swap when possible.'
   let listening: { action: Action; slot: 0 | 1; button: HTMLButtonElement } | undefined
   const buttons = new Map<Action, HTMLButtonElement[]>()
@@ -96,6 +97,7 @@ export function controls() {
       render()
       manual.checked = document.body.classList.contains('manual')
       guide.checked = document.body.classList.contains('racingLine')
+      films.checked = document.body.classList.contains('cinematics')
       dialog.showModal()
       dialog.scrollTop = 0
     }
@@ -106,6 +108,7 @@ export function controls() {
     draft = structuredClone(defaults)
     manual.checked = false
     guide.checked = true
+    films.checked = true
     render('Default keys restored. Save to apply.')
   }
   apply.onclick = () => {
@@ -113,7 +116,9 @@ export function controls() {
     active = structuredClone(draft)
     updateHelp()
     document.dispatchEvent(
-      new CustomEvent('driveOptions', { detail: { manual: manual.checked, line: guide.checked } }),
+      new CustomEvent('driveOptions', {
+        detail: { manual: manual.checked, line: guide.checked, films: films.checked },
+      }),
     )
     try {
       localStorage.setItem(storageKey, JSON.stringify(active))

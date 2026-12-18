@@ -3,6 +3,8 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import type { Weather } from './weather.ts'
 import { glow } from './car.ts'
 
+export type Ignition = { lights: readonly [number, number]; lens: readonly [number, number, number] }
+
 // A single local tangent plane captures buildings, cars and lights. Project it onto
 // the actual asphalt mesh so wet patches follow bends and elevation changes.
 export function asphalt(root: T.Group) {
@@ -112,14 +114,15 @@ export function asphalt(root: T.Group) {
   }
   const bulbs = [glow('#e1f5ff', 1.35, 0.67), glow('#e1f5ff', 1.35, 0.67)]
   root.add(mirror, ...bulbs)
-  function update(w: Weather, body: T.Group, roadAngle: number, grade: number) {
+  function update(w: Weather, body: T.Group, roadAngle: number, grade: number, ignition?: Ignition) {
     const p = body.position
     const forward = normal.set(0, 0, -1).applyQuaternion(body.quaternion)
     uniforms.heading.value.set(forward.x, forward.z).normalize()
     uniforms.origin.value.copy(p)
     uniforms.wet.value = w.wet
     uniforms.age.value = w.time
-    uniforms.lamps.value = w.lamps
+    const lamps = ignition ? (ignition.lights[0] + ignition.lights[1]) / 2 : w.lamps
+    uniforms.lamps.value = lamps
     uniforms.shade.value = w.air.night
     if (!mirror.visible) frames = 0
     mirror.visible = w.wet > 0.01
@@ -127,14 +130,16 @@ export function asphalt(root: T.Group) {
     // Keep the water level with the asphalt even when the car rolls mid-corner.
     normal.set(-grade * Math.sin(roadAngle), 1, grade * Math.cos(roadAngle)).normalize()
     mirror.quaternion.setFromUnitVectors(z, normal)
-    for (const film of surfaces) film.visible = mirror.visible || w.lamps > 0.01
+    for (const film of surfaces) film.visible = mirror.visible || lamps > 0.01
+    const [x, y, depth] = ignition?.lens ?? [0.74, 0.57, -2.36]
     bulbs.forEach((b, i) => {
       b.position
-        .set(i ? 0.74 : -0.74, 0.57, -2.36)
+        .set(i ? x : -x, y, depth)
         .applyQuaternion(body.quaternion)
         .add(p)
-      b.material.opacity = w.lamps * 0.42
-      b.visible = w.lamps > 0.01
+      b.scale.set(ignition ? 0.82 : 1.35, ignition ? 0.46 : 0.67, 1)
+      b.material.opacity = ignition ? ignition.lights[i] * 0.78 : lamps * 0.42
+      b.visible = b.material.opacity > 0.0042
     })
   }
   return { update, attach, dispose: () => target.dispose() }

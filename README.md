@@ -13,6 +13,8 @@ npm run dev
 
 Open the local URL printed by Vite. Use the arrows either side of the mode name, then press **Drive**.
 
+The opening uses your saved car and paint. Use the speaker button to hear the engine. Press **Space** or tap **Skip** during either cinematic. Starting from the garage shows a seven-second track preview before the usual countdown. Free drive goes straight from the preview to driving. Restart and Race again bypass the preview. To turn both sequences off, uncheck **Cinematics** in Controls and save. This preference stays in your browser.
+
 - **Circuit race** — Complete two laps against four AI drivers. Resetting returns you to the last checkpoint and costs three seconds.
 - **Free drive** — Find eight speed traps and beat your best speed at each one. Pause or tap the mini-map to see the district and your records in km/h. Unvisited traps are gold.
 - **Neon relay** — Reach eight gates in order. Start with 12 seconds. Each intermediate gate adds 9 seconds and restores up to 32% nitro. Resetting returns you to the previous gate, costs 2 seconds and adds that penalty to your final time. The arrow points toward the next gate and the label previews the turn there.

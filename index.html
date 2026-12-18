@@ -10,9 +10,20 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='cyan' d='M10 4h8L8 28H0zm11 0h9L20 28h-9z'/%3E%3C/svg%3E"
     />
   </head>
-  <body>
+  <body class="loading">
     <div id="game"></div>
     <div id="shade"></div>
+    <div id="film" hidden>
+      <div id="filmFade"></div>
+      <div id="filmLogo">NEON <em>RUSH</em></div>
+      <div id="filmCaption">
+        <div class="kicker"><i></i><span id="filmLabel"></span></div>
+        <strong id="filmTitle"></strong>
+        <div id="filmDetail"></div>
+      </div>
+      <button id="skipFilm" aria-label="Skip cinematic"><kbd>SPACE</kbd> SKIP <b>››</b></button>
+      <div id="filmProgress"></div>
+    </div>
     <header>
       <div class="brand"><b class="slashes"></b> NR <span>/</span><small>ARCADE</small></div>
       <div class="tools">
@@ -82,6 +93,7 @@
       <div class="driveOptions">
         <label><input id="manual" type="checkbox" /> Manual gearbox</label>
         <label><input id="lineEnabled" type="checkbox" checked /> Racing line</label>
+        <label><input id="filmsEnabled" type="checkbox" checked /> Cinematics</label>
       </div>
       <div id="bindings"><small>Action</small><small>Primary</small><small>Alternate</small></div>
       <div id="keyHint" role="status"></div>

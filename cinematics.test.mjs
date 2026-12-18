@@ -1,0 +1,53 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { duration, opening, grid, filmCamera } from './cinematics.ts'
+import { circuits, modes } from './race.ts'
+
+test('opening lights ignite in order and car accelerates past the camera before the logo', () => {
+  assert.deepEqual(opening(0).lights, [0, 0])
+  assert.deepEqual(opening(0.47).lights, [1, 0])
+  assert.deepEqual(opening(0.8).lights, [1, 1])
+  assert.equal(opening(3).travel, 0)
+  assert.ok(opening(4.5).travel > 12)
+  assert.equal(opening(5).logo, 1)
+  assert.equal(opening(duration.opening).logo, 0)
+  for (const c of circuits) {
+    assert.ok(c.point(0).length() < 0.001)
+    assert.ok(Math.abs(c.yaw(0)) < 0.001)
+    assert.ok(Math.abs(c.point(12).x) < 0.5)
+  }
+})
+
+test('grid caption clears before the low pass and blends completely by countdown', () => {
+  assert.equal(grid(1).caption, 1)
+  assert.equal(grid(2.85).caption, 0)
+  assert.equal(grid(5).blend, 0)
+  assert.equal(grid(duration.grid).blend, 1)
+  assert.equal(grid(duration.grid).rev, 0)
+})
+
+test('cinematic cameras stay above the road and outside the cars for all modes', () => {
+  const camera = new PerspectiveCamera()
+  for (const aspect of [0.48, 1.78, 2.4]) {
+    camera.aspect = aspect
+    for (const [mode] of modes.entries()) {
+      const positions = [new Vector3()]
+      if (mode === 0) {
+        for (const x of [-3.8, 3.8]) for (const z of [-9, -19]) positions.push(new Vector3(x, 0, z))
+      } else if (mode === 2) positions.push(new Vector3(3.8, 0, 22), new Vector3(-3.8, 0, 33))
+      for (const film of ['opening', 'grid']) {
+        for (let t = 0; t <= duration[film]; t += 1 / 60) {
+          filmCamera(camera, film, t, mode)
+          const { x, y, z } = camera.position
+          assert.ok(y > 0.2 && Number.isFinite(camera.quaternion.w))
+          if (film === 'opening') positions[0].z = -opening(t).travel
+          else positions[0].z = 0
+          // Rivals are only spawned for the pre-race sequence.
+          for (const p of film === 'grid' ? positions : [positions[0]])
+            assert.ok(y > 1.65 || Math.abs(x - p.x) > 1.25 || Math.abs(z - p.z) > 2.55)
+        }
+      }
+    }
+  }
+})
