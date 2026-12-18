@@ -72,13 +72,25 @@ export class Handling {
       cz = Math.cos(angle)
     let along = velocity.x * sx - velocity.z * cz
     let side = velocity.x * cz + velocity.z * sx
-    const accel = throttle ? (along < 0 ? 29 : 15 * cfg.acc) : brake ? (along > 0 ? -28 : -9) : 0
+    // Net longitudinal acceleration in m/s². Above cruising speed, ease off
+    // the excess only, so holding the throttle carries momentum out of nitro.
+    const cruise = 78 * (1 + 0.7 * (cfg.boost - 1))
+    let accel: number
+    if (throttle) {
+      if (along < 0) accel = 29
+      else if (along > cruise) accel = -0.24 * (along - cruise)
+      else accel = 15 * cfg.acc * (1 - (along / cruise) ** 3)
+    } else if (brake) {
+      accel = (along > 0 ? -28 : -9) - 0.0039 * along * Math.abs(along)
+    } else {
+      // Keep low-speed engine braking, but let the car coast at highway speeds.
+      accel = -0.0011 * along * Math.abs(along)
+      if (!boost) accel -= along * (0.42 - 0.385 * ramp(speed / 45))
+    }
     // Resolve gravity along the vehicle heading, including reversing and sliding.
     const grade = road?.grade ? road.grade * Math.cos(road.angle - angle) : 0
     const gravity = (9.81 * grade) / Math.hypot(1, grade)
-    along +=
-      (accel + (boost ? 23 : 0) - gravity * ramp(speed / 2) - 0.0039 * along * Math.abs(along)) * dt
-    if (!throttle && !brake && !boost) along *= Math.exp(-0.42 * dt)
+    along += (accel + (boost ? 23 : 0) - gravity * ramp(speed / 2)) * dt
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
     const grip = cfg.grip + (2.6 - cfg.grip) * blend
@@ -86,9 +98,8 @@ export class Handling {
     if (along > 0)
       along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
     side = remaining
-    const limit = (boost ? 81 : 61) * cfg.boost
-    // Bleed off excess boost speed without cutting it in a single tick.
-    if (along > limit) along = Math.max(limit, Math.min(forward, along + (limit - along) * ease(2, dt)))
+    const limit = cruise + 16
+    if (along > limit) along = Math.max(limit, Math.min(forward, along))
     along = Math.max(-12, along)
     const slip = along > 6 ? Math.abs(side) * blend : 0
     // Bias the chase view towards travel while the rear steps out.

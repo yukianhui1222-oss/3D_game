@@ -345,6 +345,7 @@ async function init() {
     speed = 0,
     fuel = 100,
     boost = false,
+    waitingForRefill = false,
     view = 0
   let elapsed = 0,
     clock = -3,
@@ -518,6 +519,7 @@ async function init() {
     show('pause', true)
     progress.distance = progress.high = elapsed = caught = penalty = miles = 0
     fuel = 100
+    waitingForRefill = false
     clock = mode === 1 ? 0 : -3
     boost = false
     warning = ''
@@ -621,12 +623,12 @@ async function init() {
     const grade = course.profile.grade(bot.d)
     const gravity = (9.81 * grade) / Math.hypot(1, grade)
     const desired = police
-      ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64)
+      ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
       : course.pace(bot.d, i) - gravity * 1.6
     bot.pace += clamp(
       desired - bot.pace,
       -((police ? 28 : 17) + gravity) * fixed,
-      ((police ? 24 : 11) - gravity) * fixed,
+      ((police ? 24 : 12.5) - gravity) * fixed,
     )
     if (!police) {
       bots.slice(0, 4).forEach((other) => {
@@ -675,6 +677,9 @@ async function init() {
       brake = key('brake')
     const input = Number(key('right')) - Number(key('left'))
     const previousAngle = angle
+    // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
+    const nitro = key('nitro')
+    if (!nitro || fuel >= 15) waitingForRefill = false
     const motion = handling.step(
       fixed,
       cfg,
@@ -685,7 +690,7 @@ async function init() {
         throttle,
         brake,
         handbrake: key('drift'),
-        nitro: key('nitro') && fuel > 0.6,
+        nitro: nitro && !waitingForRefill && fuel > 0,
       },
       road,
     )
@@ -693,6 +698,7 @@ async function init() {
     angle = motion.angle
     boost = motion.boost
     fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? 22 : 3), 0, 100)
+    if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     bots.forEach((_, i) => tickBot(i))
     physics.step()
@@ -940,7 +946,9 @@ async function init() {
         }
       }
       camera.lookAt(aim)
-      camera.fov += ((boost ? 79 : 61 + speed * 0.11) - camera.fov) * (1 - Math.exp(-dt * 5))
+      // Speed drives the view, so releasing boost does not zoom in at full pace.
+      const targetFov = 61 + Math.min(speed * 0.18, 18) + (boost ? 3 : 0)
+      camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * (boost ? 5 : 2.5)))
       camera.updateProjectionMatrix()
     }
     world.sky.position.copy(camera.position)

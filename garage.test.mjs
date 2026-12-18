@@ -46,6 +46,38 @@ test('every preset retains legacy handling and gives each new model distinct dri
   })
 })
 
+function straight(cfg, start, seconds, inputs = {}) {
+  const h = new Handling()
+  const controls = { turn: 0, throttle: true, handbrake: false, nitro: false, brake: false, ...inputs }
+  let motion = { x: 0, z: -start, angle: 0 }
+  for (let i = 0; i < 60 * seconds; i++) motion = h.step(1 / 60, cfg, 0, motion, controls, null)
+  return motion.along
+}
+
+test('all models pull beyond 260 km/h and carry nitro speed under power', () => {
+  for (const car of fleet)
+    for (const index of tunes.keys()) {
+      const cfg = setup(car, index)
+      const cruise = straight(cfg, 0, 20)
+      const peak = straight(cfg, cruise, 3.5, { nitro: true })
+      assert.ok(straight(cfg, 0, 10) * 3.6 > 260)
+      assert.ok(peak - cruise > 12 && peak < 110)
+      const first = straight(cfg, peak, 1)
+      const third = straight(cfg, first, 2)
+      assert.ok(first < peak && first > peak * 0.95)
+      assert.ok(third < first && third > cruise + 5)
+      assert.ok(Math.abs(straight(cfg, third, 20) - cruise) < 0.2)
+    }
+})
+
+test('lifting off after nitro coasts, while braking still slows the car for a corner', () => {
+  const cfg = setup(spec(2), 0)
+  const peak = straight(cfg, 65, 3.5, { nitro: true })
+  const coast = straight(cfg, peak, 1, { throttle: false })
+  assert.ok(coast > peak * 0.8 && coast < straight(cfg, peak, 1))
+  assert.ok(straight(cfg, peak, 1, { throttle: false, brake: true }) < peak * 0.55)
+})
+
 test('supercar geometry, front steering and trail anchors match the models', (t) => {
   // Node has no canvas. Only the sprite and underbody textures need a 2D context.
   globalThis.document = {

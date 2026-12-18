@@ -129,7 +129,7 @@ function circuit(
     const curve =
       Math.abs(Math.sin(angles[(i + reach) % count] - angles[(i + count - reach) % count])) /
       (2 * reach * spacing)
-    return clamp(Math.sqrt(14 / Math.max(0.001, curve)), 17, 59)
+    return clamp(Math.sqrt(14 / Math.max(0.001, curve)), 17, 75)
   })
   for (let j = count * 2 - 1; j >= 0; j--) {
     const i = j % count

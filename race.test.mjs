@@ -19,7 +19,7 @@ for (const course of circuits) {
   })
   test(course.name + ' completes two projected laps at racing speed', () => {
     const r = new Progress(course)
-    const speed = 60,
+    const speed = 110,
       hz = 60
     const finishTick = Math.ceil((2 * length * hz) / speed)
     for (let tick = 1; tick <= finishTick; tick++) {
@@ -58,6 +58,7 @@ test('GP layouts have a clear starting grid, distinct turns and braking zones', 
     assert.ok(Math.abs(c.point(-45).x) < 1)
     assert.ok(c.boards.size >= 3)
     let straight = 0,
+      topPace = 0,
       longest = 0,
       changes = 0,
       last = 0
@@ -71,8 +72,10 @@ test('GP layouts have a clear starting grid, distinct turns and braking zones', 
         straight = 0
       }
       const speed = c.pace(d, 3)
-      assert.ok(speed > 15 && speed <= 60)
+      topPace = Math.max(topPace, speed)
+      assert.ok(speed > 15 && speed <= 75)
     }
+    assert.ok(topPace > 70, c.name)
     assert.ok(longest >= 450 && changes >= 10, c.name)
   }
 })
