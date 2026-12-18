@@ -14,15 +14,56 @@ type Box = (
 // Place scenery outside the full road envelope, including the inside of hairpins.
 export function scenery(course: Circuit, group: T.Group, box: Box, random: () => number) {
   const { samples, id, near } = course
-  const xs = samples.map((p) => p.x),
-    zs = samples.map((p) => p.z)
-  const left = Math.min(...xs),
-    right = Math.max(...xs),
-    top = Math.min(...zs),
-    bottom = Math.max(...zs)
-  const firs = id === 'slalom',
-    rocks = id === 'switchback',
-    docks = id === 'port'
+  const desert = id === 'bahrain',
+    park = id === 'monza',
+    airfield = id === 'silverstone'
+  const accent = parseInt(course.colors[0].slice(1), 16)
+  const contrast = parseInt(course.colors[1].slice(1), 16)
+  // Pit garages, timing boxes and grandstands along the starting straight.
+  for (let j = -9; j < 8; j++) {
+    const z = j * 12
+    const block = (x: number, y: number, w: number, h: number, d: number, color: number) =>
+      box(new T.Vector3(x, y, z), w, h, d, color)
+    block(30, 5, 16, 10, 12, 0x27233e)
+    block(21.8, 7.7, 0.5, 3.2, 11.6, 0x455c89)
+    block(21.7, 3, 0.7, 5, 10, 0x100e27)
+    block(21, 5.65, 2, 0.22, 11, accent)
+    block(29.6, 10.35, 19, 0.7, 12, 0xd8d6ee)
+    block(20, 10.35, 0.2, 0.4, 12, contrast)
+    block(-35, 7, 1, 14, 1, 0x8883a4)
+    block(-26, 14, 21, 0.6, 12, 0x1d203d)
+    block(-16, 13.55, 0.32, 0.26, 12, accent)
+    for (let k = 0; k < 8; k++) {
+      block(-19 - k * 2, 1 + k * 1.14, 2.1, 1.5, 12, (j + k) % 3 === 0 ? 0xada3c7 : 0x45416a)
+      for (let seat = 0; seat < 9; seat++) {
+        const t = random()
+        if (t < 0.16) continue
+        box(
+          new T.Vector3(-19 - k * 2, 2.35 + k * 1.14, z + seat * 1.3 - 5.2),
+          0.68,
+          1.3,
+          0.74,
+          t < 0.5 ? contrast : t < 0.7 ? accent : 0xddd3ec,
+        )
+      }
+    }
+  }
+  if (desert) {
+    const tower = new T.Group()
+    tower.position.set(68, 0, -52)
+    for (let k = 0; k < 8; k++) {
+      const r = 10 + k * 0.7
+      for (const edge of [false, true]) {
+        const part = new T.Mesh(
+          new T.CylinderGeometry(r + (edge ? 3 : 0), r, edge ? 1 : 5.2, 32),
+          new T.MeshBasicMaterial({ color: edge ? 0xffcf94 : k % 2 ? 0x6d3850 : 0x402a48 }),
+        )
+        part.position.y = 3 + k * 6 + (edge ? 2.6 : 0)
+        tower.add(part)
+      }
+    }
+    group.add(tower)
+  }
   const cones: T.Matrix4[] = [],
     colors: number[] = []
   const dummy = new T.Object3D()
@@ -34,69 +75,34 @@ export function scenery(course: Circuit, group: T.Group, box: Box, random: () =>
     cones.push(dummy.matrix.clone())
     colors.push(c)
   }
-  const stride = firs ? 18 : rocks ? 48 : docks ? 52 : 105
-  for (let i = left - 280; i < right + 280; i += stride)
-    for (let j = top - 280; j < bottom + 280; j += stride) {
-      const x = i + random() * stride * 0.75,
-        z = j + random() * stride * 0.75
-      const clear = near(x, z).distance
-      if (clear < 25 || clear > 340) continue
-      if (firs) {
-        const h = 8 + random() * 22
-        box(new T.Vector3(x, h * 0.23, z), 0.76, h * 0.46, 0.76, 0x281b47)
-        cone(x, h * 0.17, z, h * 0.22, h * 0.49, 0x125255)
-        cone(x, h * 0.42, z, h * 0.19, h * 0.44, 0x158472)
-        cone(x, h * 0.63, z, h * 0.14, h * 0.37, 0x35ba98)
-      } else if (rocks) {
-        const h = Math.min(clear - 18, 38) * (1.2 + random() * 2)
-        const radius = Math.min(clear - 18, 18 + random() * 19)
-        for (let k = 0; k < 4; k++) {
-          box(
-            new T.Vector3(x, (h * (k + 0.5)) / 4, z),
-            radius * (1.4 - 0.17 * k),
-            h * 0.255,
-            radius * (1.3 - 0.17 * k),
-            [0x461e3e, 0x773049, 0xb7473f, 0xe06a42][k],
-            0.3,
-          )
-        }
-        box(new T.Vector3(x, h, z), radius * 0.89, 0.7, radius * 0.8, 0xffb15c, 0.3)
-      } else if (docks) {
-        if (clear < 34 || random() < 0.3) continue
-        const rows = 1 + Math.floor(random() * 4)
-        for (let k = 0; k < rows; k++) {
-          const y = k * 4.1 + 2
-          box(
-            new T.Vector3(x, y, z),
-            24,
-            4,
-            9,
-            [0x913564, 0x305b93, 0xb25037, 0x157e89][Math.floor(random() * 4)],
-          )
-          for (const side of [-1, 1]) {
-            box(new T.Vector3(x, y + 1.88, z + side * 4.52), 24, 0.15, 0.15, 0x63d7ff)
-            for (let a = -11; a <= 11; a += 2)
-              box(new T.Vector3(x + a, y, z + side * 4.52), 0.24, 3.8, 0.17, 0x2e2648)
-          }
-        }
-        if (clear > 55 && random() < 0.19) {
-          for (const side of [-1, 1]) box(new T.Vector3(x + side * 16, 20, z), 2, 40, 2, 0xf06b46)
-          box(new T.Vector3(x, 40, z), 76, 3, 3, 0xff8758)
-          box(new T.Vector3(x, 42, z), 76, 0.5, 3, 0xffde88)
-          box(new T.Vector3(x + 27, 32, z), 0.36, 16, 0.36, 0x141127)
-          box(new T.Vector3(x + 27, 24, z), 8, 3, 4, 0xd14d77)
-        }
-      } else if (clear > 64) {
-        const h = 19 + random() * 14
-        // Tilted solar arrays on either side of the expressway.
-        box(new T.Vector3(x, h / 2, z), 1.5, h, 1.5, 0x696082)
-        for (let k = -2; k <= 2; k++) {
-          box(new T.Vector3(x, h + 1.5 * k, z + 6 * k), 44, 0.7, 5.95, 0x464596)
-          box(new T.Vector3(x, h + 1.5 * k + 0.4, z + 6 * k), 44, 0.18, 0.3, 0xffb658)
-        }
-        cone(x, -0.6, z, 15, 5, 0x844473)
+
+  // Distribute scenery along the course instead of filling the entire bounding box.
+  for (let i = 0; i < samples.length; i += 4) {
+    for (const side of [-1, 1]) {
+      const range = 26 + random() ** 1.25 * 235
+      const p = course.point((course.length * i) / samples.length, side * range)
+      const { x, z } = p
+      if (Math.abs(x) < 95 && Math.abs(z) < 155) continue
+      if (near(x, z).distance < 26) continue
+      if (desert) {
+        if (range < 72 || random() > 0.28) continue
+        const size = 15 + random() * 45
+        if (near(x, z).distance > size + 22)
+          cone(x, -1, z, size, size * 0.44, random() > 0.5 ? 0x9f5650 : 0xb97153)
+      } else if (airfield && range > 80 && random() < 0.09) {
+        if (near(x, z).distance < 58) continue
+        box(new T.Vector3(x, 6, z), 46, 12, 30, 0x3d455d)
+        box(new T.Vector3(x, 12, z), 49, 0.8, 31, 0x8ea6bc)
+        for (const a of [-15, 0, 15]) box(new T.Vector3(x + a, 6, z), 13, 10, 30.1, 0x191e35)
+      } else {
+        if (airfield && random() > 0.12) continue
+        const h = park ? 10 + random() * 11 : 10 + random() * 22
+        box(new T.Vector3(x, h * 0.23, z), 0.8, h * 0.5, 0.8, 0x281b47)
+        cone(x, h * 0.2, z, h * (park ? 0.36 : 0.22), h * 0.54, park ? 0x11533f : 0x133a48)
+        cone(x, h * 0.45, z, h * (park ? 0.29 : 0.17), h * 0.55, park ? 0x308256 : 0x127562)
       }
     }
+  }
   if (cones.length) {
     const mesh = new T.InstancedMesh(
       new T.ConeGeometry(1, 1, 7),

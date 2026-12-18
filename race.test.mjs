@@ -50,25 +50,30 @@ for (const course of circuits) {
   })
 }
 
-test('sprint layouts have extended straights and technical layouts alternate turns', () => {
+test('GP layouts have a clear starting grid, distinct turns and braking zones', () => {
+  const lengths = { monza: 5793, silverstone: 5891, spa: 7004, bahrain: 5412 }
   for (const c of circuits.slice(1)) {
+    assert.equal(c.length, lengths[c.id])
+    assert.ok(c.point(0).length() < 0.01)
+    assert.ok(Math.abs(c.point(-45).x) < 1)
+    assert.ok(c.boards.size >= 3)
     let straight = 0,
       longest = 0,
-      last = 0,
-      changes = 0
-    for (let d = 0; d < c.length; d += 5) {
-      const bend = Math.sin(c.yaw(d + 5) - c.yaw(d))
-      if (Math.abs(bend) < 0.001) {
-        straight += 5
-        longest = Math.max(longest, straight)
-      } else {
-        if (last && Math.sign(bend) !== last) changes++
-        last = Math.sign(bend)
+      changes = 0,
+      last = 0
+    for (let d = 0; d < c.length; d++) {
+      const turn = Math.sin(c.yaw(d + 1) - c.yaw(d))
+      assert.ok(Math.abs(turn) < 1 / 24, c.name + ' kerb clearance at ' + d)
+      if (Math.abs(turn) < 0.002) longest = Math.max(longest, ++straight)
+      else {
+        if (Math.sign(turn) !== last) changes++
+        last = Math.sign(turn)
         straight = 0
       }
+      const speed = c.pace(d, 3)
+      assert.ok(speed > 15 && speed <= 60)
     }
-    if (c.id === 'port' || c.id === 'velocity') assert.ok(longest >= 900, c.name)
-    else assert.ok(changes >= 7, c.name)
+    assert.ok(longest >= 450 && changes >= 10, c.name)
   }
 })
 import { Relay, route, extension, relayTime, DriftChain, crosses } from './challenges.ts'

@@ -68,7 +68,8 @@ async function init() {
   $('game').append(renderer.domElement)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.09, 850)
-  let choice = clamp(get('course') | 0, 0, circuits.length - 1)
+  let choice = clamp((get('gpTrack') | 0) - 1, -1, circuits.length - 1)
+  if (choice < 0) choice = circuits.findIndex((c) => c.id === 'monza')
   let course = circuits[choice]
   let world = buildWorld(scene, course)
   const progress = new Progress(course)
@@ -203,12 +204,12 @@ async function init() {
     outline(c, button.querySelector('canvas')!)
     button.style.setProperty('--accent', c.colors[0])
     button.querySelector('small')!.textContent =
-      c.style.toUpperCase() + '  /  ' + (c.length / 1000).toFixed(2) + ' KM'
+      c.style.toUpperCase() + '  /  ' + (c.length / 1000).toFixed(3) + ' KM'
     button.querySelector('b')!.textContent = c.name
     button.querySelector('span span')!.textContent = c.description
     button.onclick = () => {
       choice = i
-      set('course', choice)
+      set('gpTrack', choice + 1)
       picker.close()
       menu()
     }
@@ -309,7 +310,7 @@ async function init() {
     world.openCity(false)
     show('selectTrack', !inCity())
     text('trackName', course.name)
-    text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(2) + ' KM')
+    text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(3) + ' KM')
     text('location', course.name.toUpperCase())
     outline(course, $('previewTrack') as HTMLCanvasElement)
     gates(-2)
@@ -542,13 +543,8 @@ async function init() {
     const bot = bots[i]
     if (!bot.model.group.visible) return
     const police = i >= 4
-    const bend = police ? 0 : course.bend(bot.d)
     const gap = progress.distance - bot.d
-    const desired = police
-      ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64)
-      : course.id === 'bay'
-        ? 41 + i * 2.1 - bend * 18
-        : 53 + i * 2 - bend * 29
+    const desired = police ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 64) : course.pace(bot.d, i)
     bot.pace += clamp(desired - bot.pace, -(police ? 28 : 17) * fixed, (police ? 24 : 11) * fixed)
     if (!police) {
       bots.slice(0, 4).forEach((other) => {

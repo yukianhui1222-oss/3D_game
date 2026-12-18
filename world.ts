@@ -66,17 +66,17 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     root.add(l)
   }
   const water = new T.Mesh(
-    new T.PlaneGeometry(4000, 4000),
+    new T.PlaneGeometry(7200, 7200),
     new T.MeshBasicMaterial({
       color:
-        id === 'slalom'
+        id === 'spa'
           ? 0x0b3037
-          : id === 'switchback'
-            ? 0x412033
-            : id === 'velocity'
+          : id === 'monza'
+            ? 0x173c35
+            : id === 'bahrain'
               ? 0x6f394f
-              : id === 'port'
-                ? 0x111c40
+              : id === 'silverstone'
+                ? 0x203942
                 : 0x120f2c,
     }),
   )
@@ -261,8 +261,21 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     )
   }
   ribbon(-13, 13, 0, 0xffffff, roadMap)
+  const kerb = bay
+    ? null
+    : canvas(16, 256, (c) => {
+        c.fillStyle = '#ff334a'
+        c.fillRect(0, 0, 16, 256)
+        c.fillStyle = '#f4f3ff'
+        for (let i = 0; i < 4; i++) c.fillRect(0, i * 64, 16, 32)
+      })
+  if (kerb) {
+    kerb.wrapT = T.RepeatWrapping
+    kerb.anisotropy = 4
+  }
   for (const s of [-1, 1]) {
     const color = s === 1 ? pink : aqua
+    if (kerb) ribbon(s * 9.45, s * 10.62, 0.014, 0xffffff, kerb)
     ribbon(s * 10.65, s * 10.82, 0.01, 0xffeefc)
     ribbon(s * 11, s * 12, 0.012, color, null, true)
     ribbon(s * 11.9, s * 12.8, 0.018, color)
@@ -279,6 +292,25 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
           c.fillText(word, 256, 88, 475)
         }),
       }),
+  )
+  const markers = new Map(
+    [50, 100, 150]
+      .filter((n) => Array.from(course.boards.values()).includes(n))
+      .map((n) => [
+        n,
+        new T.MeshBasicMaterial({
+          map: canvas(256, 160, (c) => {
+            c.fillStyle = '#151526'
+            c.fillRect(0, 0, 256, 160)
+            c.fillStyle = n === 50 ? '#ffcc35' : '#ffffff'
+            c.fillRect(6, 6, 244, 148)
+            c.fillStyle = '#101123'
+            c.font = '900 114px Arial'
+            c.textAlign = 'center'
+            c.fillText(String(n), 128, 121, 235)
+          }),
+        }),
+      ]),
   )
   const lamps = [glow(colors[0], 6, 5), glow(colors[1], 6, 5)]
   const wallPositions: T.Vector3[] = []
@@ -310,13 +342,18 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         p.y = h
         return p
       }
-      if (i % 5 === 0) box(at(3.8, 0.008), 0.105, 0.01, 3.6, 0xb9b7db, ang)
+      const marker = markers.get(course.boards.get(i) ?? 0)
+      if (marker) {
+        box(at(12.4, 1.25), 0.15, 1.5, 0.15, 0x8c94ae, ang)
+        box(at(11.6, 2.35), 2.5, 1.6, 0.13, 0xffffff, ang, marker)
+      }
+      if (bay && i % 5 === 0) box(at(3.8, 0.008), 0.105, 0.01, 3.6, 0xb9b7db, ang)
       const p = at(12.45, 0.42)
       wallPositions.push(p)
-      box(p, 0.65, 0.84, (length / count) * 1.34, 0x18132d, ang)
-      box(at(12.45, 0.86), 0.73, 0.095, (length / count) * 1.34, color, ang)
+      box(p, 0.65, 0.84, (length / count) * (bay ? 1.34 : 1.54), 0x18132d, ang)
+      box(at(12.45, 0.86), 0.73, 0.095, (length / count) * (bay ? 1.34 : 1.54), color, ang)
       if (i % 3 === 0) box(at(12.09, 0.45), 0.08, 0.35, 1.4, color, ang)
-      if (i % 12 === 0) {
+      if (i % (bay ? 12 : 23) === 0) {
         box(at(12.8, 3.8), 0.24, 8, 0.24, 0x242444, ang)
         box(at(12.61, 5), 0.19, 5.6, 0.2, color, ang)
         box(at(11.55, 7.8), 2.8, 0.22, 0.4, color, ang)
@@ -329,21 +366,27 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         if (-s * bend > 0.27)
           box(at(13.6, 2), 6.2, 1.55, 0.16, 0xffffff, ang + s * 0.74, turns[s < 0 ? 1 : 0])
       }
-      if (id === 'velocity' && i % 18 === 0 && Math.abs(Math.sin(yaw(d + 10) - ang)) < 0.01) {
-        box(at(11.85, 5), 0.25, 10, 0.25, color, ang)
-        box(at(6, 10), 12, 0.25, 0.25, color, ang)
+      if (i % (bay ? 43 : 113) === 0) {
+        if (!bay) box(at(14, 1.55), 0.32, 3.8, 0.46, 0x626178, ang)
+        box(at(14, 4.8), 0.4, 3.5, 14, 0xffffff, ang, signs[(i + (s === 1 ? 1 : 0)) % 4])
       }
-      if (i % 43 === 0) box(at(14, 4.8), 0.4, 3.5, 14, 0xffffff, ang, signs[(i + (s === 1 ? 1 : 0)) % 4])
-      if (i % 90 === 0) {
+      if (i % (bay ? 90 : 317) === 0) {
         box(at(11.9, 5), 0.8, 10, 0.8, 0x18152e, ang)
         box(at(11.4, 5), 0.16, 10, 0.7, color, ang)
         if (s === 1) {
-          box(at(0, 9), 24, 2.4, 0.62, 0xffffff, ang, signs[i === 0 ? 1 : 0])
+          box(at(0, 9), 24, 2.4, 0.62, 0xffffff, ang, signs[i === 0 && bay ? 1 : 0])
           box(at(0, 7.7), 24, 0.18, 0.71, aqua, ang)
         }
       }
     }
   }
+  if (!bay)
+    for (let i = 0; i < 12; i++) {
+      const x = i % 2 ? -4 : 4,
+        z = i * 7 + 5
+      for (const s of [-1, 1]) box(new T.Vector3(x + s * 1.6, 0.024, z), 0.14, 0.015, 3, 0xf3f0df)
+      box(new T.Vector3(x, 0.024, z - 1.5), 3.32, 0.015, 0.15, 0xf3f0df)
+    }
   for (let i = 0; i < 40; i++)
     for (let j = 0; j < 3; j++)
       box(
@@ -384,13 +427,13 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
   sheen.material.opacity = 0.76
   const fog = scene.fog
   const dusk = new T.Color(
-      id === 'switchback'
-        ? 0x793143
-        : id === 'slalom'
+      id === 'monza'
+        ? 0x433362
+        : id === 'spa'
           ? 0x214469
-          : id === 'port'
+          : id === 'silverstone'
             ? 0x302270
-            : id === 'velocity'
+            : id === 'bahrain'
               ? 0x914351
               : 0x392765,
     ),

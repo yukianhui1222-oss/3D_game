@@ -24,11 +24,13 @@ Choose **Circuit race** or **Hot pursuit**, then open **Track** before pressing 
 
 | Track | Lap | Layout |
 | --- | --- | --- |
-| Bay City | 1.82 km | Original waterfront circuit with a mix of turns |
-| Ember Ridge | 4.88 km | Nine successive hairpins between sandstone cliffs |
-| Jade Forest | 2.70 km | Alternating S-bends through the pines |
-| Solar Speedway | 3.73 km | Two 1.3 km straights joined by sweeping bends |
-| Port Express | 4.68 km | Six straights around the container docks |
+| [Monza](https://www.formula1.com/en/racing/2025/italy) | 5.793 km | Long straights and chicanes through the park |
+| [Silverstone](https://www.formula1.com/en/racing/2025/great-britain) | 5.891 km | Fast changes of direction and open airfield scenery |
+| [Spa-Francorchamps](https://www.formula1.com/en/racing/2025/belgium) | 7.004 km | Forest loop with La Source and the Kemmel Straight |
+| [Bahrain](https://www.formula1.com/en/racing/2025/bahrain) | 5.412 km | Desert straights, heavy braking and tight exits |
+| Bay City | 1.816 km | Original waterfront circuit with a mix of turns |
+
+The four Grand Prix tracks are unofficial arcade adaptations. Monza is the initial selection. The layouts use [circuit coordinates by Tomislav Bacinger](https://github.com/bacinger/f1-circuits) under the [MIT license](circuits-LICENSE.txt). The game projects the coordinates onto a flat surface, widens tight corners and scales each lap to the published length. Elevation, scenery and road width are simplified. The numbered boards mark approaches to slow corners. The four new tracks have separate records from the retired layouts.
 
 ## Garage
 
