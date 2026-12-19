@@ -33,7 +33,7 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
-import { loadW14, loadRB19, loadMCL39, loadSF26, loadR26 } from './mercedes.ts'
+import { loadW17, loadRB22, loadMCL39, loadSF26, loadR26 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -284,12 +284,12 @@ async function init() {
     console.error('GT3 RS unavailable', err)
     return null
   })
-  const w14 = await loadW14(env).catch((err) => {
-    console.error('W14 unavailable', err)
+  const w17 = await loadW17(env).catch((err) => {
+    console.error('W17 unavailable', err)
     return null
   })
-  const rb19 = await loadRB19(env).catch((err) => {
-    console.error('RB19 unavailable', err)
+  const rb22 = await loadRB22(env).catch((err) => {
+    console.error('RB22 unavailable', err)
     return null
   })
   const mcl39 = await loadMCL39(env).catch((err) => {
@@ -319,8 +319,8 @@ async function init() {
         steerFront: (_angle: number) => {},
         points: { track: 1, axle: 1.45, pipe: 0.72, tail: 2.34, jetHeight: 0.34 },
       }
-    if (spec.id === 6) return w14 ?? formula(color, env)
-    if (spec.id === 7) return rb19 ?? formula('#1e41ff', env)
+    if (spec.id === 6) return w17 ?? formula(color, env)
+    if (spec.id === 7) return rb22 ?? formula('#1e41ff', env)
     if (spec.id === 8) return mcl39 ?? formula('#ff8000', env)
     if (spec.id === 9) return sf26 ?? formula('#e10600', env)
     if (spec.id === 10) return r26 ?? formula('#e6002b', env)
@@ -405,9 +405,9 @@ async function init() {
     } else if (rp.carId === 1) {
       model = car(color)
     } else if (rp.carId === 6) {
-      model = await loadW14(env).catch(() => formula(color, env))
+      model = await loadW17(env).catch(() => formula(color, env))
     } else if (rp.carId === 7) {
-      model = await loadRB19(env).catch(() => formula('#1e41ff', env))
+      model = await loadRB22(env).catch(() => formula('#1e41ff', env))
     } else if (rp.carId === 8) {
       model = await loadMCL39(env).catch(() => formula('#ff8000', env))
     } else if (rp.carId === 9) {

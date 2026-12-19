@@ -48,7 +48,7 @@ export const fleet = [
   },
   {
     id: 6,
-    name: 'Mercedes-AMG W14',
+    name: 'Mercedes-AMG W17',
     role: 'F1 · V6 Turbo',
     key: 'formulaPaint',
     paint: 1,
@@ -59,7 +59,7 @@ export const fleet = [
   },
   {
     id: 7,
-    name: 'Red Bull RB19',
+    name: 'Red Bull RB22',
     role: 'F1 · V6 Turbo',
     key: 'rb19Paint',
     paint: 1,

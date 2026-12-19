@@ -151,36 +151,36 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   }
 }
 
-export function loadW14(env: T.Texture) {
+export function loadW17(env: T.Texture) {
   return loadF1Glb(
-    './w14.glb',
-    'Mercedes-AMG W14',
+    './w17.glb',
+    'Mercedes-AMG W17',
     {
-      steer: 'STEER_HR_233',
-      drs: ['FLAP_DRS_161', 'DRS_157'],
+      steer: '',
+      drs: [],
       wheels: [
-        ['WHEEL_LF_72', 'TIRE_LF_71', true],
-        ['WHEEL_RF_92', 'TIRE_RF_91', true],
-        ['WHEEL_LR_154', 'TIRE_LR_153', false],
-        ['WHEEL_RR_108', 'TIRE_RR_107', false],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
     },
     env,
   )
 }
 
-export function loadRB19(env: T.Texture) {
+export function loadRB22(env: T.Texture) {
   return loadF1Glb(
-    './rb19.glb',
-    'Oracle Red Bull RB19',
+    './rb22.glb',
+    'Oracle Red Bull RB22',
     {
-      steer: 'STEER_HR_142',
-      drs: ['FLAP_DRS_37', 'DRS_34'],
+      steer: '',
+      drs: [],
       wheels: [
-        ['WHEEL_LF_29', 'TIRE_LF_28', true],
-        ['WHEEL_RF_188', 'TIRE_RF_187', true],
-        ['WHEEL_LR_168', 'TIRE_LR_167', false],
-        ['WHEEL_RR_240', 'TIRE_RR_239', false],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
     },
     env,
