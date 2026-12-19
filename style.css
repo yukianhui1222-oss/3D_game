@@ -3000,3 +3000,209 @@ footer kbd {
   color: rgba(255, 255, 255, 0.72);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
+
+/* Redesign: F1 25 / Horizon-style animated Choose Track modal */
+#picker {
+  width: min(94vw, 1180px) !important;
+  max-width: 1180px !important;
+  padding: 24px 28px 26px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(155deg, rgba(16, 14, 38, 0.92), rgba(7, 8, 22, 0.94)) !important;
+  border: 1px solid rgba(130, 145, 220, 0.28) !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(18px) !important;
+}
+#picker[open] {
+  animation: pickerPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes pickerPop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.pickerEyebrow {
+  display: block;
+  font: 700 10.5px Rajdhani, sans-serif;
+  letter-spacing: 0.2em;
+  color: var(--aqua);
+  margin-bottom: 2px;
+}
+#trackStage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr);
+  gap: 20px;
+  margin: 14px 0 18px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: radial-gradient(circle at 30% 45%, rgba(51, 245, 255, 0.08), transparent 62%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.04), rgba(5, 6, 18, 0.65));
+  position: relative;
+  overflow: hidden;
+}
+.stageVisual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 250px;
+  border-radius: 10px;
+  overflow: hidden;
+  perspective: 720px;
+}
+.stageGrid {
+  position: absolute;
+  inset: -40% -20%;
+  background-image: linear-gradient(rgba(120, 160, 255, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 160, 255, 0.11) 1px, transparent 1px);
+  background-size: 40px 40px;
+  transform: rotateX(62deg) translateY(12%);
+  mask-image: radial-gradient(circle at 50% 50%, black 22%, transparent 72%);
+  animation: gridDrift 8s linear infinite;
+  pointer-events: none;
+}
+@keyframes gridDrift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 40px;
+  }
+}
+#stageCanvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  max-height: 270px;
+  filter: drop-shadow(0 0 18px rgba(51, 245, 255, 0.25));
+}
+.stageInfo {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+#stageLoc {
+  font: 700 11.5px Rajdhani, sans-serif;
+  letter-spacing: 0.16em;
+  color: var(--aqua);
+  text-transform: uppercase;
+}
+#stageName {
+  margin: 0;
+  font: 900 italic clamp(26px, 3vw, 38px)/1 var(--display);
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+#stageDesc {
+  margin: 2px 0 6px;
+  font: 500 14.5px/1.4 Rajdhani, sans-serif;
+  color: #c2cce8;
+}
+.stageStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stageStats > div {
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.stageStats small {
+  display: block;
+  font: 700 10px Rajdhani, sans-serif;
+  letter-spacing: 0.14em;
+  color: #8f9cc0;
+}
+.stageStats strong {
+  font: 900 italic 17px var(--display);
+  color: #fff;
+}
+#stageProfile {
+  width: 100%;
+  height: 54px;
+  margin-top: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+#stageConfirm {
+  margin-top: 6px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 8px;
+  font: 900 italic 15px var(--display);
+  letter-spacing: 0.08em;
+  color: #060916;
+  background: linear-gradient(90deg, var(--aqua), #54ffcb);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 8px 24px rgba(51, 245, 255, 0.28);
+}
+#stageConfirm:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(51, 245, 255, 0.42);
+}
+#picker #tracks {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 11px !important;
+}
+#picker #tracks button {
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  padding: 12px 10px !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease !important;
+  animation: cardIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#picker #tracks button:nth-child(2) { animation-delay: 0.04s; }
+#picker #tracks button:nth-child(3) { animation-delay: 0.08s; }
+#picker #tracks button:nth-child(4) { animation-delay: 0.12s; }
+#picker #tracks button:nth-child(5) { animation-delay: 0.16s; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#picker #tracks button:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.075) !important;
+  border-color: rgba(51, 245, 255, 0.48) !important;
+}
+#picker #tracks button[aria-pressed='true'],
+#picker #tracks button.previewed {
+  background: linear-gradient(180deg, rgba(51, 245, 255, 0.16), rgba(51, 245, 255, 0.04)) !important;
+  border-color: var(--aqua) !important;
+  box-shadow: 0 0 22px rgba(51, 245, 255, 0.2) !important;
+}
+#picker #tracks button canvas.thumb {
+  width: 72px !important;
+  height: 58px !important;
+}
+#picker #tracks button > span {
+  align-items: center !important;
+  gap: 2px !important;
+}
+#picker #tracks button > span > span,
+#picker #tracks button .relief {
+  display: none !important;
+}
+@media (max-width: 900px) {
+  #trackStage {
+    grid-template-columns: 1fr;
+  }
+  #picker #tracks {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

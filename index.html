@@ -201,8 +201,28 @@
     </dialog>
     <dialog id="picker" aria-labelledby="pickerTitle">
       <div class="pickerHeader">
-        <h2 id="pickerTitle">Choose track</h2>
+        <div>
+          <span class="pickerEyebrow">GRAND PRIX /// CIRCUIT SELECT</span>
+          <h2 id="pickerTitle">Choose track</h2>
+        </div>
         <button id="closePicker" aria-label="Close track selection">×</button>
+      </div>
+      <div id="trackStage">
+        <div class="stageVisual">
+          <div class="stageGrid"></div>
+          <canvas id="stageCanvas" width="760" height="360"></canvas>
+        </div>
+        <div class="stageInfo">
+          <span id="stageLoc"></span>
+          <h3 id="stageName"></h3>
+          <p id="stageDesc"></p>
+          <div class="stageStats">
+            <div><small>LENGTH</small><strong id="stageLen"></strong></div>
+            <div><small>ELEVATION</small><strong id="stageElev"></strong></div>
+          </div>
+          <canvas id="stageProfile" width="380" height="68"></canvas>
+          <button id="stageConfirm" type="button">RACE HERE →</button>
+        </div>
       </div>
       <div id="tracks"></div>
     </dialog>

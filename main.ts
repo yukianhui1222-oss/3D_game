@@ -1047,10 +1047,141 @@ async function init() {
     $('tracks').append(button)
     return button
   })
+  let previewChoice = choice
+  let stageRaf = 0
+  const stageCanvas = $('stageCanvas') as HTMLCanvasElement
+  const stageCtx = stageCanvas.getContext('2d')!
+  const stageProfCanvas = $('stageProfile') as HTMLCanvasElement
+  const stageProfCtx = stageProfCanvas.getContext('2d')!
+
+  function showStageInfo(idx: number) {
+    previewChoice = idx
+    const c = circuits[idx]
+    picks.forEach((b, k) => b.classList.toggle('previewed', k === idx))
+    text('stageLoc', c.style || 'BAY CITY')
+    text('stageName', c.name)
+    text('stageDesc', c.description)
+    text('stageLen', (c.length / 1000).toFixed(3) + ' KM')
+    const elev = c.id === 'bay' ? '0.0 m' : (c.profile.high - c.profile.low).toFixed(1) + ' m'
+    text('stageElev', '↕ ' + elev)
+    $('stageLoc').style.color = c.colors[0]
+    $('stageConfirm').style.background = `linear-gradient(90deg, ${c.colors[0]}, #54ffcb)`
+  }
+
+  function renderStage(now: number) {
+    if (!picker.open) {
+      stageRaf = 0
+      return
+    }
+    const c = circuits[previewChoice]
+    const w = stageCanvas.width
+    const h = stageCanvas.height
+    stageCtx.clearRect(0, 0, w, h)
+    const accent = c.colors[0]
+    const samples = 220
+    const pts: { x: number; y: number }[] = []
+    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9
+    for (let i = 0; i <= samples; i++) {
+      const p = c.point((c.length * i) / samples)
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x)
+      minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z)
+      pts.push({ x: p.x, y: p.z })
+    }
+    const spanX = Math.max(maxX - minX, 1)
+    const spanZ = Math.max(maxZ - minZ, 1)
+    const scale = Math.min((w - 110) / spanX, (h - 70) / spanZ)
+    const ox = w / 2 - ((minX + maxX) / 2) * scale
+    const oy = h / 2 - ((minZ + maxZ) / 2) * scale
+    const sx = (p: { x: number; y: number }) => p.x * scale + ox
+    const sy = (p: { x: number; y: number }) => p.y * scale + oy
+
+    // Subtle track glow under-layer
+    stageCtx.save()
+    stageCtx.beginPath()
+    pts.forEach((p, i) => (i ? stageCtx.lineTo(sx(p), sy(p)) : stageCtx.moveTo(sx(p), sy(p))))
+    stageCtx.closePath()
+    stageCtx.strokeStyle = accent + '35'
+    stageCtx.lineWidth = 16
+    stageCtx.lineJoin = 'round'
+    stageCtx.stroke()
+    stageCtx.strokeStyle = accent + 'cc'
+    stageCtx.lineWidth = 5
+    stageCtx.stroke()
+
+    // Animated neon racing lap trail + pulsing car dot
+    const t = ((now * 0.00018) % 1 + 1) % 1
+    const head = Math.floor(t * samples)
+    const tailLen = 36
+    stageCtx.beginPath()
+    for (let k = tailLen; k >= 0; k--) {
+      const p = pts[(head - k + samples) % samples]
+      if (k === tailLen) stageCtx.moveTo(sx(p), sy(p))
+      else stageCtx.lineTo(sx(p), sy(p))
+    }
+    stageCtx.strokeStyle = '#ffffff'
+    stageCtx.lineWidth = 5.5
+    stageCtx.lineCap = 'round'
+    stageCtx.shadowColor = accent
+    stageCtx.shadowBlur = 18
+    stageCtx.stroke()
+
+    const carP = pts[head]
+    stageCtx.beginPath()
+    stageCtx.arc(sx(carP), sy(carP), 7, 0, Math.PI * 2)
+    stageCtx.fillStyle = '#ffffff'
+    stageCtx.fill()
+    stageCtx.beginPath()
+    stageCtx.arc(sx(carP), sy(carP), 14 + Math.sin(now * 0.01) * 3, 0, Math.PI * 2)
+    stageCtx.strokeStyle = accent
+    stageCtx.lineWidth = 2
+    stageCtx.stroke()
+    stageCtx.restore()
+
+    // Synced elevation profile graph with live moving dot
+    const pw = stageProfCanvas.width
+    const ph = stageProfCanvas.height
+    stageProfCtx.clearRect(0, 0, pw, ph)
+    const { low, high, height } = c.profile
+    const range = Math.max(high - low, 0.5)
+    stageProfCtx.beginPath()
+    for (let x = 0; x <= pw; x++) {
+      const y = ph - 10 - ((ph - 22) * (height((c.length * x) / pw) - low)) / range
+      if (x === 0) stageProfCtx.moveTo(x, y)
+      else stageProfCtx.lineTo(x, y)
+    }
+    stageProfCtx.strokeStyle = accent
+    stageProfCtx.lineWidth = 2.5
+    stageProfCtx.stroke()
+    stageProfCtx.lineTo(pw, ph)
+    stageProfCtx.lineTo(0, ph)
+    stageProfCtx.fillStyle = accent + '2e'
+    stageProfCtx.fill()
+    const dotX = t * pw
+    const dotY = ph - 10 - ((ph - 22) * (height(c.length * t) - low)) / range
+    stageProfCtx.beginPath()
+    stageProfCtx.arc(dotX, dotY, 4.5, 0, Math.PI * 2)
+    stageProfCtx.fillStyle = '#ffffff'
+    stageProfCtx.fill()
+
+    stageRaf = requestAnimationFrame(renderStage)
+  }
+
+  picks.forEach((button, i) => {
+    button.addEventListener('pointerenter', () => showStageInfo(i))
+    button.addEventListener('focus', () => showStageInfo(i))
+  })
+  $('stageConfirm').onclick = () => {
+    choice = previewChoice
+    set('gpTrack', choice + 1)
+    picker.close()
+    menu()
+  }
   $('selectTrack').onclick = () => {
     picks.forEach((button, i) => button.setAttribute('aria-pressed', String(i === choice)))
+    showStageInfo(choice)
     picker.showModal()
     picks[choice].focus()
+    if (!stageRaf) stageRaf = requestAnimationFrame(renderStage)
   }
   $('closePicker').onclick = () => picker.close()
   function minimap() {
