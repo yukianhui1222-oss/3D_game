@@ -876,6 +876,27 @@ async function init() {
     }
     return cloneF1(shuffledF1[idx] ?? realF1Pool[idx % realF1Pool.length])
   }
+  const f1TeamMeta: Record<string, { color: string; drivers: string[] }> = {
+    'Mercedes-AMG W17': { color: '#27f4d2', drivers: ['RUS', 'ANT', 'VES', 'OCO'] },
+    'Oracle Red Bull RB22': { color: '#3671c6', drivers: ['VER', 'LAW', 'HAD', 'TSU'] },
+    'McLaren MCL39': { color: '#ff8000', drivers: ['NOR', 'PIA', 'LIN', 'PAL'] },
+    'Ferrari SF-26': { color: '#e8002d', drivers: ['LEC', 'HAM', 'BEA', 'ZHO'] },
+    'Audi R26': { color: '#e6002b', drivers: ['HUL', 'BOR', 'POU', 'MAL'] },
+    'Aston Martin AMR26': { color: '#229971', drivers: ['ALO', 'STR', 'DRU', 'VAN'] },
+    'Cadillac MAC-26': { color: '#d0d6e0', drivers: ['PER', 'BOT', 'COL', 'HER'] },
+  }
+  const fallbackDrivers = [
+    'GAS', 'ALB', 'SAI', 'DOO', 'MAG', 'RIC', 'DEV', 'SAR', 'LAT', 'MAZ',
+    'MSC', 'VET', 'RAI', 'GIO', 'KUB', 'KVY', 'GRO', 'WEH', 'ERI',
+  ]
+  const usedCodes = new Set<string>()
+  const assignDriver = (teamName: string, idx: number) => {
+    const meta = f1TeamMeta[teamName]
+    const pool = meta ? [...meta.drivers, ...fallbackDrivers] : fallbackDrivers
+    let code = pool.find((c) => !usedCodes.has(c)) ?? fallbackDrivers[idx % fallbackDrivers.length]
+    usedCodes.add(code)
+    return { code, color: meta?.color ?? '#9aa5c4' }
+  }
   const f1Models = f1Colors.slice(0, 4).map((c, idx) => {
     const m = pickAiF1(idx, c)
     scene.add(m.group)
@@ -888,6 +909,10 @@ async function init() {
     m.group.visible = false
     return { model: m, d: 0, side: 0, pace: 0, finish: 0, active: false }
   })
+  const rivalMeta = [...f1Models, ...extraBots.map((eb) => eb.model)].map((m, idx) =>
+    assignDriver(m.group.name, idx),
+  )
+  let towerAt = 0
   const extraSportModels = Array.from({ length: 15 }, (_, k) => {
     const rival = ([3, 4, 5] as const)[k % 3]
     const m = supercar(rival, paints[k % 5], env)
@@ -1154,6 +1179,7 @@ async function init() {
     keys.clear()
     document.body.classList.remove('play', 'f1Mode')
     show('f1Dash', false)
+    show('f1Tower', false)
     show('cornerWarn', false)
     lensCtx.clearRect(0, 0, lensCanvas.width, lensCanvas.height)
     show('overlay', false)
@@ -2060,6 +2086,47 @@ async function init() {
     const isF1Dash = isFormulaId(fleet[selected].id) && mode === 0 && !onlineRace
     document.body.classList.toggle('f1Mode', isF1Dash)
     show('f1Dash', isF1Dash)
+    const showTower = mode === 0 && !onlineRace && !raceControl.qualifying && aiCount > 0
+    show('f1Tower', showTower)
+    if (showTower && (elapsed >= towerAt || elapsed < towerAt - 0.5)) {
+      towerAt = elapsed + 0.12
+      const playerName = fleet[selected].name
+      const playerMeta = f1TeamMeta[playerName] ?? { color: '#33f5ff', drivers: ['YOU'] }
+      const rawTag = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
+      const playerCode = rawTag && rawTag !== 'DRI' ? rawTag : 'YOU'
+      const rows: { code: string; color: string; d: number; you: boolean }[] = [
+        { code: playerCode, color: playerMeta.color, d: progress.distance, you: true },
+      ]
+      for (let i = 0; i < Math.min(4, aiCount); i++) {
+        rows.push({ code: rivalMeta[i].code, color: rivalMeta[i].color, d: bots[i].d, you: false })
+      }
+      extraBots.forEach((eb, k) => {
+        if (eb.active) rows.push({ code: rivalMeta[4 + k].code, color: rivalMeta[4 + k].color, d: eb.d, you: false })
+      })
+      rows.sort((a, b) => b.d - a.d)
+      const leaderD = rows[0]?.d ?? 0
+      const refSpeed = Math.max(speed, 45)
+      const yourIdx = rows.findIndex((r) => r.you)
+      const maxRows = 12
+      const slice =
+        rows.length <= maxRows
+          ? rows.map((r, pos) => ({ ...r, pos }))
+          : [
+              ...rows.slice(0, maxRows - 1).map((r, pos) => ({ ...r, pos })),
+              ...(yourIdx >= maxRows - 1
+                ? [{ ...rows[yourIdx], pos: yourIdx }]
+                : [{ ...rows[maxRows - 1], pos: maxRows - 1 }]),
+            ]
+      const host = $('f1TowerRows')
+      host.innerHTML = slice
+        .map((r) => {
+          const gap = r.pos === 0 ? 'LEADER' : '+' + ((leaderD - r.d) / refSpeed).toFixed(2)
+          return `<div class="twRow${r.you ? ' you' : ''}${r.pos === 0 ? ' leader' : ''}"><span class="twPos">${r.pos + 1}</span><span class="twBar" style="background:${r.color}"></span><span class="twCode">${r.code}</span><span class="twGap">${gap}</span></div>`
+        })
+        .join('')
+    } else if (!showTower) {
+      towerAt = 0
+    }
     if (isF1Dash) {
       const batt = clamp(fuel / cfg.capacity, 0, 1)
       const rev = clamp((box.rpm - box.engine.idle) / (box.engine.red - box.engine.idle), 0, 1)

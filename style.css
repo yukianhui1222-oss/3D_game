@@ -2871,3 +2871,104 @@ footer kbd {
     zoom: 1.44;
   }
 }
+
+/* F1 broadcast timing tower (live race leaderboard) */
+#f1Tower:not([hidden]) {
+  position: absolute;
+  left: 24px;
+  top: 112px;
+  width: 196px;
+  background: linear-gradient(180deg, rgba(10, 12, 24, 0.88), rgba(10, 12, 24, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 4;
+}
+#f1Tower .twHead {
+  display: grid;
+  grid-template-columns: 28px 1fr 64px;
+  align-items: center;
+  padding: 5px 9px;
+  font: 700 10px Rajdhani, sans-serif;
+  letter-spacing: 0.14em;
+  color: #a7b2d1;
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+#f1Tower .twHead span:last-child {
+  text-align: right;
+}
+#f1TowerRows {
+  display: flex;
+  flex-direction: column;
+  max-height: 36vh;
+  overflow: hidden;
+}
+.twRow {
+  display: grid;
+  grid-template-columns: 24px 4px 1fr 64px;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 9px 3px 7px;
+  font: 700 12px/1.25 Rajdhani, sans-serif;
+  color: #eef2ff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+.twRow .twPos {
+  font: 900 italic 11.5px var(--display);
+  color: #d6ddf5;
+  text-align: center;
+}
+.twRow .twBar {
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--aqua);
+}
+.twRow .twCode {
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.twRow .twGap {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: #b7c2df;
+}
+.twRow.leader .twGap {
+  color: #ffe047;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.twRow.you {
+  background: linear-gradient(90deg, rgba(51, 245, 255, 0.24), rgba(51, 245, 255, 0.06));
+  box-shadow: inset 2px 0 0 var(--aqua);
+  color: #ffffff;
+}
+.twRow.you .twPos,
+.twRow.you .twCode {
+  color: #ffffff;
+}
+.twRow.you .twGap {
+  color: var(--aqua);
+}
+@media (min-width: 1440px) and (min-height: 820px) {
+  #f1Tower {
+    zoom: 1.12;
+  }
+}
+@media (min-width: 1920px) and (min-height: 980px) {
+  #f1Tower {
+    zoom: 1.24;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1150px) {
+  #f1Tower {
+    zoom: 1.38;
+  }
+}
