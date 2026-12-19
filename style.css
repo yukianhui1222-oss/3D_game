@@ -3206,3 +3206,49 @@ footer kbd {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+/* F1 timing tower tyre compound rings & purple fastest-lap indicator */
+#f1Tower:not([hidden]) {
+  width: 254px;
+}
+.twRow {
+  grid-template-columns: 28px 4px 1fr 18px 66px;
+}
+.twTyre {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 900 9.5px/1 Rajdhani, sans-serif;
+  border: 2px solid #f1f3f5;
+  color: #f1f3f5;
+  background: rgba(0, 0, 0, 0.35);
+}
+.twTyre.t-S {
+  border-color: #ff334b;
+  color: #ff8594;
+}
+.twTyre.t-M {
+  border-color: #ffd43b;
+  color: #ffe57d;
+}
+.twTyre.t-H {
+  border-color: #f1f3f5;
+  color: #ffffff;
+}
+.twTyre.t-W {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+.twFl {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 5px;
+  vertical-align: middle;
+  background: #c026d3;
+  box-shadow: 0 0 8px #e879f9;
+}

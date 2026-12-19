@@ -2316,16 +2316,42 @@ async function init() {
       const playerMeta = f1TeamMeta[playerName] ?? { color: '#33f5ff', drivers: ['YOU'] }
       const rawTag = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
       const playerCode = rawTag && rawTag !== 'DRI' ? rawTag : 'YOU'
-      const rows: { code: string; color: string; d: number; you: boolean }[] = [
-        { code: playerCode, color: playerMeta.color, d: progress.distance, you: true },
+      const playerCompound =
+        snap.compound === 'soft' ? 'S' : snap.compound === 'wet' ? 'W' : 'M'
+      const aiCompounds = ['S', 'M', 'S', 'H', 'M', 'S', 'H', 'M']
+      const rows: { code: string; color: string; d: number; you: boolean; tyre: string; fl: boolean }[] = [
+        {
+          code: playerCode,
+          color: playerMeta.color,
+          d: progress.distance,
+          you: true,
+          tyre: playerCompound,
+          fl: !!snap.bestLap,
+        },
       ]
       for (let i = 0; i < Math.min(4, aiCount); i++) {
-        rows.push({ code: rivalMeta[i].code, color: rivalMeta[i].color, d: bots[i].d, you: false })
+        rows.push({
+          code: rivalMeta[i].code,
+          color: rivalMeta[i].color,
+          d: bots[i].d,
+          you: false,
+          tyre: sky.wet > 0.35 ? 'W' : aiCompounds[i % aiCompounds.length],
+          fl: false,
+        })
       }
       extraBots.forEach((eb, k) => {
-        if (eb.active) rows.push({ code: rivalMeta[4 + k].code, color: rivalMeta[4 + k].color, d: eb.d, you: false })
+        if (eb.active)
+          rows.push({
+            code: rivalMeta[4 + k].code,
+            color: rivalMeta[4 + k].color,
+            d: eb.d,
+            you: false,
+            tyre: sky.wet > 0.35 ? 'W' : aiCompounds[(4 + k) % aiCompounds.length],
+            fl: false,
+          })
       })
       rows.sort((a, b) => b.d - a.d)
+      if (!rows.some((r) => r.fl) && rows[0] && progress.lap >= 2) rows[0].fl = true
       const leaderD = rows[0]?.d ?? 0
       const refSpeed = Math.max(speed, 45)
       const yourIdx = rows.findIndex((r) => r.you)
@@ -2343,7 +2369,8 @@ async function init() {
       host.innerHTML = slice
         .map((r) => {
           const gap = r.pos === 0 ? 'LEADER' : '+' + ((leaderD - r.d) / refSpeed).toFixed(2)
-          return `<div class="twRow${r.you ? ' you' : ''}${r.pos === 0 ? ' leader' : ''}"><span class="twPos">${r.pos + 1}</span><span class="twBar" style="background:${r.color}"></span><span class="twCode">${r.code}</span><span class="twGap">${gap}</span></div>`
+          const flTag = r.fl ? '<span class="twFl" title="Fastest Lap"></span>' : ''
+          return `<div class="twRow${r.you ? ' you' : ''}${r.pos === 0 ? ' leader' : ''}"><span class="twPos">${r.pos + 1}</span><span class="twBar" style="background:${r.color}"></span><span class="twCode">${r.code}${flTag}</span><span class="twTyre t-${r.tyre}">${r.tyre}</span><span class="twGap">${gap}</span></div>`
         })
         .join('')
     } else if (!showTower) {
