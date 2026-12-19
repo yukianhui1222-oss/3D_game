@@ -2487,8 +2487,11 @@ async function init() {
     }
   }
   // Top-center virtual rear-view mirror (renders backward view into RT, blitted flipped inside scissor rect).
-  const mirrorCam = new T.PerspectiveCamera(44, 3.6, 0.5, 420)
-  const mirrorRt = new T.WebGLRenderTarget(420, 116)
+  const mirrorCam = new T.PerspectiveCamera(38, 3.6, 0.5, 420)
+  const mirrorRt = new T.WebGLRenderTarget(960, 260, {
+    minFilter: T.LinearFilter,
+    magFilter: T.LinearFilter,
+  })
   const mirrorScene = new T.Scene()
   const mirrorOrtho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const mirrorQuad = new T.Mesh(
