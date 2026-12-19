@@ -33,7 +33,7 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
-import { loadW17, loadRB22, loadMCL39, loadSF26, loadR26 } from './mercedes.ts'
+import { cloneF1, loadW17, loadRB22, loadMCL39, loadSF26, loadR26, type LoadedF1 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -838,14 +838,28 @@ async function init() {
     '#1d9bf0',
     '#e10600',
   ]
-  const f1Models = f1Colors.slice(0, 4).map((c) => {
-    const m = formula(c, env)
+  const realF1Pool = [w17, rb22, mcl39, sf26, r26].filter((m): m is LoadedF1 => !!m)
+  const shuffledF1: LoadedF1[] = []
+  const pickAiF1 = (idx: number, fallbackColor: string) => {
+    if (!realF1Pool.length) return formula(fallbackColor, env)
+    if (idx % realF1Pool.length === 0) {
+      const batch = [...realF1Pool]
+      for (let i = batch.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[batch[i], batch[j]] = [batch[j], batch[i]]
+      }
+      shuffledF1.push(...batch)
+    }
+    return cloneF1(shuffledF1[idx] ?? realF1Pool[idx % realF1Pool.length])
+  }
+  const f1Models = f1Colors.slice(0, 4).map((c, idx) => {
+    const m = pickAiF1(idx, c)
     scene.add(m.group)
     m.group.visible = false
     return m
   })
   const extraBots = Array.from({ length: 15 }, (_, k) => {
-    const m = formula(f1Colors[4 + k], env)
+    const m = pickAiF1(4 + k, f1Colors[4 + k])
     scene.add(m.group)
     m.group.visible = false
     return { model: m, d: 0, side: 0, pace: 0, finish: 0, active: false }

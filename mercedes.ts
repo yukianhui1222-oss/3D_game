@@ -74,7 +74,8 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   const wheels: T.Object3D[] = []
   const frontHubs: { hub: T.Object3D; base: T.Quaternion; parentInv: T.Quaternion }[] = []
   const frontPivots: T.Object3D[] = []
-  for (const [wName, , front, camberDeg = 0] of nodes.wheels) {
+  for (let wi = 0; wi < nodes.wheels.length; wi++) {
+    const [wName, , front, camberDeg = 0] = nodes.wheels[wi]
     const wNode = raw.getObjectByName(wName)
     if (!wNode) continue
     const refBox = new T.Box3().setFromObject(wNode)
@@ -83,15 +84,17 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     wNode.getWorldPosition(originWorld)
 
     if (!refBox.isEmpty() && centerWorld.distanceTo(originWorld) > 0.05) {
-      // Off-center pivot (e.g. MCL39 where WHEEL_* origin is at car center):
+      // Off-center pivot (e.g. MCL39/SF-26/R26/W17/RB22):
       // align the spin axis with the wheel's baked camber angle so it spins with zero wobble.
       const steerPivot = new T.Group()
+      steerPivot.name = `F1_STEER_${wi}`
       steerPivot.position.copy(centerWorld)
       group.add(steerPivot)
       const camberPivot = new T.Group()
       camberPivot.rotation.z = T.MathUtils.degToRad(camberDeg)
       steerPivot.add(camberPivot)
       const spinPivot = new T.Group()
+      spinPivot.name = `F1_SPIN_${wi}`
       camberPivot.add(spinPivot)
       steerPivot.updateMatrixWorld(true)
       spinPivot.attach(wNode)
@@ -148,6 +151,31 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       const target = drsBase + (open ? 0.32 : 0)
       drsFlap.rotation.x += (target - drsFlap.rotation.x) * (1 - Math.exp(-20 * dt))
     },
+  }
+}
+
+export type LoadedF1 = Awaited<ReturnType<typeof loadF1Glb>>
+
+// Lightweight clone that shares GPU geometries and textures with the loaded F1 car.
+export function cloneF1(src: LoadedF1): LoadedF1 {
+  const group = src.group.clone(true)
+  const wheels: T.Object3D[] = []
+  const frontPivots: T.Object3D[] = []
+  group.traverse((obj) => {
+    if (obj.name.startsWith('F1_SPIN_')) wheels.push(obj)
+    else if (obj.name.startsWith('F1_STEER_')) frontPivots.push(obj)
+  })
+  return {
+    group,
+    paint: src.paint,
+    wheels,
+    red: src.red,
+    exhaust: [],
+    points: src.points,
+    steerFront(turn: number) {
+      for (const p of frontPivots) p.rotation.y = -turn * 0.28
+    },
+    wing() {},
   }
 }
 
