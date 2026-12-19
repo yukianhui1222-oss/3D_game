@@ -2719,3 +2719,54 @@ footer kbd {
     zoom: 1.46;
   }
 }
+
+/* Language toggle & 20-car AI grid selector */
+#langToggle {
+  width: auto !important;
+  padding: 0 12px !important;
+  font: 700 13px Rajdhani, sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--aqua);
+  border-color: #54fff766;
+  background: #0d2233aa;
+}
+#langToggle:hover {
+  background: #14364ecc;
+}
+#aiControl:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #9186c755;
+  background: #0a0b22b8;
+  backdrop-filter: blur(8px);
+  font: 700 13px Rajdhani, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e6e3ff;
+}
+#aiControl button {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+  border-color: #54fff766;
+  background: #ffffff10;
+}
+#aiControl button:hover {
+  background: #1a3448;
+  border-color: var(--aqua);
+}
+#aiValue {
+  min-width: 22px;
+  text-align: center;
+  font-size: 16px;
+  color: var(--aqua);
+}

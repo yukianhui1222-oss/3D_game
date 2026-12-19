@@ -34,6 +34,7 @@ import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import { loadW14 } from './mercedes.ts'
+import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { fleet, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { formula } from './formula.ts'
@@ -779,13 +780,72 @@ async function init() {
   })
   const rivals = bots.slice(0, 4)
   const sportModels = bots.map((bot) => bot.model)
-  const f1Colors = ['#dc0000', '#ff8000', '#1e41ff', '#c8d2dc']
-  const f1Models = f1Colors.map((c) => {
+  const f1Colors = [
+    '#dc0000',
+    '#ff8000',
+    '#1e41ff',
+    '#c8d2dc',
+    '#006f62',
+    '#0090ff',
+    '#005aff',
+    '#ffffff',
+    '#2b4562',
+    '#52e252',
+    '#b60000',
+    '#f596c8',
+    '#27f4d2',
+    '#ff6f00',
+    '#193275',
+    '#d5d9e0',
+    '#00594f',
+    '#1d9bf0',
+    '#e10600',
+  ]
+  const f1Models = f1Colors.slice(0, 4).map((c) => {
     const m = formula(c, env)
     scene.add(m.group)
     m.group.visible = false
     return m
   })
+  const extraBots = Array.from({ length: 15 }, (_, k) => {
+    const m = formula(f1Colors[4 + k], env)
+    scene.add(m.group)
+    m.group.visible = false
+    return { model: m, d: 0, side: 0, pace: 0, finish: 0, active: false }
+  })
+  const extraSportModels = Array.from({ length: 15 }, (_, k) => {
+    const rival = ([3, 4, 5] as const)[k % 3]
+    const m = supercar(rival, paints[k % 5], env)
+    scene.add(m.group)
+    m.group.visible = false
+    return m
+  })
+  let aiCount = (() => {
+    const v = Number(get('aiCount'))
+    return Number.isInteger(v) && v >= 0 && v <= 19 ? v : 19
+  })()
+  let lang: Lang = loadLang()
+  applyLang(lang)
+  $('langToggle').onclick = () => {
+    lang = lang === 'en' ? 'zh' : 'en'
+    saveLang(lang)
+    applyLang(lang)
+    menu()
+  }
+  const updateAiLabel = () => text('aiValue', String(aiCount))
+  updateAiLabel()
+  $('aiMinus').onclick = () => {
+    aiCount = Math.max(0, aiCount - 1)
+    set('aiCount', aiCount)
+    updateAiLabel()
+    menu()
+  }
+  $('aiPlus').onclick = () => {
+    aiCount = Math.min(19, aiCount + 1)
+    set('aiCount', aiCount)
+    updateAiLabel()
+    menu()
+  }
   const map = $('map') as HTMLCanvasElement,
     ctx = map.getContext('2d')!
   const outlines = circuits.map((c) => {
@@ -996,6 +1056,7 @@ async function init() {
     world.openCity(false)
     show('selectTrack', !inCity())
     show('qualiToggle', mode === 0)
+    show('aiControl', mode === 0)
     ghostCar.group.visible = false
     text('trackName', course.name)
     text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(3) + ' KM')
@@ -1020,6 +1081,11 @@ async function init() {
     show('pause', false)
     for (const m of sportModels) m.group.visible = false
     for (const m of f1Models) m.group.visible = false
+    for (const eb of extraBots) {
+      eb.active = false
+      eb.model.group.visible = false
+    }
+    for (const m of extraSportModels) m.group.visible = false
     for (const bot of bots) {
       bot.model.group.visible = false
       bot.b.setEnabled(false)
@@ -1043,11 +1109,11 @@ async function init() {
     Array.from($('paints').children).forEach((el, i) =>
       el.setAttribute('aria-pressed', String(i === paint)),
     )
-    text('mode', modes[mode])
+    text('mode', tr(lang, 'mode' + mode))
     text(
       'sub',
       [
-        '2 LAPS · 4 RIVALS',
+        '2 LAPS · ' + aiCount + ' RIVALS',
         'CITY · 8 SPEED TRAPS',
         '2 PATROLS · SURVIVE 60s',
         '8 GATES · BEAT THE CLOCK',
@@ -1056,7 +1122,7 @@ async function init() {
     const best = get(recordKey())
     text('record', best ? 'BEST  /  ' + (mode === 1 ? best + ' KM/H' : time(best)) : '')
     document.querySelectorAll('#ticks i').forEach((e, i) => e.classList.toggle('lit', mode === i))
-    text('start', 'DRIVE  →')
+    text('start', tr(lang, 'startBtn'))
     ;($('start') as HTMLButtonElement).disabled = false
     text('tune', tunes[tune].name.toUpperCase() + (kit().fitted.some(Boolean) ? ' +' : ''))
     $('tune').title = 'Switch handling: Street, Drift, Turbo'
@@ -1213,6 +1279,13 @@ async function init() {
         rv.b.setEnabled(false)
       }
       const isF1Grid = mode === 0 && fleet[selected].id === 6
+      const wantAI = mode === 0 && !raceControl.qualifying ? aiCount : 0
+      // Player always starts cleanly inside Grid Box 0 (d=0, side=+3.8) so progress counter stays at 0.
+      if (mode === 0 && !inCity()) {
+        const gp = course.point(0, 3.8)
+        body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
+        hero.group.position.copy(gp)
+      }
       bots.forEach((bot, i) => {
         if (i < 4) {
           sportModels[i].group.visible = false
@@ -1220,12 +1293,14 @@ async function init() {
           bot.model = (isF1Grid ? f1Models[i] : sportModels[i]) as typeof bot.model
         }
         const { model, b } = bot
-        model.group.visible = mode === 0 ? i < 4 && !raceControl.qualifying : mode === 2 && i >= 4
+        model.group.visible = mode === 0 ? i < wantAI : mode === 2 && i >= 4
         b.setEnabled(false)
-        bot.d = i < 4 ? 9 + Math.floor(i / 2) * 10 : -22 - (i - 4) * 11
-        bot.side = i % 2 ? -3.8 : 3.8
+        const slot = i + 1
+        bot.d = i < 4 ? slot * 8 : -22 - (i - 4) * 11
+        bot.side = i < 4 ? (slot % 2 ? -3.8 : 3.8) : i % 2 ? -3.8 : 3.8
         bot.pace = bot.finish = 0
-        if (i < 4) raceControl.placeRival(bot, i)
+        if (i < 4 && raceControl.qualifying === false && raceControl.snapshot().gridPosition)
+          raceControl.placeRival(bot, i)
         const p = course.point(bot.d, bot.side)
         model.group.position.copy(p)
         const heading = course.yaw(bot.d)
@@ -1233,6 +1308,24 @@ async function init() {
         p.y = 0
         b.setTranslation(p, true)
         b.setNextKinematicTranslation(p)
+      })
+      extraBots.forEach((eb, k) => {
+        const active = mode === 0 && !raceControl.qualifying && k + 4 < wantAI
+        eb.active = active
+        extraSportModels[k].group.visible = false
+        eb.model.group.visible = false
+        if (!active) return
+        const vis = isF1Grid ? eb.model : extraSportModels[k]
+        const slot = k + 5
+        eb.d = slot * 8
+        eb.side = slot % 2 ? -3.8 : 3.8
+        eb.pace = 0
+        eb.finish = 0
+        const p = course.point(eb.d, eb.side)
+        vis.group.visible = true
+        vis.group.position.copy(p)
+        const heading = course.yaw(eb.d)
+        pose(vis.group, heading, heading, course.laneGrade(eb.d, eb.side))
       })
     }
     if (preview && films) beginFilm('grid')
@@ -1447,7 +1540,9 @@ async function init() {
       }
       return 1 + ahead
     }
-    return 1 + bots.slice(0, 4).filter((b) => b.d > progress.distance).length
+    const base = bots.slice(0, Math.min(4, aiCount)).filter((b) => b.d > progress.distance).length
+    const extra = extraBots.filter((eb) => eb.active && eb.d > progress.distance).length
+    return 1 + base + extra
   }
 
   function syncOnline(
@@ -1647,7 +1742,28 @@ async function init() {
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
-    else bots.forEach((_, i) => tickBot(i))
+    else {
+      bots.forEach((_, i) => tickBot(i))
+      const isF1Grid = mode === 0 && fleet[selected].id === 6
+      extraBots.forEach((eb, k) => {
+        if (!eb.active) return
+        const grade = course.profile.grade(eb.d)
+        const gravity = (9.81 * grade) / Math.hypot(1, grade)
+        const desired = course.pace(eb.d, k % 4) * (0.86 + (k % 5) * 0.03) * (event ? paceFor(round) : 1) - gravity * 1.5
+        eb.pace += clamp(
+          desired * Math.sqrt(gripFactor(sky.wet)) - eb.pace,
+          -(17 * brakingFactor(sky.wet) + gravity) * fixed,
+          (12.5 - gravity) * fixed,
+        )
+        eb.d += eb.pace * fixed
+        const vis = isF1Grid ? eb.model : extraSportModels[k]
+        const ep = course.point(eb.d, eb.side)
+        vis.group.position.copy(ep)
+        const heading = course.yaw(eb.d)
+        pose(vis.group, heading, heading, course.laneGrade(eb.d, eb.side))
+        for (const wheel of vis.wheels) wheel.rotation.x -= (eb.pace * fixed) / 0.37
+      })
+    }
     physics.step()
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z)
@@ -1934,21 +2050,21 @@ async function init() {
         show('cornerWarn', true)
         warnEl.className = 'chicane'
         text('cornerIcon', '⇄')
-        text('cornerLabel', 'S-BENDS / CHICANE')
+        text('cornerLabel', tr(lang, 'chicane'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'AHEAD')
       } else if (peak > 1.35) {
         const isLeft = firstDir < 0 || leftPeak > rightPeak
         show('cornerWarn', true)
         warnEl.className = 'hairpin'
         text('cornerIcon', isLeft ? '↰' : '↱')
-        text('cornerLabel', isLeft ? 'HAIRPIN LEFT' : 'HAIRPIN RIGHT')
+        text('cornerLabel', tr(lang, isLeft ? 'hairpinL' : 'hairpinR'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'BRAKE NOW')
       } else if (peak > 0.68) {
         const isLeft = firstDir < 0 || leftPeak > rightPeak
         show('cornerWarn', true)
         warnEl.className = 'hard'
         text('cornerIcon', isLeft ? '↖' : '↗')
-        text('cornerLabel', isLeft ? 'SHARP LEFT' : 'SHARP RIGHT')
+        text('cornerLabel', tr(lang, isLeft ? 'sharpL' : 'sharpR'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'SLOW DOWN')
       } else {
         show('cornerWarn', false)
@@ -1964,7 +2080,7 @@ async function init() {
         ? 'POS  ' +
           rank() +
           ' / ' +
-          (onlineRace ? onlinePlayers.length : 5) +
+          (onlineRace ? onlinePlayers.length : 1 + aiCount) +
           '    LAP  ' +
           progress.lap +
           ' / 2\n' +

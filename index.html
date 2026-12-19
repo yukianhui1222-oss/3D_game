@@ -39,6 +39,7 @@
             <span class="nextChevron">›</span>
           </button>
         </div>
+        <button id="langToggle" title="Switch language / 切换语言">中文</button>
         <button
           id="editKeys"
           aria-label="Driving controls and key bindings"
@@ -81,6 +82,12 @@
         <span class="pickLabel">TRACK ›</span>
       </button>
       <label id="qualiToggle" hidden><input id="qualiCheck" type="checkbox" /><span>Qualifying lap</span></label>
+      <div id="aiControl" hidden>
+        <span id="aiLabel">AI Cars</span>
+        <button id="aiMinus" type="button" aria-label="Remove AI car">−</button>
+        <strong id="aiValue">19</strong>
+        <button id="aiPlus" type="button" aria-label="Add AI car">+</button>
+      </div>
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>

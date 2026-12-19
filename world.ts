@@ -617,6 +617,22 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         0.55,
         (i + j) % 2 ? 0xeeeaff : 0x10101c,
       )
+  if (!bay) {
+    // Painted 20-slot staggered F1 starting grid boxes (8 m spacing, alternating ±3.8 m).
+    for (let slot = 0; slot < 20; slot++) {
+      const d = slot * 8
+      const side = slot % 2 ? -3.8 : 3.8
+      const ang = yaw(d)
+      const c = point(d, side)
+      const front = point(d + 2.9, side)
+      const left = point(d + 1.4, side - 1.35)
+      const right = point(d + 1.4, side + 1.35)
+      box(new T.Vector3(front.x, front.y + 0.025, front.z), 2.75, 0.014, 0.2, 0xffffff, ang)
+      box(new T.Vector3(left.x, left.y + 0.025, left.z), 0.16, 0.014, 3.0, 0xffffff, ang)
+      box(new T.Vector3(right.x, right.y + 0.025, right.z), 0.16, 0.014, 3.0, 0xffffff, ang)
+      void c
+    }
+  }
   flush(track)
   const drops: number[] = []
   for (let i = 0; i < 2000; i++) {
