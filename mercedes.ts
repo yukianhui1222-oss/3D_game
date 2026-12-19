@@ -26,11 +26,24 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     const mat = obj.material as T.MeshStandardMaterial
     if (!mat) return
     mat.envMap = env
-    mat.envMapIntensity = /glass|visor|mirror/i.test(mat.name) ? 1.25 : 0.85
+    mat.envMapIntensity = /glass|visor|mirror/i.test(mat.name) ? 1.25 : /paint/i.test(mat.name) ? 1.2 : 0.85
     for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) {
       if (tex) tex.anisotropy = 8
     }
-    if (mat.name === 'BODY' || mat.name === '12_-_Car_Paint') paint = mat
+    if (/decal|number/i.test(mat.name)) {
+      // Fix exporters that left decal/number PNGs with alphaMode: OPAQUE (eliminates white/black box patches).
+      mat.alphaTest = 0.12
+      mat.polygonOffset = true
+      mat.polygonOffsetFactor = -1
+      mat.polygonOffsetUnits = -1
+      mat.needsUpdate = true
+    }
+    if (/paint/i.test(mat.name) && !mat.roughnessMap) {
+      mat.roughness = Math.min(mat.roughness, 0.26)
+      mat.metalness = Math.max(mat.metalness, 0.32)
+      mat.needsUpdate = true
+    }
+    if (mat.name === 'BODY' || mat.name === '12_-_Car_Paint' || /_paint/i.test(mat.name)) paint = mat
     if (/rear_light/i.test(mat.name) && 'emissive' in mat) {
       mat.emissive?.setHex(0xff144a)
       mat.emissiveIntensity = 2.0
