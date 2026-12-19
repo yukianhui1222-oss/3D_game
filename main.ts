@@ -1687,6 +1687,74 @@ async function init() {
       results.push('Traps  ' + traps().filter(Boolean).length + '/' + (event?.[4] ?? route.length))
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
     text('detail', [msg, results.join('  ·  ')].filter(Boolean).join('\n'))
+    const showBoard = end && mode === 0 && !onlineRace
+    $('overlay').classList.toggle('hasBoard', showBoard)
+    show('finishTeam', showBoard)
+    show('finishMetrics', showBoard)
+    show('finishBoard', showBoard)
+    if (showBoard) {
+      const fSnap = raceControl.snapshot()
+      const pName = fleet[selected].name
+      const pMeta = f1TeamMeta[pName] ?? { color: '#33f5ff', drivers: ['YOU'] }
+      $('finishTeam').innerHTML = `<span class="ftDot" style="background:${pMeta.color};color:${pMeta.color}"></span><span>${pName}</span>`
+      const fmtLap = (s: number | null) => {
+        if (!s || !Number.isFinite(s)) return '--:--.--'
+        const m = Math.floor(s / 60)
+        const sec = (s % 60).toFixed(2).padStart(5, '0')
+        return `${m}:${sec}`
+      }
+      $('finishMetrics').innerHTML =
+        `<div class="fmCard purple"><small>BEST LAP</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
+        `<div class="fmCard"><small>TOP SPEED</small><strong>${peak} KM/H</strong></div>` +
+        `<div class="fmCard"><small>DRIFT PTS</small><strong>${chain.total}</strong></div>`
+      const pTagRaw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
+      const pCode = pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
+      const pTyre = fSnap.compound === 'soft' ? 'S' : fSnap.compound === 'wet' ? 'W' : 'M'
+      const aiComps = ['S', 'M', 'S', 'H', 'M', 'S', 'H', 'M']
+      const board: { code: string; color: string; d: number; tyre: string; you: boolean }[] = [
+        { code: pCode, color: pMeta.color, d: progress.distance, tyre: pTyre, you: true },
+      ]
+      for (let i = 0; i < Math.min(4, aiCount); i++) {
+        board.push({
+          code: rivalMeta[i].code,
+          color: rivalMeta[i].color,
+          d: bots[i].d,
+          tyre: sky.wet > 0.35 ? 'W' : aiComps[i % aiComps.length],
+          you: false,
+        })
+      }
+      extraBots.forEach((eb, k) => {
+        if (eb.active)
+          board.push({
+            code: rivalMeta[4 + k].code,
+            color: rivalMeta[4 + k].color,
+            d: eb.d,
+            tyre: sky.wet > 0.35 ? 'W' : aiComps[(4 + k) % aiComps.length],
+            you: false,
+          })
+      })
+      board.sort((a, b) => b.d - a.d)
+      const leadD = board[0]?.d ?? 0
+      const pIdx = board.findIndex((r) => r.you)
+      const cap = 8
+      const shown =
+        board.length <= cap
+          ? board.map((r, pos) => ({ ...r, pos }))
+          : [
+              ...board.slice(0, cap - 1).map((r, pos) => ({ ...r, pos })),
+              ...(pIdx >= cap - 1
+                ? [{ ...board[pIdx], pos: pIdx }]
+                : [{ ...board[cap - 1], pos: cap - 1 }]),
+            ]
+      const avgSpd = Math.max((progress.distance / Math.max(elapsed, 1)) * 1.0, 52)
+      $('finishRows').innerHTML = shown
+        .map((r, i) => {
+          const gap = r.pos === 0 ? 'WINNER' : '+' + ((leadD - r.d) / avgSpd).toFixed(2) + 's'
+          const cls = `fbRow${r.you ? ' you' : ''}${r.pos < 3 ? ' p' + (r.pos + 1) : ''}`
+          return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span></div>`
+        })
+        .join('')
+    }
     text('again', end ? 'RACE AGAIN' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('backTour', !!event)

@@ -3252,3 +3252,134 @@ footer kbd {
   background: #c026d3;
   box-shadow: 0 0 8px #e879f9;
 }
+
+/* F1 25 Broadcast Race Results & Classification screen */
+#overlay.hasBoard section {
+  width: min(92vw, 560px) !important;
+  padding: 26px 28px 24px !important;
+  background: radial-gradient(circle at 12% 0%, rgba(255, 224, 71, 0.12), transparent 46%),
+    linear-gradient(155deg, rgba(14, 16, 34, 0.94), rgba(6, 8, 20, 0.95)) !important;
+  backdrop-filter: blur(18px) !important;
+}
+#finishTeam:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  margin: 2px 0 12px;
+  border-radius: 999px;
+  font: 700 11px Rajdhani, sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #edf2ff;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+#finishTeam .ftDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 10px currentColor;
+}
+#finishMetrics:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 10px 0 14px;
+}
+.fmCard {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+  animation: fbSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fmCard small {
+  display: block;
+  font: 700 9.5px Rajdhani, sans-serif;
+  letter-spacing: 0.15em;
+  color: #93a1c9;
+  margin-bottom: 2px;
+}
+.fmCard strong {
+  font: 900 italic 16px var(--display);
+  color: #fff;
+}
+.fmCard.purple strong {
+  color: #e879f9;
+  text-shadow: 0 0 12px rgba(232, 121, 249, 0.45);
+}
+#finishBoard:not([hidden]) {
+  margin: 0 0 16px;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(4, 6, 16, 0.58);
+}
+.fbHead {
+  display: grid;
+  grid-template-columns: 36px 1fr 44px 78px;
+  padding: 6px 12px;
+  font: 700 10px Rajdhani, sans-serif;
+  letter-spacing: 0.14em;
+  color: #8f9dc4;
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+.fbHead span:nth-child(3) { text-align: center; }
+.fbHead span:last-child { text-align: right; }
+.fbRow {
+  display: grid;
+  grid-template-columns: 36px 4px 1fr 44px 78px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 12px;
+  font: 700 13px/1.2 Rajdhani, sans-serif;
+  color: #e8eeff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  animation: fbSlide 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fbRow:last-child { border-bottom: none; }
+@keyframes fbSlide {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.fbPos {
+  font: 900 italic 12.5px var(--display);
+  text-align: center;
+  color: #cbd5f5;
+}
+.fbRow.p1 .fbPos { color: #ffe047; }
+.fbRow.p2 .fbPos { color: #e2e8f0; }
+.fbRow.p3 .fbPos { color: #f59e0b; }
+.fbBar {
+  width: 3.5px;
+  height: 15px;
+  border-radius: 2px;
+}
+.fbCode {
+  letter-spacing: 0.08em;
+}
+.fbTyre {
+  display: flex;
+  justify-content: center;
+}
+.fbGap {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: #b5c1e3;
+}
+.fbRow.p1 .fbGap {
+  color: #ffe047;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.fbRow.you {
+  background: linear-gradient(90deg, rgba(51, 245, 255, 0.22), rgba(51, 245, 255, 0.04));
+  box-shadow: inset 3px 0 0 var(--aqua);
+  color: #ffffff;
+}
+.fbRow.you .fbGap { color: var(--aqua); }
+#overlay.hasBoard #detail { display: none; }
