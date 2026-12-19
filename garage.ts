@@ -47,6 +47,17 @@ export const fleet = [
     boost: 1.01,
   },
   {
+    id: 6,
+    name: 'NR Formula 01',
+    role: 'F1 · V6 Turbo',
+    key: 'formulaPaint',
+    paint: 1,
+    acc: 1.22,
+    grip: 1.26,
+    turn: 1.13,
+    boost: 1.23,
+  },
+  {
     id: 1,
     name: 'NR  /  Street R',
     role: 'Street',
@@ -59,15 +70,17 @@ export const fleet = [
   },
 ] as const
 export type Spec = (typeof fleet)[number]
-export type SuperId = Exclude<Spec['id'], 1 | 2>
+export type SuperId = Exclude<Spec['id'], 1 | 2 | 6>
 export function setup(model: Spec, tune: number) {
   const t = tunes[tune]
   return {
     name: t.name,
     acc: t.acc * model.acc,
     turn: t.turn * model.turn,
-    boost: t.boost * model.boost,
+    // The single-seater is geared for top speed even on the stock tune.
+    boost: model.id === 6 ? model.boost + (t.boost - 1) * 0.32 : t.boost * model.boost,
     grip: t.grip * model.grip,
+    ...(model.id === 6 ? { aero: 0.22, brakes: 1.22 } : {}),
   }
 }
 export function savedPaint(model: Spec, stored: number, count: number) {

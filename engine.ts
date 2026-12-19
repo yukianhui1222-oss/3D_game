@@ -1,5 +1,6 @@
 import type { Weather } from './weather.ts'
 import { engines, type Gearbox } from './gearbox.ts'
+import { formulaSound } from './formulaSound.ts'
 
 export function powerSound(ctx: AudioContext) {
   const output = ctx.createGain(),
@@ -78,6 +79,7 @@ export function powerSound(ctx: AudioContext) {
     roll.stop(now + 3.55)
   }
   let profile: Gearbox['engine'] | undefined
+  let formula: ReturnType<typeof formulaSound> | undefined
   function update(
     box: Gearbox, gas: boolean, boost: boolean, weather: Weather, speed: number,
     shot?: { rev: number; distance: number },
@@ -87,11 +89,20 @@ export function powerSound(ctx: AudioContext) {
     ambience.gain.setTargetAtTime(1, now, 0.09)
     rain.setTargetAtTime(weather.air.rain * 0.065, now, 0.2)
     wind.setTargetAtTime(0.13 * Math.min(1, speed / 100) + weather.air.storm * 0.09, now, 0.18)
+    const rpm = shot ? e.idle + shot.rev * (e.red - e.idle) : box.rpm
+    const level = shot ? Math.min(1, 8 / (4 + shot.distance)) : 1
+    if (box.formula) {
+      if (profile !== e) output.gain.setTargetAtTime(0, now, 0.008)
+      profile = e
+      formula ??= formulaSound(ctx, air, noise)
+      formula.update(box, rpm, gas || boost, speed, level, !!shot)
+      return
+    }
     if (profile !== e) {
+      formula?.mute()
       block.setPeriodicWave(waves.get(e)!)
       profile = e
     }
-    const rpm = shot ? e.idle + shot.rev * (e.red - e.idle) : box.rpm
     const rev = rpm / e.red,
       base = rpm / 60
     block.frequency.setTargetAtTime(base, now, 0.022)
@@ -101,10 +112,10 @@ export function powerSound(ctx: AudioContext) {
     hiss.gain.setTargetAtTime(boost ? 0.56 : rev * 0.14, now, 0.05)
     const volume =
       (0.06 + rev * 0.07 + (gas || boost ? 0.07 : 0) + box.blip * 0.065) * (1 - box.cut * 0.7)
-    const level = shot ? Math.min(1, 8 / (4 + shot.distance)) : 1
     output.gain.setTargetAtTime(volume * level, now, 0.018)
   }
   function pop() {
+    if (profile === engines[6]) return
     const now = ctx.currentTime,
       crack = ctx.createBufferSource(),
       env = ctx.createGain(),
@@ -118,6 +129,7 @@ export function powerSound(ctx: AudioContext) {
     crack.start(now, Math.random() * 0.5, 0.12)
   }
   function mute() {
+    formula?.mute()
     ambience.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
     output.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
   }

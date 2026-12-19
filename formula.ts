@@ -1,0 +1,332 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { glow, groundShadow } from './car.ts'
+
+type Vec = [number, number, number]
+type Section = [z: number, centerX: number, halfWidth: number, floor: number, top: number]
+
+// The car faces -Z. Keep rotating wheels and the wing flap separate from
+// the static batches so a full grid doesn't require a draw per suspension link.
+export function formula(color: string, env: T.Texture) {
+  const group = new T.Group()
+  group.name = 'NR Formula 01'
+  const coat = (color: string, metalness = 0.44, roughness = 0.31) =>
+    new T.MeshStandardMaterial({ color, envMap: env, envMapIntensity: 0.85, metalness, roughness })
+  const paint = coat(color, 0.5, 0.21)
+  const carbon = coat('#151925', 0.32, 0.48),
+    dark = coat('#070a10', 0.11, 0.61)
+  const silver = coat('#a2b4c6'),
+    orange = coat('#ff5426', 0.3),
+    pearl = coat('#f3fcff', 0.25)
+  const visor = coat('#183581', 0.84, 0.08)
+  const red = new T.MeshBasicMaterial({ color: 0xff144a })
+  const light = new T.MeshBasicMaterial({ color: 0xf6ffff })
+  const batches = new Map<T.Material, T.BufferGeometry[]>()
+  function add(m: T.Material, g: T.BufferGeometry) {
+    const batch = batches.get(m) ?? []
+    batch.push((g.index ? g.toNonIndexed() : g).deleteAttribute('uv'))
+    batches.set(m, batch)
+  }
+  function box(m: T.Material, p: Vec, size: Vec, angle = 0, r = 0) {
+    const g = r ? new RoundedBoxGeometry(...size, 1, r) : new T.BoxGeometry(...size)
+    add(m, g.rotateX(angle).translate(...p))
+  }
+  function link(m: T.Material, a: Vec, b: Vec, r: number, end = r) {
+    const p = new T.Vector3(...a),
+      q = new T.Vector3(...b)
+    const axis = q.clone().sub(p)
+    const mid = p.lerp(q, 0.5)
+    add(
+      m,
+      new T.CylinderGeometry(end, r, axis.length(), 10)
+        .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize()))
+        .translate(mid.x, mid.y, mid.z),
+    )
+  }
+  function oval(m: T.Material, p: Vec, scale: Vec) {
+    add(m, new T.SphereGeometry(1, 24, 14).scale(...scale).translate(...p))
+  }
+  // Loft a rounded trapezoidal section along the chassis.
+  function shell(m: T.Material, sections: Section[]) {
+    const vertices: number[] = [],
+      indices: number[] = []
+    const profile = [
+      [-0.8, 0],
+      [-1, 0.18],
+      [-1, 0.6],
+      [-0.87, 0.85],
+      [-0.6, 0.98],
+      [0, 1],
+      [0.6, 0.98],
+      [0.87, 0.85],
+      [1, 0.6],
+      [1, 0.18],
+      [0.8, 0],
+    ]
+    const n = profile.length
+    sections.forEach(([z, x, w, b, t], i) => {
+      for (let k = 0; k < n; k++) {
+        const [side, height] = profile[k]
+        vertices.push(x + side * w, b + (t - b) * height, z)
+        const a = i * n + k,
+          c = i * n + ((k + 1) % n)
+        if (i) indices.push(a - n, a, c, c, c - n, a - n)
+      }
+    })
+    const last = (sections.length - 1) * n
+    for (let k = 1; k < n - 1; k++) indices.push(0, k, k + 1, last, last + k + 1, last + k)
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    add(m, g)
+  }
+
+  // Keel, tapering nose, cockpit tub and engine cover.
+  shell(carbon, [
+    [-1.53, 0, 0.12, 0.078, 0.22],
+    [-0.86, 0, 0.38, 0.066, 0.39],
+    [-0.52, 0, 1, 0.065, 0.16],
+    [1.23, 0, 1, 0.067, 0.14],
+    [1.55, 0, 0.55, 0.075, 0.16],
+    [2.32, 0, 0.52, 0.16, 0.3],
+  ])
+  shell(paint, [
+    [-2.74, 0, 0.085, 0.17, 0.235],
+    [-2.6, 0, 0.104, 0.15, 0.29],
+    [-1.98, 0, 0.145, 0.24, 0.41],
+    [-1.5, 0, 0.212, 0.3, 0.54],
+    [-0.95, 0, 0.29, 0.23, 0.63],
+    [-0.54, 0, 0.35, 0.15, 0.66],
+    [0.12, 0, 0.37, 0.14, 0.61],
+    [0.68, 0, 0.39, 0.15, 0.67],
+    [1.52, 0, 0.27, 0.13, 0.56],
+    [2.19, 0, 0.17, 0.22, 0.49],
+  ])
+  shell(carbon, [
+    [-2.67, 0, 0.026, 0.26, 0.28],
+    [-1.98, 0, 0.045, 0.4, 0.42],
+    [-1.5, 0, 0.062, 0.53, 0.55],
+    [-0.96, 0, 0.081, 0.62, 0.642],
+    [-0.56, 0, 0.086, 0.65, 0.673],
+  ])
+  shell(paint, [
+    [0.27, 0, 0.19, 0.54, 0.88],
+    [0.47, 0, 0.235, 0.49, 0.965],
+    [0.82, 0, 0.209, 0.44, 0.94],
+    [1.46, 0, 0.135, 0.41, 0.69],
+    [2.06, 0, 0.086, 0.36, 0.53],
+  ])
+  shell(carbon, [
+    [0.57, 0, 0.038, 0.86, 0.99],
+    [0.94, 0, 0.024, 0.81, 0.949],
+    [1.83, 0, 0.014, 0.55, 0.77],
+    [1.89, 0, 0.014, 0.54, 0.56],
+  ])
+  oval(dark, [0, 0.892, 0.29], [0.117, 0.091, 0.078])
+  link(orange, [-0.127, 1.023, 0.454], [0.127, 1.023, 0.454], 0.028)
+  link(carbon, [0, 0.928, 0.454], [0, 1.022, 0.454], 0.029)
+  oval(dark, [0, 0.623, -0.12], [0.273, 0.069, 0.448])
+  oval(orange, [0, 0.759, 0.021], [0.156, 0.176, 0.165])
+  oval(pearl, [0, 0.804, 0.019], [0.158, 0.086, 0.169])
+  oval(visor, [0, 0.787, -0.035], [0.153, 0.063, 0.143])
+  box(carbon, [0, 0.696, -0.284], [0.27, 0.12, 0.04], 0.16, 0.018)
+  link(carbon, [0, 0.631, -0.541], [0, 0.918, -0.413], 0.026, 0.019)
+  const halo = [
+    [-0.29, 0.631, 0.25],
+    [-0.306, 0.873, 0.081],
+    [-0.247, 0.92, -0.281],
+    [0, 0.92, -0.42],
+    [0.247, 0.92, -0.281],
+    [0.306, 0.873, 0.081],
+    [0.29, 0.631, 0.25],
+  ]
+  add(
+    carbon,
+    new T.TubeGeometry(new T.CatmullRomCurve3(halo.map((p) => new T.Vector3(...p))), 42, 0.025, 9),
+  )
+
+  for (const s of [-1, 1]) {
+    // Cut-back sidepods, radiator inlet, cooling slits and mirrors.
+    shell(paint, [
+      [-0.48, 0.588 * s, 0.278, 0.33, 0.57],
+      [-0.355, 0.605 * s, 0.321, 0.212, 0.625],
+      [-0.13, 0.616 * s, 0.346, 0.17, 0.636],
+      [0.29, 0.602 * s, 0.321, 0.165, 0.556],
+      [0.79, 0.52 * s, 0.25, 0.162, 0.427],
+      [1.27, 0.315 * s, 0.141, 0.16, 0.37],
+      [1.63, 0.234 * s, 0.075, 0.162, 0.32],
+    ])
+    box(dark, [s * 0.59, 0.45, -0.49], [0.477, 0.158, 0.045], 0, 0.022)
+    box(pearl, [s * 0.598, 0.567, -0.486], [0.54, 0.021, 0.062], 0, 0.009)
+    for (let j = 0; j < 6; j++)
+      box(
+        carbon,
+        [s * (0.562 - 0.011 * j), 0.584 - j * 0.016, 0.155 + j * 0.074],
+        [0.213, 0.02, 0.042],
+        0.28,
+      )
+    box(paint, [s * 0.973, 0.135, 0.25], [0.035, 0.084, 1.85], 0, 0.012)
+    link(carbon, [s * 0.308, 0.575, -0.399], [s * 0.68, 0.731, -0.455], 0.016)
+    box(orange, [s * 0.691, 0.732, -0.445], [0.196, 0.074, 0.117], 0, 0.024)
+    box(silver, [s * 0.691, 0.733, -0.386], [0.175, 0.053, 0.012])
+    // Three-element front wing, end fences and a stacked rear wing.
+    for (let j = 0; j < 3; j++) {
+      const x = s * 0.54,
+        y = 0.117 + j * 0.059,
+        z = -2.69 + j * 0.146
+      box(j === 1 ? paint : carbon, [x, y, z], [1, 0.034, 0.188], -0.16 - j * 0.1, 0.012)
+      box(j === 2 ? orange : pearl, [x, y + 0.024, z + 0.077], [0.97, 0.012, 0.032], -0.22)
+    }
+    box(paint, [s * 1.023, 0.191, -2.532], [0.039, 0.23, 0.472], -0.128, 0.018)
+    box(light, [s * 1.024, 0.214, -2.772], [0.029, 0.054, 0.017])
+    box(carbon, [s * 0.525, 0.807, 2.168], [0.044, 0.407, 0.455], -0.16, 0.018)
+    box(paint, [s * 0.55, 0.894, 2.154], [0.012, 0.177, 0.418], -0.16)
+    box(red, [s * 0.529, 0.803, 2.398], [0.032, 0.212, 0.014], -0.16)
+    link(carbon, [s * 0.137, 0.396, 2.12], [s * 0.15, 0.842, 2.035], 0.033)
+    for (const z of [-1.665, 1.655]) {
+      for (const level of [0.229, 0.461]) {
+        for (const direction of [-1, 1]) {
+          link(
+            carbon,
+            [s * 0.169, level, z + direction * 0.413],
+            [s * 0.838, level - 0.024, z],
+            0.026,
+            0.019,
+          )
+        }
+      }
+      link(silver, [s * 0.226, 0.524, z + 0.158], [s * 0.79, 0.246, z], 0.017)
+      link(carbon, [s * 0.145, 0.361, z], [s * 0.827, 0.361, z], 0.034)
+    }
+  }
+  box(carbon, [0, 0.829, 2.094], [1.035, 0.061, 0.31], -0.23, 0.02)
+  const flap = new T.Group()
+  flap.name = 'DRS'
+  flap.position.set(0, 1.002, 2.316)
+  flap.rotation.x = -0.54
+  const foil = new T.Mesh(new RoundedBoxGeometry(1.02, 0.043, 0.222, 1, 0.014), carbon)
+  foil.position.z = -0.11
+  const trim = new T.Mesh(new T.BoxGeometry(1.02, 0.045, 0.021), orange)
+  flap.add(foil, trim)
+  group.add(flap)
+  // A printed wing wordmark and two-sided number panels. The small canvas
+  // maps travel with the car and do not require external fonts or textures.
+  function print(text: string, width: number, height: number, ink: string, background: string) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, 512, 128)
+    ctx.fillStyle = ink
+    ctx.textAlign = 'center'
+    ctx.font = 'italic 1000 108px Arial, sans-serif'
+    ctx.fillText(text, 256, 103, 475)
+    const texture = new T.CanvasTexture(canvas)
+    texture.colorSpace = T.SRGBColorSpace
+    texture.anisotropy = 4
+    return new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture }))
+  }
+  const name = print('N E O N    R U S H', 0.94, 0.178, '#edffff', '#111724')
+  name.rotation.x = -Math.PI / 2
+  name.position.set(0, 0.022, -0.112)
+  flap.add(name)
+  const number = print('01  //  NR', 0.384, 0.151, '#ffffff', '#101621')
+  for (const s of [-1, 1]) {
+    const badge = number.clone()
+    badge.rotation.set(-0.16, (s * Math.PI) / 2, 0)
+    badge.position.set(0.558 * s, 0.895, 2.154)
+    group.add(badge)
+    for (let j = 0; j < 3; j++) {
+      const x = s * (0.422 + j * 0.086)
+      link(
+        j === 0 ? orange : carbon,
+        [x, 0.587 + j * 0.014, -0.32],
+        [x + s * 0.17, 0.644 - j * 0.004, -0.06],
+        0.023,
+      )
+    }
+  }
+  box(carbon, [0, 0.545, 2.172], [1.015, 0.043, 0.201], -0.236)
+  link(silver, [0, 0.497, 1.968], [0, 0.552, 2.345], 0.09, 0.08)
+  link(dark, [0, 0.552, 2.333], [0, 0.553, 2.351], 0.065)
+  for (let j = -3; j <= 3; j++) box(carbon, [j * 0.16, 0.161, 2.075], [0.022, 0.182, 0.568], -0.079)
+  box(red, [0, 0.408, 2.332], [0.11, 0.161, 0.028])
+  for (const [m, geometries] of batches) group.add(new T.Mesh(mergeGeometries(geometries), m))
+
+  // A rounded tyre shoulder, deep rim and a centre lock on each exposed wheel.
+  const rubber = coat('#16171d', 0.04, 0.79),
+    rim = coat('#384357', 0.78, 0.23)
+  rim.name = 'Forged'
+  const pivots: T.Group[] = [],
+    wheels: T.Group[] = []
+  for (const front of [true, false]) {
+    const w = front ? 0.151 : 0.189
+    const profile = [
+      [0.213, -w],
+      [0.314, -w],
+      [0.346, -w + 0.014],
+      [0.366, -w + 0.041],
+      [0.37, -w + 0.059],
+      [0.37, w - 0.059],
+      [0.366, w - 0.041],
+      [0.346, w - 0.014],
+      [0.314, w],
+      [0.213, w],
+      [0.213, -w],
+    ]
+    const tire = new T.LatheGeometry(
+      profile.map((p) => new T.Vector2(...p)),
+      44,
+    ).rotateZ(-Math.PI / 2)
+    const ring = new T.TorusGeometry(0.307, 0.007, 6, 48).rotateY(Math.PI / 2)
+    const hub = new T.CylinderGeometry(0.217, 0.217, 0.045, 42).rotateZ(Math.PI / 2)
+    const nut = new T.CylinderGeometry(0.046, 0.046, 0.036, 8).rotateZ(Math.PI / 2)
+    const spokes = mergeGeometries(
+      Array.from({ length: 10 }, (_, i) =>
+        new T.BoxGeometry(0.021, 0.156, 0.022).translate(0, 0.126, 0).rotateX((i * Math.PI) / 5),
+      ),
+    )
+    for (const s of [-1, 1]) {
+      const axle = new T.Group(),
+        wheel = new T.Group()
+      axle.position.set(s * (front ? 0.886 : 0.86), 0.37, front ? -1.665 : 1.655)
+      axle.add(wheel)
+      group.add(axle)
+      wheels.push(wheel)
+      if (front) pivots.push(axle)
+      const part = (g: T.BufferGeometry, m: T.Material, x: number, y = 0) => {
+        const mesh = new T.Mesh(g, m)
+        mesh.position.set(x * s, y, 0)
+        wheel.add(mesh)
+      }
+      part(tire, rubber, 0)
+      part(ring, orange, w + 0.002)
+      part(hub, carbon, w - 0.041)
+      part(spokes, rim, w - 0.008)
+      part(nut, orange, w + 0.008)
+      part(new T.BoxGeometry(0.009, 0.023, 0.125), pearl, w + 0.002, 0.266)
+      part(hub, dark, -w + 0.028)
+    }
+  }
+  const jet = glow('#6ecfff', 0.73, 0.6)
+  jet.position.set(0, 0.553, 2.4)
+  jet.visible = false
+  group.add(groundShadow(), jet)
+  return {
+    group,
+    paint,
+    wheels,
+    red,
+    exhaust: [jet],
+    points: { track: 0.86, axle: 1.655, pipe: 0, tail: 2.36, jetHeight: 0.553 },
+    steerFront(turn: number) {
+      for (const pivot of pivots) pivot.rotation.y = -turn * 0.29
+    },
+    wing(open: boolean, dt = 1) {
+      flap.rotation.x += ((open ? -0.055 : -0.54) - flap.rotation.x) * (1 - Math.exp(-22 * dt))
+    },
+  }
+}

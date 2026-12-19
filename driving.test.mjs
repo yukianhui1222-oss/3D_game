@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Scene, PerspectiveCamera } from 'three'
 import { Gearbox, engines } from './gearbox.ts'
+import { combustion } from './formulaSound.ts'
 import { Handling } from './handling.ts'
 import { fleet, setup } from './garage.ts'
 import { circuits, tunes } from './race.ts'
@@ -10,6 +11,39 @@ import { carEffects } from './particles.ts'
 import { defaults, readBindings, owner } from './bindings.ts'
 
 const dt = 1 / 60
+
+test('V6 firing order dominates, with brighter exhaust harmonics under load', () => {
+  const harmonic = (wave, n) => Math.hypot(wave.real[n], wave.imag[n])
+  const open = combustion(1),
+    closed = combustion(0)
+  assert.ok(harmonic(open, 6) > harmonic(open, 3))
+  assert.ok(harmonic(open, 18) / harmonic(open, 6) > harmonic(closed, 18) / harmonic(closed, 6))
+  assert.ok(open.real.every(Number.isFinite) && open.imag.every(Number.isFinite))
+})
+
+test('Formula transmission cuts on upshift, rejects over-revs and blips through each downshift', () => {
+  const { box, run } = launch(6, 0, true)
+  assert.equal(box.engine.cylinders, 6)
+  run(150)
+  const red = box.rpm
+  assert.ok(red > 12000)
+  box.shift(1)
+  run(1)
+  assert.ok(box.cut > 0 && box.rpm < red)
+  run(6)
+  assert.equal(box.cut, 0)
+  box.shift(-1)
+  run(1)
+  assert.equal(box.gear, 2)
+  box.shift(-1)
+  box.tick(dt, 22, false, false)
+  assert.equal(box.gear, 1)
+  assert.ok(box.blip > 0)
+  box.reset(1, 1)
+  assert.equal(box.formula, false)
+  assert.equal(box.blip, 0)
+  assert.equal(box.rpm, engines[1].idle)
+})
 function launch(id, tune, manual = false) {
   const box = new Gearbox(),
     h = new Handling()
@@ -39,7 +73,7 @@ function launch(id, tune, manual = false) {
   return { box, run }
 }
 test('all cars and presets reach eighth under nitro and retain the previous high-speed coast', () => {
-  assert.equal(new Set(Object.values(engines).map((e) => e.tone.join())).size, 5)
+  assert.equal(new Set(Object.values(engines).map((e) => e.tone.join())).size, fleet.length)
   for (const m of fleet)
     for (const i of tunes.keys()) {
       const { box, run } = launch(m.id, i)

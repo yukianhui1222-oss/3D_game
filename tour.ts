@@ -269,7 +269,7 @@ export function tour(p: Career, hooks: Hooks) {
       ['Velocity', 'Reach 330 km/h', p.peak, 330],
       ['Sideways', 'Bank 10,000 drift points', p.drift, 10000],
       ['Long haul', 'Drive 100 km', Math.floor(p.km / 1000), 100],
-      ['Collector', 'Own the full fleet', p.owned.length, 5],
+      ['Collector', 'Own the full fleet', p.owned.length, fleet.length],
       [
         'Chief engineer',
         'Max out a car',

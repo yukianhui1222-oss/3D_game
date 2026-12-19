@@ -7,6 +7,7 @@ import {
   modeFor,
   runStats,
   settle,
+  restore,
   stars,
   formats,
   paceFor,
@@ -34,6 +35,7 @@ import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import { fleet, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
+import { formula } from './formula.ts'
 import { car, paints } from './car.ts'
 import { drawAtlas } from './atlas.ts'
 import { Relay, DriftChain, crosses, extension, route } from './challenges.ts'
@@ -292,7 +294,7 @@ async function init() {
         steerFront: (_angle: number) => {},
         points: { track: 1, axle: 1.45, pipe: 0.72, tail: 2.34, jetHeight: 0.34 },
       }
-    return supercar(spec.id, color, env)
+    return spec.id === 6 ? formula(color, env) : supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
   const ghostCar = car('#33f5ff')
@@ -365,6 +367,8 @@ async function init() {
       model = await loadGT3(color, env).catch(() => supercar(3, color, env))
     } else if (rp.carId === 1) {
       model = car(color)
+    } else if (rp.carId === 6) {
+      model = formula(color, env)
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -387,6 +391,7 @@ async function init() {
     lastPreviewArg = -1
   function applyCar() {
     hero = cars[selected]!
+    if ('wing' in hero) hero.wing(false)
     cfg = performanceKit(fleet[selected], tune, kit().fitted)
     dress[selected]!(kit().look, kit().fitted[4])
     for (const model of cars) if (model) model.group.visible = model === hero
@@ -612,7 +617,8 @@ async function init() {
       if (data.career_data && typeof data.career_data === 'object') {
         const remoteCareer = data.career_data as typeof profile
         if (typeof remoteCareer.credits === 'number' && stars(remoteCareer) >= stars(profile)) {
-          Object.assign(profile, remoteCareer)
+          // Older cloud saves predate the single-seater and need its factory kit.
+          Object.assign(profile, restore(JSON.stringify(remoteCareer)))
           hub.save()
         }
       }
@@ -1089,6 +1095,7 @@ async function init() {
     speed = 0
     handling.reset()
     box.reset(fleet[selected].id, cfg.boost)
+    if ('wing' in hero) hero.wing(false)
     fx.clear()
     hero.steerFront(0)
     boost = false
@@ -1462,6 +1469,7 @@ async function init() {
   }
 
   function finishCircuit(side: number) {
+    if ('wing' in hero) hero.wing(false)
     if (!onlineRace) elapsed = raceControl.finishTime ?? elapsed
     const total = elapsed + penalty
     if (onlineRace) net.sendFinish(total)
@@ -1586,6 +1594,7 @@ async function init() {
       )
     }
     const pop = box.tick(fixed, forward, throttle, boosted)
+    if ('wing' in hero) hero.wing(raceControl.field.overtaking.player.drs === 'open', fixed)
     if (pop && sound) motor?.pop()
     const motion = handling.step(
       fixed,

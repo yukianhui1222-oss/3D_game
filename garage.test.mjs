@@ -6,13 +6,64 @@ import { tunes } from './race.ts'
 import { Handling } from './handling.ts'
 import { paints } from './car.ts'
 import { supercar } from './supercars.ts'
+import { formula } from './formula.ts'
+import { newCareer, select, prices, restore, fit, performanceKit } from './career.ts'
+import { styling } from './styling.ts'
 
 const spec = (id) => fleet.find((car) => car.id === id)
 
-test('five unique cars with independent paint preferences and legacy save keys', () => {
-  assert.equal(fleet.length, 5)
-  assert.equal(new Set(fleet.map((m) => m.id)).size, 5)
-  assert.equal(new Set(fleet.map((m) => m.key)).size, 5)
+test('Formula 01 works in existing careers and retains chassis upgrades after reload', () => {
+  const old = newCareer()
+  delete old.cars[6]
+  const p = restore(JSON.stringify(old))
+  assert.equal(select(p, 6), false)
+  p.credits = prices[6] + 9000
+  assert.ok(select(p, 6))
+  assert.ok(fit(p, 6, 4, 1))
+  const saved = restore(JSON.stringify(p))
+  assert.equal(saved.driver, 6)
+  const kit = performanceKit(spec(6), 0, saved.cars[6].fitted)
+  assert.ok(kit.aero > setup(spec(6), 0).aero && kit.brakes > 1)
+})
+
+test('Formula 01 has steerable wheels, a single exhaust, animated DRS and workshop decals', (t) => {
+  const noop = () => {}
+  globalThis.document = {
+    createElement: () => ({
+      getContext: () =>
+        new Proxy(
+          {
+            createRadialGradient: () => ({ addColorStop: noop }),
+          },
+          { get: (o, k) => o[k] ?? noop },
+        ),
+    }),
+  }
+  t.after(() => delete globalThis.document)
+  const model = formula(paints[1], new Texture())
+  model.group.traverse((part) => {
+    if (part.isMesh) assert.ok(part.geometry.attributes.position.array.every(Number.isFinite))
+  })
+  assert.equal(model.wheels.length, 4)
+  model.steerFront(1)
+  for (const [i, wheel] of model.wheels.entries())
+    assert.equal(wheel.parent.rotation.y, i < 2 ? -0.29 : 0)
+  assert.equal(model.exhaust.length, 1)
+  assert.equal(model.exhaust[0].position.x, model.points.pipe)
+  const flap = model.group.getObjectByName('DRS')
+  const closed = flap.rotation.x
+  model.wing(true, 1 / 60)
+  assert.ok(flap.rotation.x > closed && flap.rotation.x < -0.055)
+  model.wing(false)
+  assert.ok(Math.abs(flap.rotation.x - closed) < 1e-6)
+  styling(6, model.group, model.paint)({ plate: 'NEON', decal: 2, glow: 1, rim: 3 }, 2)
+  assert.ok(model.group.children.at(-1).children.length >= 2)
+})
+
+test('six unique cars with independent paint preferences and legacy save keys', () => {
+  assert.equal(fleet.length, 6)
+  assert.equal(new Set(fleet.map((m) => m.id)).size, fleet.length)
+  assert.equal(new Set(fleet.map((m) => m.key)).size, fleet.length)
   assert.equal(spec(1).key, 'paint')
   assert.equal(spec(2).key, 'gt3paint')
   for (const car of fleet) {

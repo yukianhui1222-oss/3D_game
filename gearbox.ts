@@ -32,6 +32,13 @@ export const engines = {
     tone: [0.47, 0.89, 0.52, 1, 0.24, 0.22, 0.26, 0.4],
     filter: 690,
   },
+  6: {
+    idle: 3700,
+    red: 12800,
+    cylinders: 6,
+    tone: [0.09, 0.14, 1, 0.08, 0.04, 0.57, 0.03, 0.02, 0.35, 0, 0.01, 0.16],
+    filter: 4200,
+  },
 } satisfies Record<
   Spec['id'],
   { idle: number; red: number; cylinders: number; tone: number[]; filter: number }
@@ -39,6 +46,7 @@ export const engines = {
 
 // Fractions of top speed at redline. Eighth includes headroom for a full nitro charge.
 const ratios = [0.236, 0.374, 0.504, 0.635, 0.765, 0.88, 0.995, 1.14]
+const formulaRatios = [0.275, 0.37, 0.453, 0.534, 0.617, 0.702, 0.793, 1.0]
 export function cruiseSpeed(boost: number) {
   return 78 * (1 + 0.7 * (boost - 1))
 }
@@ -55,9 +63,14 @@ export class Gearbox {
   private lockout = 0
   limit = 94
   engine = engines[2]
+  private ratios = ratios
+  get formula() {
+    return this.engine === engines[6]
+  }
   manual = false
   reset(id: Spec['id'], boost: number) {
     this.engine = engines[id]
+    this.ratios = this.formula ? formulaRatios : ratios
     this.limit = cruiseSpeed(boost) + 16
     this.gear = 1
     this.reverse = this.loaded = false
@@ -68,7 +81,7 @@ export class Gearbox {
     if (this.manual && !this.reverse) this.request = dir
   }
   get ceiling() {
-    return this.limit * ratios[this.gear - 1]
+    return this.limit * this.ratios[this.gear - 1]
   }
   get torque() {
     const load = this.rpm / this.engine.red
@@ -78,8 +91,8 @@ export class Gearbox {
   tick(dt: number, forward: number, gas: boolean, boost: boolean) {
     const v = Math.max(0, forward)
     this.reverse = forward < -0.5
-    this.cut = Math.max(0, this.cut - dt / 0.09)
-    this.blip = Math.max(0, this.blip - dt / 0.16)
+    this.cut = Math.max(0, this.cut - dt / (this.formula ? 0.045 : 0.09))
+    this.blip = Math.max(0, this.blip - dt / (this.formula ? 0.105 : 0.16))
     this.delay = Math.max(0, this.delay - dt)
     this.flash = Math.max(0, this.flash - dt)
     this.lockout = Math.max(0, this.lockout - dt)
@@ -89,12 +102,15 @@ export class Gearbox {
     else if (this.manual) next = clamp(prev + this.request, 1, 8)
     else if (!this.delay || v < 5) {
       if (v >= this.ceiling * 0.955 && prev < 8) next++
-      while (next > 1 && v < this.limit * ratios[next - 2] * 0.78) next--
+      while (next > 1 && v < this.limit * this.ratios[next - 2] * (this.formula ? 0.84 : 0.78)) {
+        next--
+        if (this.formula && v > 5) break
+      }
     }
     this.request = 0
-    if (next !== prev && (next > prev || v <= this.limit * ratios[next - 1])) {
+    if (next !== prev && (next > prev || v <= this.limit * this.ratios[next - 1])) {
       this.gear = next
-      this.delay = 0.14
+      this.delay = this.formula ? 0.085 : 0.14
       if (next > prev) this.cut = 1
       else if (v > 7) this.blip = 1
     }
@@ -111,12 +127,14 @@ export class Gearbox {
     }
     this.loaded = firing
     const { red, idle } = this.engine
+    const launch = this.formula && gas && !this.reverse && this.gear === 1
     const target = clamp(
-      (this.reverse ? -forward / 13 : v / this.ceiling) * red + this.blip * 550,
-      idle,
+      (this.reverse ? -forward / 13 : v / this.ceiling) * red + this.blip * (this.formula ? 1100 : 550),
+      launch ? 6200 + 135 * v : idle,
       red,
     )
-    this.rpm += (target - this.rpm) * (1 - Math.exp(-dt * 29))
+    const response = this.formula ? (launch && v < 5 ? 13 : 54) : 29
+    this.rpm += (target - this.rpm) * (1 - Math.exp(-dt * response))
     return pop
   }
 }
