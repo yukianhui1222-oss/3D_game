@@ -1768,6 +1768,16 @@ async function init() {
       text('f1S3', fmtS(splits[2]))
       text('f1Best', snap.bestLap !== null ? 'BEST ' + time(snap.bestLap) : 'BEST —')
       text('f1Tyre', 'TYRE ' + snap.compound.slice(0, 3).toUpperCase())
+      const hasDrs = snap.drs !== 'off'
+      const hasDraft = snap.draft > 0.05
+      show('f1Aero', hasDrs || hasDraft)
+      show('f1Drs', hasDrs)
+      if (hasDrs) {
+        text('f1Drs', snap.drs === 'open' ? 'DRS OPEN' : 'DRS ARMED')
+        $('f1Drs').classList.toggle('open', snap.drs === 'open')
+      }
+      show('f1Draft', hasDraft)
+      if (hasDraft) text('f1Draft', 'DRAFT ' + Math.round(snap.draft * 100) + '%')
       const pitBusy = snap.pitState !== 'none'
       show('pitSoft', !pitBusy && snap.phase === 'race' && snap.lap === 1)
       show('pitWet', !pitBusy && snap.phase === 'race' && snap.lap === 1)
