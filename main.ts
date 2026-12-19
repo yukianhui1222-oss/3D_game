@@ -33,7 +33,16 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
-import { cloneF1, loadW17, loadRB22, loadMCL39, loadSF26, loadR26, type LoadedF1 } from './mercedes.ts'
+import {
+  cloneF1,
+  loadW17,
+  loadRB22,
+  loadMCL39,
+  loadSF26,
+  loadR26,
+  loadAMR26,
+  type LoadedF1,
+} from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -304,6 +313,10 @@ async function init() {
     console.error('R26 unavailable', err)
     return null
   })
+  const amr26 = await loadAMR26(env).catch((err) => {
+    console.error('AMR26 unavailable', err)
+    return null
+  })
   const cars = fleet.map((spec, index) => {
     const color = paints[garagePaint[index]]
     if (spec.id === 2)
@@ -324,6 +337,7 @@ async function init() {
     if (spec.id === 8) return mcl39 ?? formula('#ff8000', env)
     if (spec.id === 9) return sf26 ?? formula('#e10600', env)
     if (spec.id === 10) return r26 ?? formula('#e6002b', env)
+    if (spec.id === 11) return amr26 ?? formula('#006f62', env)
     return supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
@@ -414,6 +428,8 @@ async function init() {
       model = await loadSF26(env).catch(() => formula('#e10600', env))
     } else if (rp.carId === 10) {
       model = await loadR26(env).catch(() => formula('#e6002b', env))
+    } else if (rp.carId === 11) {
+      model = await loadAMR26(env).catch(() => formula('#006f62', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -838,7 +854,7 @@ async function init() {
     '#1d9bf0',
     '#e10600',
   ]
-  const realF1Pool = [w17, rb22, mcl39, sf26, r26].filter((m): m is LoadedF1 => !!m)
+  const realF1Pool = [w17, rb22, mcl39, sf26, r26, amr26].filter((m): m is LoadedF1 => !!m)
   const shuffledF1: LoadedF1[] = []
   const pickAiF1 = (idx: number, fallbackColor: string) => {
     if (!realF1Pool.length) return formula(fallbackColor, env)

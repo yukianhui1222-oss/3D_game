@@ -60,8 +60,8 @@ test('Formula 01 has steerable wheels, a single exhaust, animated DRS and worksh
   assert.ok(model.group.children.at(-1).children.length >= 2)
 })
 
-test('ten unique cars with independent paint preferences and legacy save keys', () => {
-  assert.equal(fleet.length, 10)
+test('eleven unique cars with independent paint preferences and legacy save keys', () => {
+  assert.equal(fleet.length, 11)
   assert.equal(new Set(fleet.map((m) => m.id)).size, fleet.length)
   assert.equal(new Set(fleet.map((m) => m.key)).size, fleet.length)
   assert.equal(spec(1).key, 'paint')
