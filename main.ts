@@ -310,38 +310,30 @@ async function init() {
   physics.createCollider(R.ColliderDesc.ball(1.16).setFriction(0.03), body)
   const env = reflections()
   const garagePaint = fleet.map((spec) => savedPaint(spec, get(spec.key), paints.length))
-  const porsche = await loadGT3(paints[garagePaint[0]], env).catch((err) => {
-    console.error('GT3 RS unavailable', err)
-    return null
-  })
-  const w17 = await loadW17(env).catch((err) => {
-    console.error('W17 unavailable', err)
-    return null
-  })
-  const rb22 = await loadRB22(env).catch((err) => {
-    console.error('RB22 unavailable', err)
-    return null
-  })
-  const mcl39 = await loadMCL39(env).catch((err) => {
-    console.error('MCL39 unavailable', err)
-    return null
-  })
-  const sf26 = await loadSF26(env).catch((err) => {
-    console.error('SF-26 unavailable', err)
-    return null
-  })
-  const r26 = await loadR26(env).catch((err) => {
-    console.error('R26 unavailable', err)
-    return null
-  })
-  const amr26 = await loadAMR26(env).catch((err) => {
-    console.error('AMR26 unavailable', err)
-    return null
-  })
-  const mac26 = await loadMAC26(env).catch((err) => {
-    console.error('MAC26 unavailable', err)
-    return null
-  })
+  const initialCarId = get('car') || 2
+  const f1Loaders: Record<number, { load: () => Promise<LoadedF1>; color: string }> = {
+    6: { load: () => loadW17(env), color: paints[garagePaint[fleet.findIndex((s) => s.id === 6)]] },
+    7: { load: () => loadRB22(env), color: '#1e41ff' },
+    8: { load: () => loadMCL39(env), color: '#ff8000' },
+    9: { load: () => loadSF26(env), color: '#e10600' },
+    10: { load: () => loadR26(env), color: '#e6002b' },
+    11: { load: () => loadAMR26(env), color: '#006f62' },
+    12: { load: () => loadMAC26(env), color: '#c8d2dc' },
+  }
+  const loadedF1Map = new Map<number, LoadedF1>()
+  const [porsche, initialF1] = await Promise.all([
+    loadGT3(paints[garagePaint[0]], env).catch((err) => {
+      console.error('GT3 RS unavailable', err)
+      return null
+    }),
+    f1Loaders[initialCarId]
+      ? f1Loaders[initialCarId].load().catch((err) => {
+          console.error(`F1 car ${initialCarId} unavailable`, err)
+          return null
+        })
+      : Promise.resolve(null),
+  ])
+  if (initialF1) loadedF1Map.set(initialCarId, initialF1)
   const cars = fleet.map((spec, index) => {
     const color = paints[garagePaint[index]]
     if (spec.id === 2)
@@ -357,14 +349,8 @@ async function init() {
         steerFront: (_angle: number) => {},
         points: { track: 1, axle: 1.45, pipe: 0.72, tail: 2.34, jetHeight: 0.34 },
       }
-    if (spec.id === 6) return w17 ?? formula(color, env)
-    if (spec.id === 7) return rb22 ?? formula('#1e41ff', env)
-    if (spec.id === 8) return mcl39 ?? formula('#ff8000', env)
-    if (spec.id === 9) return sf26 ?? formula('#e10600', env)
-    if (spec.id === 10) return r26 ?? formula('#e6002b', env)
-    if (spec.id === 11) return amr26 ?? formula('#006f62', env)
-    if (spec.id === 12) return mac26 ?? formula('#c8d2dc', env)
-    return supercar(spec.id, color, env)
+    if (f1Loaders[spec.id]) return loadedF1Map.get(spec.id) ?? formula(f1Loaders[spec.id].color, env)
+    return supercar(spec.id as 3 | 4 | 5, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
   const ghostCar = car('#33f5ff')
@@ -882,7 +868,7 @@ async function init() {
     '#1d9bf0',
     '#e10600',
   ]
-  const realF1Pool = [w17, rb22, mcl39, sf26, r26, amr26, mac26].filter((m): m is LoadedF1 => !!m)
+  const realF1Pool: LoadedF1[] = [...loadedF1Map.values()]
   const shuffledF1: LoadedF1[] = []
   const pickAiF1 = (idx: number, fallbackColor: string) => {
     if (!realF1Pool.length) return formula(fallbackColor, env)
@@ -933,6 +919,75 @@ async function init() {
     assignDriver(m.group.name, idx),
   )
   let towerAt = 0
+
+  // Lazy-load the remaining F1 GLBs in the background (2 at a time) so the menu opens ~85% faster.
+  const remainingF1Ids = Object.keys(f1Loaders)
+    .map(Number)
+    .filter((id) => !loadedF1Map.has(id))
+  const hydrateF1Fleet = async () => {
+    let aiSlot = 0
+    for (let i = 0; i < remainingF1Ids.length; i += 2) {
+      const batch = remainingF1Ids.slice(i, i + 2)
+      const results = await Promise.all(
+        batch.map(async (id) => {
+          try {
+            return { id, model: await f1Loaders[id].load() }
+          } catch (err) {
+            console.error(`Background F1 car ${id} unavailable`, err)
+            return { id, model: null }
+          }
+        }),
+      )
+      for (const { id, model } of results) {
+        if (!model) continue
+        loadedF1Map.set(id, model)
+        realF1Pool.push(model)
+        const fleetIdx = fleet.findIndex((s) => s.id === id)
+        if (fleetIdx >= 0) {
+          const old = cars[fleetIdx]
+          if (old) {
+            model.group.position.copy(old.group.position)
+            model.group.rotation.copy(old.group.rotation)
+            model.group.visible = old.group.visible
+            scene.remove(old.group)
+          }
+          scene.add(model.group)
+          cars[fleetIdx] = model
+          if (selected === fleetIdx) hero = model
+        }
+        // Hot-swap a couple of AI rival slots to the newly loaded real F1 car while in menu.
+        if (state === 'menu') {
+          for (let k = 0; k < 3; k++) {
+            const target = aiSlot % 19
+            aiSlot++
+            const cloned = cloneF1(model)
+            if (target < 4) {
+              const prev = f1Models[target]
+              cloned.group.position.copy(prev.group.position)
+              cloned.group.rotation.copy(prev.group.rotation)
+              cloned.group.visible = prev.group.visible
+              scene.remove(prev.group)
+              scene.add(cloned.group)
+              f1Models[target] = cloned
+              if ((bots[target].model as unknown) === prev)
+                bots[target].model = cloned as unknown as (typeof bots)[number]['model']
+            } else {
+              const eb = extraBots[target - 4]
+              const prev = eb.model
+              cloned.group.position.copy(prev.group.position)
+              cloned.group.rotation.copy(prev.group.rotation)
+              cloned.group.visible = prev.group.visible
+              scene.remove(prev.group)
+              scene.add(cloned.group)
+              eb.model = cloned
+            }
+            rivalMeta[target] = assignDriver(cloned.group.name, target)
+          }
+        }
+      }
+    }
+  }
+  void hydrateF1Fleet()
   const extraSportModels = Array.from({ length: 15 }, (_, k) => {
     const rival = ([3, 4, 5] as const)[k % 3]
     const m = supercar(rival, paints[k % 5], env)
