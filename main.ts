@@ -844,8 +844,14 @@ async function init() {
     return m
   })
   let aiCount = (() => {
-    const v = Number(get('aiCount'))
-    return Number.isInteger(v) && v >= 0 && v <= 19 ? v : 19
+    try {
+      const raw = localStorage.getItem('nr.aiCount')
+      if (raw === null) return 19
+      const v = Number(raw)
+      return Number.isInteger(v) && v >= 0 && v <= 19 ? v : 19
+    } catch {
+      return 19
+    }
   })()
   let lang: Lang = loadLang()
   applyLang(lang)

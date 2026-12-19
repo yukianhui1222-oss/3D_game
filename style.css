@@ -2644,22 +2644,28 @@ footer kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  line-height: 1.05;
+  line-height: 1.02;
+  padding-bottom: 6px;
 }
 .ringVal small {
-  font: 700 10px Rajdhani, sans-serif;
+  font: 700 9.5px Rajdhani, sans-serif;
   letter-spacing: 0.12em;
   color: #bcbcd9;
 }
 .ringVal strong {
-  font: 900 italic 22px var(--display);
+  font: 900 italic 20px var(--display);
   color: white;
 }
 .ringVal em {
-  font: 700 10px Rajdhani, sans-serif;
+  font: 700 9px Rajdhani, sans-serif;
   font-style: normal;
   color: var(--aqua);
-  margin-top: 1px;
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #060618;
 }
 .f1Center {
   display: flex;
