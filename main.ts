@@ -35,6 +35,7 @@ import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import { loadW14 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
+import { clearRadio, radioSpeak } from './radio.ts'
 import { fleet, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { formula } from './formula.ts'
@@ -320,14 +321,21 @@ async function init() {
   scene.add(ghostCar.group)
   const qualiCheck = $('qualiCheck') as HTMLInputElement
   $('pitSoft').onclick = () => {
-    if (raceControl.requestPit('soft')) message('BOX FOR SOFT TYRES')
+    if (raceControl.requestPit('soft')) {
+      message('BOX FOR SOFT TYRES')
+      radioSpeak('pitSoft', lang, sound, audio, 1500)
+    }
   }
   $('pitWet').onclick = () => {
-    if (raceControl.requestPit('wet')) message('BOX FOR WET TYRES')
+    if (raceControl.requestPit('wet')) {
+      message('BOX FOR WET TYRES')
+      radioSpeak('pitWet', lang, sound, audio, 1500)
+    }
   }
   $('pitCancel').onclick = () => {
     raceControl.cancelPit()
     message('PIT CANCELLED')
+    radioSpeak('pitCancel', lang, sound, audio, 1500)
   }
   const saved = fleet.findIndex((spec) => spec.id === get('car'))
   let selected = cars[saved] ? saved : porsche ? 0 : fleet.length - 1
@@ -1240,6 +1248,7 @@ async function init() {
     waitingForRefill = false
     clock = mode === 1 && !event ? 0 : -3
     launchCharge = launchBoost = 0
+    clearRadio()
     boost = false
     warning = ''
     place(0)
@@ -1632,6 +1641,7 @@ async function init() {
     for (const jet of hero.exhaust) jet.visible = false
     hero.red.color.setHex(0xff144a)
     if (sound && audio) chime(audio, place === 1 ? [523, 659, 784, 1046] : [440, 659, 880])
+    radioSpeak(place === 1 ? 'win' : 'finish', lang, sound, audio, 2000)
   }
 
   function showResults(lap: CooldownLap, dt: number) {
@@ -1708,6 +1718,9 @@ async function init() {
       if (launchCharge >= 0.4) {
         launchBoost = 1.65 * launchCharge
         message(lang === 'zh' ? '弹射起步！' : 'LAUNCH BOOST!', [523, 659, 880, 1046])
+        radioSpeak('launch', lang, sound, audio, 2000)
+      } else {
+        radioSpeak('start', lang, sound, audio, 2000)
       }
       launchCharge = 0
     }
@@ -2013,7 +2026,9 @@ async function init() {
       if (hasDrs) {
         text('f1Drs', snap.drs === 'open' ? 'DRS OPEN' : 'DRS ARMED')
         $('f1Drs').classList.toggle('open', snap.drs === 'open')
+        if (snap.drs === 'open') radioSpeak('drs', lang, sound, audio, 12000)
       }
+      if (snap.lap === 2 && snap.phase === 'race') radioSpeak('finalLap', lang, sound, audio, 60000)
       show('f1Draft', hasDraft)
       if (hasDraft) text('f1Draft', 'DRAFT ' + Math.round(snap.draft * 100) + '%')
       const pitBusy = snap.pitState !== 'none'
@@ -2085,6 +2100,7 @@ async function init() {
         text('cornerIcon', '⇄')
         text('cornerLabel', tr(lang, 'chicane'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'AHEAD')
+        if (speed > 28) radioSpeak('chicane', lang, sound, audio, 10000)
       } else if (peak > 1.35) {
         const isLeft = firstDir < 0 || leftPeak > rightPeak
         show('cornerWarn', true)
@@ -2092,6 +2108,7 @@ async function init() {
         text('cornerIcon', isLeft ? '↰' : '↱')
         text('cornerLabel', tr(lang, isLeft ? 'hairpinL' : 'hairpinR'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'BRAKE NOW')
+        if (speed > 25) radioSpeak(isLeft ? 'hairpinL' : 'hairpinR', lang, sound, audio, 10000)
       } else if (peak > 0.68) {
         const isLeft = firstDir < 0 || leftPeak > rightPeak
         show('cornerWarn', true)
