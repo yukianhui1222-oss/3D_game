@@ -43,7 +43,7 @@ export async function loadW14(env: T.Texture) {
     model.rotation.y = Math.PI
   }
 
-  // Scale to authentic ~5.45m F1 length, center X/Z, and ground using the 4 actual tyres.
+  // Scale to authentic ~5.45m F1 length, center X/Z, and rest the 4 actual tyres flush on y = 0.
   model.updateMatrixWorld(true)
   const fullBox = new T.Box3().setFromObject(model)
   const size = fullBox.getSize(new T.Vector3())
@@ -51,14 +51,14 @@ export async function loadW14(env: T.Texture) {
   model.scale.setScalar(scale)
   model.updateMatrixWorld(true)
 
-  const wheelPairs: [wheel: string, tire: string, front: boolean][] = [
+  const wheelDefs: [wheel: string, tire: string, front: boolean][] = [
     ['WHEEL_LF_72', 'TIRE_LF_71', true],
     ['WHEEL_RF_92', 'TIRE_RF_91', true],
     ['WHEEL_LR_154', 'TIRE_LR_153', false],
     ['WHEEL_RR_108', 'TIRE_RR_107', false],
   ]
   const tyreBox = new T.Box3()
-  for (const [, tName] of wheelPairs) {
+  for (const [, tName] of wheelDefs) {
     const tNode = raw.getObjectByName(tName)
     if (tNode) tyreBox.expandByObject(tNode)
   }
@@ -69,26 +69,24 @@ export async function loadW14(env: T.Texture) {
   group.add(model)
   group.updateMatrixWorld(true)
 
-  // Wrap each wheel around its exact tyre centre with updated world matrices before attach()
-  // so wheels spin cleanly on-axle with zero wobble or drift.
+  // Keep every WHEEL_* node inside its native HUB_* parent (0.000mm offset, zero camber wobble!).
+  // Spin directly around each wheel's exact local X axle; steer front hubs around world Y in-place.
   const wheels: T.Object3D[] = []
-  const frontPivots: T.Group[] = []
-  for (const [wName, tName, front] of wheelPairs) {
+  const frontHubs: { hub: T.Object3D; base: T.Quaternion; parentInv: T.Quaternion }[] = []
+  for (const [wName, , front] of wheelDefs) {
     const wNode = raw.getObjectByName(wName)
-    const tNode = raw.getObjectByName(tName) || wNode
-    if (!wNode || !tNode) continue
-    group.updateMatrixWorld(true)
-    const wc = new T.Box3().setFromObject(tNode).getCenter(new T.Vector3())
-    const pivot = new T.Group()
-    pivot.position.copy(wc)
-    const spin = new T.Group()
-    pivot.add(spin)
-    group.add(pivot)
-    // Critical: compute pivot & spin world matrices BEFORE attach()!
-    group.updateMatrixWorld(true)
-    spin.attach(wNode)
-    wheels.push(spin)
-    if (front) frontPivots.push(pivot)
+    if (!wNode) continue
+    wheels.push(wNode)
+    if (front && wNode.parent) {
+      const hub = wNode.parent
+      const parentWorldQ = new T.Quaternion()
+      hub.parent?.getWorldQuaternion(parentWorldQ)
+      frontHubs.push({
+        hub,
+        base: hub.quaternion.clone(),
+        parentInv: parentWorldQ.invert(),
+      })
+    }
   }
 
   // Add subtle rear rain-light glow & central exhaust flame.
@@ -104,6 +102,8 @@ export async function loadW14(env: T.Texture) {
 
   const drsFlap = raw.getObjectByName('FLAP_DRS_161') || raw.getObjectByName('DRS_157')
   const drsBase = drsFlap ? drsFlap.rotation.x : 0
+  const steerQ = new T.Quaternion()
+  const yAxis = new T.Vector3(0, 1, 0)
 
   return {
     group,
@@ -113,7 +113,10 @@ export async function loadW14(env: T.Texture) {
     exhaust: [jet],
     points: { track: 0.86, axle: 1.7, pipe: 0, tail: 2.55, jetHeight: 0.52 },
     steerFront(turn: number) {
-      for (const p of frontPivots) p.rotation.y = -turn * 0.28
+      steerQ.setFromAxisAngle(yAxis, -turn * 0.28)
+      for (const h of frontHubs) {
+        h.hub.quaternion.copy(h.base).premultiply(h.parentInv.clone().multiply(steerQ).multiply(h.parentInv.clone().invert()))
+      }
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
