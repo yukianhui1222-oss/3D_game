@@ -45,12 +45,16 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ### Antigravity (`antigravity/visuals`)
 - [x] Polish driving HUD & dashboard (F1 / Forza Horizon telemetry style)
-- [ ] Track scenery, lighting, sky & asphalt surface polish
+- [x] Track scenery, lighting, sky & asphalt surface polish
 - [x] Unify main menu & garage visual theme with Workshop / Profile
 
 ## Handoff Notes
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
+
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 2)**:
+  - Enhanced `asphalt.ts`: upgraded planar reflection target to `512×288`, added micro-asphalt aggregate grain near the car, extended xenon headlight beam falloff, and enriched wet taillight reflections.
+  - Purely visual shader tweak — zero gameplay/physics changes.
 
 - **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 1)**:
   - Upgraded `#speed` cluster, `#transmission` gear badge, `#tach` redline glow, `#stats` F1-style left-accent broadcast card, and framed frosted `#map` minimap in `style.css`.
