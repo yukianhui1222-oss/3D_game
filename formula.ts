@@ -13,13 +13,13 @@ export function formula(color: string, env: T.Texture) {
   group.name = 'NR Formula 01'
   const coat = (color: string, metalness = 0.44, roughness = 0.31) =>
     new T.MeshStandardMaterial({ color, envMap: env, envMapIntensity: 0.85, metalness, roughness })
-  const paint = coat(color, 0.5, 0.21)
-  const carbon = coat('#151925', 0.32, 0.48),
-    dark = coat('#070a10', 0.11, 0.61)
-  const silver = coat('#a2b4c6'),
-    orange = coat('#ff5426', 0.3),
-    pearl = coat('#f3fcff', 0.25)
-  const visor = coat('#183581', 0.84, 0.08)
+  const paint = coat(color, 0.55, 0.19)
+  const carbon = coat('#0d1118', 0.36, 0.42),
+    dark = coat('#06080d', 0.12, 0.58)
+  const silver = coat('#c6cfd8', 0.78, 0.18),
+    teal = coat('#00d2be', 0.36, 0.22),
+    pearl = coat('#f3fcff', 0.28, 0.24)
+  const visor = coat('#0f2d5e', 0.86, 0.08)
   const red = new T.MeshBasicMaterial({ color: 0xff144a })
   const light = new T.MeshBasicMaterial({ color: 0xf6ffff })
   const batches = new Map<T.Material, T.BufferGeometry[]>()
@@ -130,12 +130,15 @@ export function formula(color: string, env: T.Texture) {
     [1.89, 0, 0.014, 0.54, 0.56],
   ])
   oval(dark, [0, 0.892, 0.29], [0.117, 0.091, 0.078])
-  link(orange, [-0.127, 1.023, 0.454], [0.127, 1.023, 0.454], 0.028)
+  link(teal, [-0.127, 1.023, 0.454], [0.127, 1.023, 0.454], 0.028)
   link(carbon, [0, 0.928, 0.454], [0, 1.022, 0.454], 0.029)
   oval(dark, [0, 0.623, -0.12], [0.273, 0.069, 0.448])
-  oval(orange, [0, 0.759, 0.021], [0.156, 0.176, 0.165])
-  oval(pearl, [0, 0.804, 0.019], [0.158, 0.086, 0.169])
+  oval(silver, [0, 0.759, 0.021], [0.156, 0.176, 0.165])
+  oval(teal, [0, 0.804, 0.019], [0.158, 0.086, 0.169])
   oval(visor, [0, 0.787, -0.035], [0.153, 0.063, 0.143])
+  // Mercedes-style twin silver nose/airbox flash & teal shark-fin trim.
+  link(teal, [0, 0.962, 0.48], [0, 0.77, 1.83], 0.011, 0.008)
+  link(silver, [0, 0.52, -1.48], [0, 0.24, -2.55], 0.014, 0.008)
   box(carbon, [0, 0.696, -0.284], [0.27, 0.12, 0.04], 0.16, 0.018)
   link(carbon, [0, 0.631, -0.541], [0, 0.918, -0.413], 0.026, 0.019)
   const halo = [
@@ -172,7 +175,9 @@ export function formula(color: string, env: T.Texture) {
         [0.213, 0.02, 0.042],
         0.28,
       )
-    box(paint, [s * 0.973, 0.135, 0.25], [0.035, 0.084, 1.85], 0, 0.012)
+    box(teal, [s * 0.973, 0.135, 0.25], [0.035, 0.084, 1.85], 0, 0.012)
+    // Flowing Petronas-teal sidepod accent spear.
+    link(teal, [s * 0.62, 0.555, -0.44], [s * 0.58, 0.38, 1.12], 0.016, 0.01)
     // Sleeker low-mounted aerodynamic side mirrors with carbon stay.
     link(carbon, [s * 0.33, 0.57, -0.37], [s * 0.61, 0.665, -0.405], 0.014, 0.011)
     link(carbon, [s * 0.55, 0.565, -0.43], [s * 0.61, 0.655, -0.41], 0.01, 0.008)
@@ -191,14 +196,14 @@ export function formula(color: string, env: T.Texture) {
       const [wy, wz, tilt, depth] = wingBands[j]
       box(j === 1 ? paint : carbon, [s * 0.525, wy, wz], [0.99, 0.022, depth], tilt, 0.009)
       if (j === 2)
-        box(orange, [s * 0.545, wy + 0.02, wz + 0.052], [0.94, 0.011, 0.028], tilt - 0.06, 0.004)
+        box(teal, [s * 0.545, wy + 0.02, wz + 0.052], [0.94, 0.011, 0.028], tilt - 0.06, 0.004)
       else if (j === 0)
-        box(pearl, [s * 0.535, wy + 0.015, wz + 0.06], [0.96, 0.009, 0.022], tilt - 0.04, 0.003)
+        box(silver, [s * 0.535, wy + 0.015, wz + 0.06], [0.96, 0.009, 0.022], tilt - 0.04, 0.003)
     }
     // Sculpted swept front wing endplate + lower footplate fence.
     box(paint, [s * 1.028, 0.185, -2.515], [0.026, 0.185, 0.455], -0.14, 0.011)
     box(carbon, [s * 1.028, 0.098, -2.525], [0.064, 0.016, 0.465], -0.06, 0.006)
-    box(orange, [s * 1.032, 0.275, -2.49], [0.028, 0.018, 0.34], -0.18, 0.005)
+    box(teal, [s * 1.032, 0.275, -2.49], [0.028, 0.018, 0.34], -0.18, 0.005)
     box(carbon, [s * 0.525, 0.807, 2.168], [0.044, 0.407, 0.455], -0.16, 0.018)
     box(paint, [s * 0.55, 0.894, 2.154], [0.012, 0.177, 0.418], -0.16)
     box(red, [s * 0.529, 0.803, 2.398], [0.032, 0.212, 0.014], -0.16)
@@ -226,7 +231,7 @@ export function formula(color: string, env: T.Texture) {
   flap.rotation.x = -0.54
   const foil = new T.Mesh(new RoundedBoxGeometry(1.02, 0.043, 0.222, 1, 0.014), carbon)
   foil.position.z = -0.11
-  const trim = new T.Mesh(new T.BoxGeometry(1.02, 0.045, 0.021), orange)
+  const trim = new T.Mesh(new T.BoxGeometry(1.02, 0.045, 0.021), teal)
   flap.add(foil, trim)
   group.add(flap)
   // A printed wing wordmark and two-sided number panels. The small canvas
@@ -247,11 +252,11 @@ export function formula(color: string, env: T.Texture) {
     texture.anisotropy = 4
     return new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture }))
   }
-  const name = print('N E O N    R U S H', 0.94, 0.178, '#edffff', '#111724')
+  const name = print('N E O N    R U S H', 0.94, 0.178, '#00f2da', '#0d1118')
   name.rotation.x = -Math.PI / 2
   name.position.set(0, 0.022, -0.112)
   flap.add(name)
-  const number = print('01  //  NR', 0.384, 0.151, '#ffffff', '#101621')
+  const number = print('44  //  AMG', 0.384, 0.151, '#e8f1f8', '#0d1118')
   for (const s of [-1, 1]) {
     const badge = number.clone()
     badge.rotation.set(-0.16, (s * Math.PI) / 2, 0)
@@ -260,7 +265,7 @@ export function formula(color: string, env: T.Texture) {
     for (let j = 0; j < 3; j++) {
       const x = s * (0.422 + j * 0.086)
       link(
-        j === 0 ? orange : carbon,
+        j === 0 ? teal : carbon,
         [x, 0.587 + j * 0.014, -0.32],
         [x + s * 0.17, 0.644 - j * 0.004, -0.06],
         0.023,
@@ -321,11 +326,11 @@ export function formula(color: string, env: T.Texture) {
         wheel.add(mesh)
       }
       part(tire, rubber, 0)
-      part(ring, orange, w + 0.002)
-      part(ring, orange, -w - 0.002)
+      part(ring, teal, w + 0.002)
+      part(ring, teal, -w - 0.002)
       part(hub, carbon, w - 0.041)
       part(spokes, rim, w - 0.008)
-      part(nut, orange, w + 0.008)
+      part(nut, teal, w + 0.008)
       part(new T.BoxGeometry(0.009, 0.023, 0.125), pearl, w + 0.002, 0.266)
       part(hub, carbon, -w + 0.041)
       part(spokes, dark, -w + 0.012)
