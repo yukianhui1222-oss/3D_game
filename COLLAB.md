@@ -44,13 +44,18 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 - [ ] F1 race mechanics (qualifying, sector timing, pit stops, ghost car)
 
 ### Antigravity (`antigravity/visuals`)
-- [ ] Polish driving HUD & dashboard (F1 / Forza Horizon telemetry style)
+- [x] Polish driving HUD & dashboard (F1 / Forza Horizon telemetry style)
 - [ ] Track scenery, lighting, sky & asphalt surface polish
-- [ ] Unify main menu & garage visual theme with Workshop / Profile
+- [x] Unify main menu & garage visual theme with Workshop / Profile
 
 ## Handoff Notes
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
+
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 1)**:
+  - Upgraded `#speed` cluster, `#transmission` gear badge, `#tach` redline glow, `#stats` F1-style left-accent broadcast card, and framed frosted `#map` minimap in `style.css`.
+  - Unified `#garage` bar with frosted glass backdrop matching Workshop & Profile, and anchored `#garage #vehicle` cleanly above the bar (`position: absolute; bottom: calc(100% + 12px)`).
+  - Zero gameplay `.ts` files touched — safe to merge alongside `codex/gameplay`.
 
 - **2026-12-19 (Baseline on `main`)**:
   - Workshop button moved into `#garage` with neon highlight and responsive wrap.
