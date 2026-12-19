@@ -69,12 +69,12 @@ export class Handling {
     // Ease into the shoulder as the outside tyre crosses the painted edge.
     const kerb = formula && road ? ramp((Math.abs(road.offset) + 0.89 - 9.45) / 1.17) : 0
     const lateralLimit = formula
-      ? (17 + 25 * pressure) * surface * (1 - 0.08 * kerb) * Math.sqrt(cfg.grip / 8.82)
+      ? (21 + 26 * pressure) * surface * (1 - 0.06 * kerb) * Math.sqrt(cfg.grip / 8.82)
       : Infinity
     const moving = clamp(speed * 0.26, 0, 1)
     const slipAngle = Math.atan2(lateral, Math.max(forward, 4))
     const countersteer = turn * slipAngle > 0.06 && forward > 0
-    const response = formula ? (countersteer ? 25 : 19) : countersteer ? 17 : 11
+    const response = formula ? (countersteer ? 20 : 14) : countersteer ? 17 : 11
     this.steer += (turn - this.steer) * ease(response, dt)
 
     // Build rear slip only while cornering. Ease out more slowly than we enter.
@@ -107,7 +107,7 @@ export class Handling {
       const limited = yawTarget / (1 + demand ** 4) ** 0.25
       yawTarget = circuitGrip ? limited : limited + (yawTarget - limited) * ramp(blend / 0.5)
     }
-    this.yawRate += (yawTarget - this.yawRate) * ease(formula ? 28 : countersteer ? 23 : 17, dt)
+    this.yawRate += (yawTarget - this.yawRate) * ease(formula ? 19 : countersteer ? 23 : 17, dt)
     angle += this.yawRate * dt
 
     const sx = Math.sin(angle),
@@ -151,9 +151,9 @@ export class Handling {
     let drive = power > 0 && along >= 0 ? power * (box?.torque ?? 1) : power
     if (formula) {
       const traction =
-        (11.6 + 21 * pressure) * surface * (1 + (cfg.tyres ?? 0)) * available * (1 - kerb * 0.1)
+        (13.8 + 22 * pressure) * surface * (1 + (cfg.tyres ?? 0)) * available * (1 - kerb * 0.08)
       const excess = along >= 0 ? Math.max(0, drive - traction) : 0
-      const spin = clamp((excess / Math.max(1, drive)) * 0.48, 0, 0.35)
+      const spin = clamp((excess / Math.max(1, drive)) * 0.42, 0, 0.32)
       this.wheelspin += (spin - this.wheelspin) * ease(spin > this.wheelspin ? 14 : 22, dt)
       drive -= excess
     }
@@ -171,7 +171,7 @@ export class Handling {
     const load = ramp(Math.abs(this.roll) / 0.075)
     const balance = 1 - load * (0.045 + 0.035 * blend + 0.035 * wet)
     const slideGrip = 2.6 * (1 + (cfg.tyres ?? 0) * 0.6)
-    const rearGrip = formula ? 1 - 0.5 * this.wheelspin - kerb * 0.045 : 1
+    const rearGrip = formula ? 1 - 0.35 * this.wheelspin - kerb * 0.035 : 1
     const grip =
       (cfg.grip + (slideGrip - cfg.grip) * blend) *
       gripFactor(wet) *
