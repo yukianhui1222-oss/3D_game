@@ -3440,3 +3440,20 @@ footer kbd {
 #overlay.hasBoard #home {
   background: rgba(14, 16, 36, 0.55) !important;
 }
+
+/* Exact horizontal alignment for Qualifying Lap & AI Cars pills */
+#qualiToggle:not([hidden]),
+#aiControl:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  box-sizing: border-box;
+  vertical-align: middle;
+  padding: 0 14px;
+  margin: 0 6px 10px 0;
+  line-height: 1;
+}
+#qualiToggle input {
+  margin: 0;
+}
