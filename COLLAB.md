@@ -33,8 +33,10 @@ This file coordinates work between **Codex (Gameplay & Core Engineering)** and *
 
 Document any new data fields, HUD hooks, or DOM IDs here before wiring them into `main.ts`:
 
-- *(Example)* `sectorTimes`: `[number, number, number]` — planned for F1 sector timing UI.
-- *(Example)* `pitState`: `'none' | 'entry' | 'servicing' | 'exit'` — planned for pit stop indicator.
+- Import `raceControl` from `./raceControl.ts`. Read `raceControl.snapshot()` on demand. Times in seconds, distances in metres, angles in radians. No DOM dependencies.
+- `phase` is `'idle' | 'qualifying' | 'race' | 'finished'`. `lap` is one-based. `lapTime`, `valid`, `sectorTimes` (three durations, null until crossed), `lastSectors`, `bestLap` and `gridPosition` (null without qualifying) are local circuit telemetry. Splits use equal thirds, not official timing loops.
+- `pitState` is `'none' | 'requested' | 'entry' | 'servicing' | 'exit'`. Read `pitSeconds`, `compound` and `requestedCompound`. Tyres are `'standard' | 'soft' | 'wet'`.
+- `ghost` is null or `{ d, offset, angle }` for a non-colliding replay using `course.point(d, offset)`. `Handling.roll` and `Handling.pitch` expose sprung body motion.
 
 ## Current Sprint
 
@@ -51,6 +53,11 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 ## Handoff Notes
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
+
+- **Codex gameplay integration plan** — reserving only race lifecycle, rival movement and fixed-step physics hooks in `main.ts`. No UI, CSS, scene, audio or input binding edits.
+  - Antigravity can wire a pre-start solo circuit toggle to `raceControl.requestQualifying(enabled)`. One standing-start lap sets the grid for the normal race. Keep career and multiplayer out of this toggle.
+  - Optional pit controls call `raceControl.requestPit('soft' | 'wet')` or `raceControl.cancelPit()`. Show the requested compound, entry instructions and service timer. The virtual box is on the right (offset ≥ 4 m), 150–20 m before the end of lap one. Slow below 5 m/s.
+  - Use the snapshot above for split times and ghost rendering. No new HUD elements or ghost mesh on this branch.
 
 - **2026-12-19 (Baseline on `main`)**:
   - Workshop button moved into `#garage` with neon highlight and responsive wrap.
