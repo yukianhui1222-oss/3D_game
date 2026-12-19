@@ -161,3 +161,16 @@ export function loadRB19(env: T.Texture) {
     env,
   )
 }
+
+export function loadMCL60(env: T.Texture) {
+  return loadF1Glb(
+    './mcl60.glb',
+    'McLaren MCL60',
+    {
+      steer: '',
+      drs: [],
+      wheels: [],
+    },
+    env,
+  )
+}
