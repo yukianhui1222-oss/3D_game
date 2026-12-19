@@ -3,11 +3,17 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { glow, groundShadow } from './car.ts'
 
-export async function loadW14(env: T.Texture) {
+export interface F1GlbNodes {
+  steer: string
+  drs: string[]
+  wheels: [wheel: string, tire: string, front: boolean][]
+}
+
+export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene: raw } = await loader.loadAsync('./w14.glb')
+  const { scene: raw } = await loader.loadAsync(url)
   const group = new T.Group()
-  group.name = 'Mercedes-AMG W14'
+  group.name = name
 
   const model = new T.Group()
   model.add(raw)
@@ -33,8 +39,8 @@ export async function loadW14(env: T.Texture) {
 
   // Auto-detect forward axis using steering wheel vs DRS rear wing, and orient front to -Z.
   model.updateMatrixWorld(true)
-  const steerNode = raw.getObjectByName('STEER_HR_233')
-  const drsNode = raw.getObjectByName('DRS_157') || raw.getObjectByName('FLAP_DRS_161')
+  const steerNode = raw.getObjectByName(nodes.steer)
+  const drsNode = nodes.drs.map((n) => raw.getObjectByName(n)).find(Boolean)
   if (steerNode && drsNode) {
     const sb = new T.Box3().setFromObject(steerNode).getCenter(new T.Vector3())
     const db = new T.Box3().setFromObject(drsNode).getCenter(new T.Vector3())
@@ -51,14 +57,8 @@ export async function loadW14(env: T.Texture) {
   model.scale.setScalar(scale)
   model.updateMatrixWorld(true)
 
-  const wheelDefs: [wheel: string, tire: string, front: boolean][] = [
-    ['WHEEL_LF_72', 'TIRE_LF_71', true],
-    ['WHEEL_RF_92', 'TIRE_RF_91', true],
-    ['WHEEL_LR_154', 'TIRE_LR_153', false],
-    ['WHEEL_RR_108', 'TIRE_RR_107', false],
-  ]
   const tyreBox = new T.Box3()
-  for (const [, tName] of wheelDefs) {
+  for (const [, tName] of nodes.wheels) {
     const tNode = raw.getObjectByName(tName)
     if (tNode) tyreBox.expandByObject(tNode)
   }
@@ -70,10 +70,9 @@ export async function loadW14(env: T.Texture) {
   group.updateMatrixWorld(true)
 
   // Keep every WHEEL_* node inside its native HUB_* parent (0.000mm offset, zero camber wobble!).
-  // Spin directly around each wheel's exact local X axle; steer front hubs around world Y in-place.
   const wheels: T.Object3D[] = []
   const frontHubs: { hub: T.Object3D; base: T.Quaternion; parentInv: T.Quaternion }[] = []
-  for (const [wName, , front] of wheelDefs) {
+  for (const [wName, , front] of nodes.wheels) {
     const wNode = raw.getObjectByName(wName)
     if (!wNode) continue
     wheels.push(wNode)
@@ -89,7 +88,6 @@ export async function loadW14(env: T.Texture) {
     }
   }
 
-  // Add subtle rear rain-light glow & central exhaust flame.
   const rearGlow = glow('#ff0738', 0.55, 0.3)
   rearGlow.position.set(0, 0.42, 2.55)
   const jet = glow('#6ecfff', 0.72, 0.58)
@@ -100,7 +98,7 @@ export async function loadW14(env: T.Texture) {
   const paintMat =
     paint || new T.MeshStandardMaterial({ color: '#0c1016', metalness: 0.48, roughness: 0.22 })
 
-  const drsFlap = raw.getObjectByName('FLAP_DRS_161') || raw.getObjectByName('DRS_157')
+  const drsFlap = drsNode
   const drsBase = drsFlap ? drsFlap.rotation.x : 0
   const steerQ = new T.Quaternion()
   const yAxis = new T.Vector3(0, 1, 0)
@@ -115,7 +113,9 @@ export async function loadW14(env: T.Texture) {
     steerFront(turn: number) {
       steerQ.setFromAxisAngle(yAxis, -turn * 0.28)
       for (const h of frontHubs) {
-        h.hub.quaternion.copy(h.base).premultiply(h.parentInv.clone().multiply(steerQ).multiply(h.parentInv.clone().invert()))
+        h.hub.quaternion
+          .copy(h.base)
+          .premultiply(h.parentInv.clone().multiply(steerQ).multiply(h.parentInv.clone().invert()))
       }
     },
     wing(open: boolean, dt = 1) {
@@ -124,4 +124,40 @@ export async function loadW14(env: T.Texture) {
       drsFlap.rotation.x += (target - drsFlap.rotation.x) * (1 - Math.exp(-20 * dt))
     },
   }
+}
+
+export function loadW14(env: T.Texture) {
+  return loadF1Glb(
+    './w14.glb',
+    'Mercedes-AMG W14',
+    {
+      steer: 'STEER_HR_233',
+      drs: ['FLAP_DRS_161', 'DRS_157'],
+      wheels: [
+        ['WHEEL_LF_72', 'TIRE_LF_71', true],
+        ['WHEEL_RF_92', 'TIRE_RF_91', true],
+        ['WHEEL_LR_154', 'TIRE_LR_153', false],
+        ['WHEEL_RR_108', 'TIRE_RR_107', false],
+      ],
+    },
+    env,
+  )
+}
+
+export function loadRB19(env: T.Texture) {
+  return loadF1Glb(
+    './rb19.glb',
+    'Oracle Red Bull RB19',
+    {
+      steer: 'STEER_HR_142',
+      drs: ['FLAP_DRS_37', 'DRS_34'],
+      wheels: [
+        ['WHEEL_LF_29', 'TIRE_LF_28', true],
+        ['WHEEL_RF_188', 'TIRE_RF_187', true],
+        ['WHEEL_LR_168', 'TIRE_LR_167', false],
+        ['WHEEL_RR_240', 'TIRE_RR_239', false],
+      ],
+    },
+    env,
+  )
 }

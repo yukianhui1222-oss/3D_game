@@ -15,6 +15,7 @@ const mounts = {
   4: [1.22, 2.1, 2.18, 0.3, 2.37, 0.56],
   5: [1.12, 2.12, 1.98, 0.55, 2.32, 0.55],
   6: [1.07, 2.18, 1.04, 0.32, 2.36, 0.48],
+  7: [1.07, 2.18, 1.04, 0.32, 2.36, 0.48],
 }
 function texture(w: number, h: number) {
   const canvas = document.createElement('canvas')

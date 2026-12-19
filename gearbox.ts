@@ -39,6 +39,13 @@ export const engines = {
     tone: [0.09, 0.14, 1, 0.08, 0.04, 0.57, 0.03, 0.02, 0.35, 0, 0.01, 0.16],
     filter: 4200,
   },
+  7: {
+    idle: 3700,
+    red: 12800,
+    cylinders: 6,
+    tone: [0.09, 0.14, 1, 0.08, 0.04, 0.58, 0.03, 0.02, 0.34, 0, 0.01, 0.16],
+    filter: 4200,
+  },
 } satisfies Record<
   Spec['id'],
   { idle: number; red: number; cylinders: number; tone: number[]; filter: number }
@@ -65,7 +72,7 @@ export class Gearbox {
   engine = engines[2]
   private ratios = ratios
   get formula() {
-    return this.engine === engines[6]
+    return this.engine === engines[6] || this.engine === engines[7]
   }
   manual = false
   reset(id: Spec['id'], boost: number) {

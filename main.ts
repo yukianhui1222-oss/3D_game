@@ -33,10 +33,10 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
-import { loadW14 } from './mercedes.ts'
+import { loadW14, loadRB19 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
-import { fleet, savedPaint } from './garage.ts'
+import { fleet, isFormulaId, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { formula } from './formula.ts'
 import { car, paints } from './car.ts'
@@ -288,6 +288,10 @@ async function init() {
     console.error('W14 unavailable', err)
     return null
   })
+  const rb19 = await loadRB19(env).catch((err) => {
+    console.error('RB19 unavailable', err)
+    return null
+  })
   const cars = fleet.map((spec, index) => {
     const color = paints[garagePaint[index]]
     if (spec.id === 2)
@@ -303,7 +307,9 @@ async function init() {
         steerFront: (_angle: number) => {},
         points: { track: 1, axle: 1.45, pipe: 0.72, tail: 2.34, jetHeight: 0.34 },
       }
-    return spec.id === 6 ? (w14 ?? formula(color, env)) : supercar(spec.id, color, env)
+    if (spec.id === 6) return w14 ?? formula(color, env)
+    if (spec.id === 7) return rb19 ?? formula('#1e41ff', env)
+    return supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
   const ghostCar = car('#33f5ff')
@@ -385,6 +391,8 @@ async function init() {
       model = car(color)
     } else if (rp.carId === 6) {
       model = await loadW14(env).catch(() => formula(color, env))
+    } else if (rp.carId === 7) {
+      model = await loadRB19(env).catch(() => formula('#1e41ff', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -1290,7 +1298,7 @@ async function init() {
         rv.model.group.visible = false
         rv.b.setEnabled(false)
       }
-      const isF1Grid = mode === 0 && fleet[selected].id === 6
+      const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
       const wantAI = mode === 0 && !raceControl.qualifying ? aiCount : 0
       // Player always starts cleanly inside Grid Box 0 (d=0, side=+3.8) so progress counter stays at 0.
       if (mode === 0 && !inCity()) {
@@ -1754,7 +1762,7 @@ async function init() {
         fixed,
         elapsed,
         sky.wet,
-        event ? paceFor(round) : fleet[selected].id === 6 ? 1.2 : 1.09,
+        event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.2 : 1.09,
         throttle && !brake && !key('drift') && aligned > 0.96,
       )
     }
@@ -1789,7 +1797,7 @@ async function init() {
     if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
     else {
       bots.forEach((_, i) => tickBot(i))
-      const isF1Grid = mode === 0 && fleet[selected].id === 6
+      const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
       extraBots.forEach((eb, k) => {
         if (!eb.active) return
         const grade = course.profile.grade(eb.d)
@@ -1984,7 +1992,7 @@ async function init() {
   }
   function drawHUD() {
     const snap = raceControl.snapshot()
-    const isF1Dash = fleet[selected].id === 6 && mode === 0 && !onlineRace
+    const isF1Dash = isFormulaId(fleet[selected].id) && mode === 0 && !onlineRace
     document.body.classList.toggle('f1Mode', isF1Dash)
     show('f1Dash', isF1Dash)
     if (isF1Dash) {
@@ -2289,7 +2297,7 @@ async function init() {
     } else {
       const followError = angle + handling.cameraOffset - camAngle
       camAngle += Math.atan2(Math.sin(followError), Math.cos(followError)) * (1 - Math.exp(-dt * 6))
-      const isF1 = fleet[selected].id === 6
+      const isF1 = isFormulaId(fleet[selected].id)
       const back = (isF1 ? [6.3, 8.8, 0.25] : [7.8, 10.4, 1.4])[view],
         up = (isF1 ? [2.15, 4.2, 1.18] : [3.45, 5.9, 1.72])[view]
       const a = view === 2 ? angle : camAngle
@@ -2323,11 +2331,11 @@ async function init() {
       }
       camera.lookAt(aim)
       // Speed drives the view, so releasing boost does not zoom in at full pace.
-      const baseFov = fleet[selected].id === 6 ? 66 : 61
-      const drsOpen = fleet[selected].id === 6 && raceControl.snapshot().drs === 'open'
+      const baseFov = isF1 ? 66 : 61
+      const drsOpen = isF1 && raceControl.snapshot().drs === 'open'
       const targetFov =
         baseFov +
-        Math.min(speed * (fleet[selected].id === 6 ? 0.22 : 0.18), fleet[selected].id === 6 ? 24 : 18) +
+        Math.min(speed * (isF1 ? 0.22 : 0.18), isF1 ? 24 : 18) +
         (boost ? 3.5 : 0) +
         (drsOpen ? 3 : 0)
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * (boost || drsOpen ? 5.5 : 2.8)))
