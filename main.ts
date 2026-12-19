@@ -100,6 +100,24 @@ let audio: AudioContext | undefined,
   motor: ReturnType<typeof powerSound> | undefined,
   music: ReturnType<typeof playMusic> | undefined,
   sound = get('muted') !== 1
+let menuBgmState: 'menu' | 'race' = 'menu'
+const menuBgm = new Audio('./menu-bgm.mp3')
+menuBgm.loop = true
+menuBgm.volume = 0.45
+menuBgm.preload = 'auto'
+let menuBgmAvailable = true
+menuBgm.onerror = () => {
+  menuBgmAvailable = false
+}
+
+function syncMenuBgm() {
+  const shouldPlay = menuBgmAvailable && sound && !document.hidden && menuBgmState === 'menu'
+  if (shouldPlay) {
+    if (menuBgm.paused) void menuBgm.play().catch(() => {})
+  } else if (!menuBgm.paused) {
+    menuBgm.pause()
+  }
+}
 
 function prepareMusic(ctx: AudioContext) {
   try {
@@ -119,6 +137,7 @@ function prepareMusic(ctx: AudioContext) {
 
 function syncAudio() {
   $('sound').setAttribute('aria-pressed', String(sound))
+  syncMenuBgm()
   if (!sound || document.hidden) {
     motor?.mute()
     if (audio) void audio.suspend().catch(() => {})
@@ -145,11 +164,12 @@ function syncAudio() {
 function unlockAudio(event: Event) {
   if (
     sound &&
-    audio?.state !== 'running' &&
     !document.hidden &&
     !$('sound').contains(event.target as Node)
-  )
-    syncAudio()
+  ) {
+    if (audio?.state !== 'running') syncAudio()
+    else syncMenuBgm()
+  }
 }
 for (const event of ['pointerdown', 'pointerup', 'keydown']) {
   document.addEventListener(event, unlockAudio, { capture: true })
@@ -1186,6 +1206,8 @@ async function init() {
     show('overlay', false)
     show('hud', false)
     show('menu', true)
+    menuBgmState = 'menu'
+    syncMenuBgm()
     show('garage', true)
     show('help', true)
     show('pause', false)
@@ -1339,6 +1361,8 @@ async function init() {
     sky.reset(weather)
     keys.clear()
     document.body.classList.add('play')
+    menuBgmState = 'race'
+    syncMenuBgm()
     for (const id of ['overlay', 'menu', 'garage', 'help']) show(id, false)
     show('slope', course.id !== 'bay')
     $('map').classList.toggle('expandable', inCity())
@@ -2675,7 +2699,10 @@ async function init() {
       requestAnimationFrame(loop)
       return
     }
-    if (sound) music?.(state === 'paused' ? 0 : state === 'drive' ? 0.105 : 0.195)
+    if (sound) {
+      const customMenuPlaying = menuBgmState === 'menu' && menuBgmAvailable && !menuBgm.paused
+      music?.(customMenuPlaying || state === 'paused' ? 0 : state === 'drive' ? 0.105 : 0.195)
+    }
     if (state === 'opening' || state === 'grid') {
       filmTime += dt
       if (filmTime >= duration[state]) {

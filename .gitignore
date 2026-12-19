@@ -5,3 +5,4 @@ textures/
 *.log
 .vscode/
 .DS_Store
+*.mp3
