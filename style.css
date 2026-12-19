@@ -479,7 +479,7 @@ kbd {
 #f1Hud {
   position: absolute;
   left: 4vw;
-  top: calc(4vh + clamp(68px, 7.6vw, 110px));
+  bottom: calc(4vh + clamp(145px, 15vw, 240px));
   min-width: 248px;
   padding: 9px 12px;
   border-radius: 0 10px 10px 0;
@@ -1488,9 +1488,9 @@ body:not(.play) #game canvas:active {
 }
 @media (min-aspect-ratio: 111/100) {
   #garage #vehicle {
-    bottom: auto;
-    top: 4vh;
-    right: calc(4vw + 100px + var(--key-tool));
+    top: auto;
+    bottom: calc(100% + 12px);
+    right: 0;
   }
 }
 @media (max-aspect-ratio: 111/100) {
@@ -2153,7 +2153,7 @@ body:not(.play) #game canvas:active {
     --key-tool: 40px;
   }
   #garage #vehicle {
-    right: calc(4vw + 120px);
+    right: 0;
   }
   #overlay.withMap {
     align-items: safe center;
@@ -2323,5 +2323,102 @@ body:not(.play) #game canvas:active {
   #garage #weather {
     letter-spacing: 0.01em;
     min-width: 65px;
+  }
+}
+/* Horizon-style polish & large-screen responsive scaling */
+.brand button,
+.tools button {
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+.brand button:hover,
+.tools button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px #54fff728;
+}
+.primary {
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: 0 8px 28px #54fff738;
+}
+.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 34px #54fff75c;
+}
+#selectTrack {
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
+}
+#selectTrack:hover {
+  border-color: var(--aqua);
+  transform: translateY(-1px);
+}
+footer {
+  text-shadow: 0 2px 8px #020312cc;
+}
+footer kbd {
+  border-color: #9b96e866;
+  background: #100e2ccc;
+  box-shadow: inset 0 -1px 0 #0006;
+}
+@media (min-width: 1440px) and (min-height: 820px) {
+  header,
+  #menu,
+  #garage,
+  footer#help {
+    zoom: 1.16;
+  }
+  header {
+    inset: 3.2vh 3.2vw auto;
+  }
+  #garage {
+    right: 3.2vw;
+    bottom: 9.5vh;
+  }
+  footer#help {
+    bottom: 2.8vh;
+    left: 3.2vw;
+    right: 3.2vw;
+  }
+}
+@media (min-width: 1920px) and (min-height: 980px) {
+  header,
+  #menu,
+  #garage,
+  footer#help {
+    zoom: 1.32;
+  }
+  header {
+    inset: 2.8vh 2.8vw auto;
+  }
+  #garage {
+    right: 2.8vw;
+    bottom: 8.5vh;
+  }
+  footer#help {
+    bottom: 2.4vh;
+    left: 2.8vw;
+    right: 2.8vw;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1150px) {
+  header,
+  #menu,
+  #garage,
+  footer#help {
+    zoom: 1.5;
+  }
+  header {
+    inset: 2.4vh 2.4vw auto;
+  }
+  #garage {
+    right: 2.4vw;
+    bottom: 7.5vh;
+  }
+  footer#help {
+    bottom: 2vh;
+    left: 2.4vw;
+    right: 2.4vw;
   }
 }
