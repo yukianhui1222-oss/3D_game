@@ -293,6 +293,28 @@
           </svg></button
         ><button id="recover" aria-label="Reset vehicle">↻</button>
       </div>
+      <canvas id="lensRain" width="1280" height="720" aria-hidden="true"></canvas>
+      <div id="f1Dash" hidden>
+        <div class="f1RingWrap">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="ringBg" cx="50" cy="50" r="42" />
+            <circle id="f1BattArc" class="ringBatt" cx="50" cy="50" r="42" />
+          </svg>
+          <div class="ringVal"><small>BATT</small><strong id="f1BattPct">100%</strong></div>
+        </div>
+        <div class="f1Center">
+          <div id="f1Leds"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <strong id="f1GearBig">1</strong>
+          <small id="f1DashTag">AUTO</small>
+        </div>
+        <div class="f1RingWrap">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="ringBg" cx="50" cy="50" r="42" />
+            <circle id="f1RpmArc" class="ringRpm" cx="50" cy="50" r="42" />
+          </svg>
+          <div class="ringVal"><small>KPH</small><strong id="f1SpeedBig">0</strong><em id="f1RpmBig">3700</em></div>
+        </div>
+      </div>
       <div id="speed">
         <div class="tachHead"><span id="rpm">1000 RPM</span><span id="shiftHint"></span></div>
         <div id="tach"><span></span></div>

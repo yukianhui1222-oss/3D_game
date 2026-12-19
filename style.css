@@ -2579,3 +2579,143 @@ footer kbd {
     top: 2.4vh;
   }
 }
+
+/* F1 25 cockpit dual-ring telemetry & lens raindrops */
+#lensRain {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 1;
+}
+.f1Mode #speed {
+  display: none;
+}
+#f1Dash:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  bottom: 2.8vh;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 22px;
+  border-radius: 18px;
+  border: 1px solid #9692f044;
+  background: linear-gradient(180deg, #0b0d24cc, #060716e8);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 40px #020312aa, inset 0 1px 0 #ffffff18;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 3;
+}
+.f1RingWrap {
+  position: relative;
+  width: 84px;
+  height: 84px;
+}
+.f1RingWrap svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(135deg);
+}
+.f1RingWrap circle {
+  fill: none;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  stroke-dasharray: 200 264;
+}
+.f1RingWrap .ringBg {
+  stroke: #ffffff22;
+}
+.f1RingWrap .ringBatt {
+  stroke: #ffe047;
+  transition: stroke-dashoffset 0.08s linear;
+}
+.f1RingWrap .ringRpm {
+  stroke: var(--aqua);
+  transition: stroke-dashoffset 0.06s linear;
+}
+.ringVal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+.ringVal small {
+  font: 700 10px Rajdhani, sans-serif;
+  letter-spacing: 0.12em;
+  color: #bcbcd9;
+}
+.ringVal strong {
+  font: 900 italic 22px var(--display);
+  color: white;
+}
+.ringVal em {
+  font: 700 10px Rajdhani, sans-serif;
+  font-style: normal;
+  color: var(--aqua);
+  margin-top: 1px;
+}
+.f1Center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+}
+#f1Leds {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+#f1Leds i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffffff24;
+}
+#f1Leds i.on.g {
+  background: #3eff9e;
+  box-shadow: 0 0 8px #3eff9e;
+}
+#f1Leds i.on.r {
+  background: #ff2d60;
+  box-shadow: 0 0 8px #ff2d60;
+}
+#f1Leds i.on.p {
+  background: #a970ff;
+  box-shadow: 0 0 8px #a970ff;
+}
+#f1GearBig {
+  font: 900 italic 44px/0.92 var(--display);
+  color: white;
+  text-shadow: 0 0 20px #54fff740;
+}
+#f1DashTag {
+  font: 700 11px Rajdhani, sans-serif;
+  letter-spacing: 0.14em;
+  color: var(--aqua);
+  margin-top: 2px;
+}
+#f1DashTag.drs {
+  color: #3eff9e;
+}
+@media (min-width: 1440px) and (min-height: 820px) {
+  #f1Dash {
+    zoom: 1.16;
+  }
+}
+@media (min-width: 1920px) and (min-height: 980px) {
+  #f1Dash {
+    zoom: 1.3;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1150px) {
+  #f1Dash {
+    zoom: 1.46;
+  }
+}

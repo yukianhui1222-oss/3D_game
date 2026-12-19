@@ -1008,7 +1008,10 @@ async function init() {
     line.hide()
     fx.clear()
     keys.clear()
-    document.body.classList.remove('play')
+    document.body.classList.remove('play', 'f1Mode')
+    show('f1Dash', false)
+    show('cornerWarn', false)
+    lensCtx.clearRect(0, 0, lensCanvas.width, lensCanvas.height)
     show('overlay', false)
     show('hud', false)
     show('menu', true)
@@ -1775,8 +1778,71 @@ async function init() {
     guideLabel = document.querySelector('#guide span')!,
     comboLabel = document.querySelector('#combo strong')!,
     comboBar = document.querySelector<HTMLElement>('#combo i')!
+  const lensCanvas = $('lensRain') as HTMLCanvasElement,
+    lensCtx = lensCanvas.getContext('2d')!
+  const rainDrops = Array.from({ length: 42 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 2 + Math.random() * 5,
+    s: 0.45 + Math.random() * 0.9,
+  }))
+  const f1BattArc = $('f1BattArc') as unknown as SVGCircleElement,
+    f1RpmArc = $('f1RpmArc') as unknown as SVGCircleElement,
+    f1Leds = Array.from(document.querySelectorAll<HTMLElement>('#f1Leds i'))
+  function drawLensRain(rain: number, kmh: number) {
+    const w = lensCanvas.width,
+      h = lensCanvas.height
+    if (rain < 0.06 || state !== 'drive') {
+      lensCtx.clearRect(0, 0, w, h)
+      return
+    }
+    lensCtx.clearRect(0, 0, w, h)
+    const count = Math.min(rainDrops.length, Math.round(rain * rainDrops.length))
+    const drift = 0.002 + (kmh / 350) * 0.012
+    for (let i = 0; i < count; i++) {
+      const d = rainDrops[i]
+      d.y += drift * d.s
+      d.x += (d.x - 0.5) * drift * 0.45
+      if (d.y > 1.05 || d.x < -0.05 || d.x > 1.05) {
+        d.x = Math.random()
+        d.y = Math.random() * 0.35
+      }
+      const px = d.x * w,
+        py = d.y * h
+      const streak = d.r * (1.2 + (kmh / 200) * 2.2)
+      const g = lensCtx.createRadialGradient(px - d.r * 0.3, py - d.r * 0.3, 0.5, px, py, streak)
+      g.addColorStop(0, `rgba(255,255,255,${0.32 * rain})`)
+      g.addColorStop(0.5, `rgba(180,220,255,${0.14 * rain})`)
+      g.addColorStop(1, 'rgba(180,220,255,0)')
+      lensCtx.fillStyle = g
+      lensCtx.beginPath()
+      lensCtx.ellipse(px, py, d.r * 0.85, streak, (d.x - 0.5) * 0.5, 0, Math.PI * 2)
+      lensCtx.fill()
+    }
+  }
   function drawHUD() {
     const snap = raceControl.snapshot()
+    const isF1Dash = fleet[selected].id === 6 && mode === 0 && !onlineRace
+    document.body.classList.toggle('f1Mode', isF1Dash)
+    show('f1Dash', isF1Dash)
+    if (isF1Dash) {
+      const batt = clamp(fuel / cfg.capacity, 0, 1)
+      const rev = clamp((box.rpm - box.engine.idle) / (box.engine.red - box.engine.idle), 0, 1)
+      f1BattArc.style.strokeDashoffset = String(200 * (1 - batt))
+      f1RpmArc.style.strokeDashoffset = String(200 * (1 - rev))
+      text('f1BattPct', Math.round(batt * 100) + '%')
+      text('f1GearBig', box.reverse ? 'R' : String(box.gear))
+      text('f1SpeedBig', String(Math.round(speed * 3.6)))
+      text('f1RpmBig', String(Math.round(box.rpm)))
+      const tag = snap.drs === 'open' ? 'DRS OPEN' : box.manual ? 'MANUAL' : 'AUTO'
+      text('f1DashTag', tag)
+      $('f1DashTag').classList.toggle('drs', snap.drs === 'open')
+      const lit = Math.round(rev * f1Leds.length)
+      f1Leds.forEach((el, i) => {
+        el.className = i < lit ? 'on ' + (i < 4 ? 'g' : i < 7 ? 'r' : 'p') : ''
+      })
+    }
+    drawLensRain(sky.air.rain, speed * 3.6)
     const showF1 = mode === 0 && !onlineRace && snap.phase !== 'idle'
     show('f1Hud', showF1)
     if (showF1) {
