@@ -41,6 +41,7 @@ import {
   loadSF26,
   loadR26,
   loadAMR26,
+  loadMAC26,
   type LoadedF1,
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
@@ -317,6 +318,10 @@ async function init() {
     console.error('AMR26 unavailable', err)
     return null
   })
+  const mac26 = await loadMAC26(env).catch((err) => {
+    console.error('MAC26 unavailable', err)
+    return null
+  })
   const cars = fleet.map((spec, index) => {
     const color = paints[garagePaint[index]]
     if (spec.id === 2)
@@ -338,6 +343,7 @@ async function init() {
     if (spec.id === 9) return sf26 ?? formula('#e10600', env)
     if (spec.id === 10) return r26 ?? formula('#e6002b', env)
     if (spec.id === 11) return amr26 ?? formula('#006f62', env)
+    if (spec.id === 12) return mac26 ?? formula('#c8d2dc', env)
     return supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
@@ -430,6 +436,8 @@ async function init() {
       model = await loadR26(env).catch(() => formula('#e6002b', env))
     } else if (rp.carId === 11) {
       model = await loadAMR26(env).catch(() => formula('#006f62', env))
+    } else if (rp.carId === 12) {
+      model = await loadMAC26(env).catch(() => formula('#c8d2dc', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -854,7 +862,7 @@ async function init() {
     '#1d9bf0',
     '#e10600',
   ]
-  const realF1Pool = [w17, rb22, mcl39, sf26, r26, amr26].filter((m): m is LoadedF1 => !!m)
+  const realF1Pool = [w17, rb22, mcl39, sf26, r26, amr26, mac26].filter((m): m is LoadedF1 => !!m)
   const shuffledF1: LoadedF1[] = []
   const pickAiF1 = (idx: number, fallbackColor: string) => {
     if (!realF1Pool.length) return formula(fallbackColor, env)

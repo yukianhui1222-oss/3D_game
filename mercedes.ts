@@ -286,3 +286,21 @@ export function loadAMR26(env: T.Texture) {
     env,
   )
 }
+
+export function loadMAC26(env: T.Texture) {
+  return loadF1Glb(
+    './mac26.glb',
+    'Cadillac MAC-26',
+    {
+      steer: '',
+      drs: [],
+      wheels: [
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
+      ],
+    },
+    env,
+  )
+}

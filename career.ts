@@ -260,7 +260,20 @@ export const formats = {
 }
 export const modeFor = { race: 0, drift: 1, traps: 1, escape: 2, relay: 3 }
 export const durationFor = { drift: 75, traps: 90 }
-export const prices = { 1: 0, 2: 26000, 3: 18500, 4: 22000, 5: 7000, 6: 32000, 7: 32000, 8: 32000, 9: 32000, 10: 32000, 11: 32000 }
+export const prices = {
+  1: 0,
+  2: 26000,
+  3: 18500,
+  4: 22000,
+  5: 7000,
+  6: 32000,
+  7: 32000,
+  8: 32000,
+  9: 32000,
+  10: 32000,
+  11: 32000,
+  12: 32000,
+}
 export const parts = [
   ['Engine', 'ECU map', 'High-lift cams', 'Forged internals', 1800, 'Acceleration +5% · top speed +3.5%'],
   ['Turbo', 'Boost control', 'Twin scroll', 'Competition turbo', 1500, 'Up to +8% thrust above 90 km/h'],
