@@ -157,5 +157,65 @@ export function scenery(
     })
     group.add(mesh)
   }
+
+  // Trackside detail pass: light masts, advertising boards, and low shrubs/boulders.
+  const poles: [T.Matrix4, number][] = [],
+    lamps: [T.Matrix4, number][] = [],
+    boards: [T.Matrix4, number][] = [],
+    shrubs: [T.Matrix4, number][] = []
+  const palette = [0x101830, 0x0e6b7a, 0xa81c4b, 0xd8dce6, 0x26294a]
+  for (let d = 140; d < course.length - 120; d += 190) {
+    for (const s of [-1, 1]) {
+      const p = point(d, s * 16.5)
+      if (reserved(p.x, p.z) || near(p.x, p.z).distance < 15.5) continue
+      const y = ground(p.x, p.z)
+      const yaw = course.yaw(d)
+      plant(poles, p.x, y + 6.5, p.z, 0.28, 13, 0.28, 0x3b4458, yaw)
+      const armX = p.x - Math.cos(yaw) * s * 1.4
+      const armZ = p.z - Math.sin(yaw) * s * 1.4
+      plant(poles, armX, y + 12.8, armZ, 3.0, 0.26, 0.26, 0x4c5870, yaw)
+      plant(lamps, armX, y + 12.55, armZ, 2.2, 0.24, 0.65, desert ? 0xffe6b8 : 0xdcf4ff, yaw)
+    }
+  }
+  for (let d = 40; d < course.length - 40; d += 58) {
+    const s = Math.floor(d / 58) % 2 ? 1 : -1
+    const p = point(d, s * 14.4)
+    if (reserved(p.x, p.z) || near(p.x, p.z).distance < 13.6) continue
+    const y = ground(p.x, p.z)
+    const yaw = course.yaw(d)
+    const col = palette[Math.floor(d / 58) % palette.length]
+    plant(boards, p.x, y + 0.9, p.z, 0.24, 1.35, 11.5, col, yaw)
+    plant(boards, p.x, y + 1.62, p.z, 0.28, 0.14, 11.6, 0x54fff7, yaw)
+  }
+  for (let i = 0; i < samples.length; i += 6) {
+    const d = (i * course.length) / samples.length
+    for (const s of [-1, 1]) {
+      if (random() > 0.42) continue
+      const p = point(d, s * (16 + random() * 11))
+      if (reserved(p.x, p.z) || near(p.x, p.z).distance < 15.2) continue
+      const y = ground(p.x, p.z)
+      const sz = desert ? 0.9 + random() * 1.6 : 1.1 + random() * 1.8
+      const col = desert
+        ? random() > 0.5
+          ? 0xb58d64
+          : 0x9c7651
+        : leaves[Math.floor(random() * leaves.length)]
+      plant(shrubs, p.x, y + sz * 0.3, p.z, sz * 1.3, sz * 0.72, sz * 1.1, col, random() * 6)
+    }
+  }
+  for (const [batch, geo, mat] of [
+    [poles, new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ flatShading: true })],
+    [lamps, new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial()],
+    [boards, new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ flatShading: true })],
+    [shrubs, new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ flatShading: true })],
+  ] as const) {
+    if (!batch.length) continue
+    const mesh = new T.InstancedMesh(geo, mat, batch.length)
+    batch.forEach(([m, c], i) => {
+      mesh.setMatrixAt(i, m)
+      mesh.setColorAt(i, new T.Color(c))
+    })
+    group.add(mesh)
+  }
   return signals
 }

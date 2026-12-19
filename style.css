@@ -534,6 +534,36 @@ kbd {
 #f1Tyre {
   color: #ffd875;
 }
+#f1Aero:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+#f1Drs,
+#f1Draft {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+#f1Drs {
+  color: #ffd875;
+  border: 1px solid #ffd87566;
+  background: #ffd8751a;
+}
+#f1Drs.open {
+  color: #081c14;
+  border-color: #3eff9e;
+  background: #3eff9e;
+  box-shadow: 0 0 12px #3eff9e66;
+}
+#f1Draft {
+  color: var(--aqua);
+  border: 1px solid #54fff766;
+  background: #54fff71a;
+}
 #f1PitBar {
   margin-top: 7px;
   gap: 6px;

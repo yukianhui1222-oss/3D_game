@@ -55,6 +55,11 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
 
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 5 / Scenery + DRS & Draft HUD)**:
+  - Merged Codex slipstream/DRS update (`faf4d88`) into `main` (`502bbc4`) and synced `antigravity/visuals`.
+  - Added instanced trackside detail pass in `scenery.ts`: floodlight masts with glowing lamp heads, sponsor/advertising boards with cyan trim strips, and trackside shrubs/desert boulders.
+  - Wired `snap.drs` (`DRS ARMED` / `DRS OPEN`) and `snap.draft` (`DRAFT XX%`) badges into `#f1Hud` (`index.html`, `style.css`, `main.ts`).
+
 - **Codex overtaking** — the offline race field step runs before handling in `main.ts` to sample the same traffic for all five drivers. Optional HUD indicators can read `draft` and `drs` from the existing snapshot. Hide zero and off states. Armed means within one second at detection, open means active drag reduction. No visual or control changes required.
   - Slipstream is available on either lap. Automatic DRS uses 11 game-specific zones across five layouts on lap two. The wing closes under braking, throttle lift, drifting, damp conditions or at the zone end. No qualifying, free-drive or online speed gain.
   - Local timing hook `raceControl.finishTime` gives the interpolated crossing time before penalties. Use the existing results flow for classification and records. No multiplayer timing changes.
