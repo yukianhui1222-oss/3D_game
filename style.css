@@ -593,7 +593,7 @@ kbd {
 }
 #cornerWarn:not([hidden]) {
   position: absolute;
-  top: 6vh;
+  top: calc(16px + clamp(68px, 7.6vw, 114px) + 14px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -2972,4 +2972,31 @@ footer kbd {
   #f1Tower {
     zoom: 1.48;
   }
+}
+
+/* Top-center F1 virtual rear-view mirror frame */
+#rearMirror:not([hidden]) {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(248px, 28vw, 420px);
+  height: clamp(68px, 7.6vw, 114px);
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.35),
+    0 8px 26px rgba(0, 0, 0, 0.52);
+  background: transparent;
+  pointer-events: none;
+  z-index: 3;
+}
+#rearMirror .rmTag {
+  position: absolute;
+  bottom: 4px;
+  right: 8px;
+  font: 700 9px Rajdhani, sans-serif;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }

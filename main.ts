@@ -1180,6 +1180,7 @@ async function init() {
     document.body.classList.remove('play', 'f1Mode')
     show('f1Dash', false)
     show('f1Tower', false)
+    show('rearMirror', false)
     show('cornerWarn', false)
     lensCtx.clearRect(0, 0, lensCanvas.width, lensCanvas.height)
     show('overlay', false)
@@ -2485,6 +2486,75 @@ async function init() {
       camera.updateProjectionMatrix()
     }
   }
+  // Top-center virtual rear-view mirror (renders backward view into RT, blitted flipped inside scissor rect).
+  const mirrorCam = new T.PerspectiveCamera(44, 3.6, 0.5, 420)
+  const mirrorRt = new T.WebGLRenderTarget(420, 116)
+  const mirrorScene = new T.Scene()
+  const mirrorOrtho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const mirrorQuad = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.MeshBasicMaterial({
+      map: mirrorRt.texture,
+      side: T.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  )
+  mirrorQuad.scale.x = -1 // true horizontal mirror reflection with zero winding artifacts
+  mirrorScene.add(mirrorQuad)
+
+  function renderWithMirror() {
+    const mirrorEl = $('rearMirror')
+    const showMirror = state === 'drive' && !document.hidden
+    show('rearMirror', showMirror)
+    if (!showMirror) {
+      renderer.render(scene, camera)
+      return
+    }
+    const r = mirrorEl.getBoundingClientRect()
+    const cw = renderer.domElement.clientWidth
+    const ch = renderer.domElement.clientHeight
+    if (r.width < 10 || r.height < 10 || cw < 10 || ch < 10) {
+      renderer.render(scene, camera)
+      return
+    }
+    const inset = 2
+    const mx = r.left + inset
+    const my = ch - r.bottom + inset
+    const mw = r.width - inset * 2
+    const mh = r.height - inset * 2
+    mirrorCam.aspect = mw / Math.max(mh, 1)
+    mirrorCam.updateProjectionMatrix()
+    const hp = hero.group.position
+    mirrorCam.position.set(hp.x - Math.sin(angle) * 0.9, hp.y + 1.55, hp.z + Math.cos(angle) * 0.9)
+    mirrorCam.lookAt(hp.x - Math.sin(angle) * 40, hp.y + 1.0, hp.z + Math.cos(angle) * 40)
+
+    const prevVis = hero.group.visible
+    hero.group.visible = false
+    const skyPrev = world.sky.position.clone()
+    world.sky.position.copy(mirrorCam.position)
+    renderer.setRenderTarget(mirrorRt)
+    renderer.clear()
+    renderer.render(scene, mirrorCam)
+    renderer.setRenderTarget(null)
+    world.sky.position.copy(skyPrev)
+    hero.group.visible = prevVis
+
+    renderer.setViewport(0, 0, cw, ch)
+    renderer.setScissorTest(false)
+    renderer.render(scene, camera)
+
+    renderer.autoClear = false
+    renderer.setScissorTest(true)
+    renderer.setViewport(mx, my, mw, mh)
+    renderer.setScissor(mx, my, mw, mh)
+    renderer.render(mirrorScene, mirrorOrtho)
+    renderer.setScissorTest(false)
+    renderer.setViewport(0, 0, cw, ch)
+    renderer.autoClear = true
+  }
+
   let filmTime = 0
   const shotCamera = new T.PerspectiveCamera()
   const fade = $('filmFade'),
@@ -2643,7 +2713,7 @@ async function init() {
       if (state === 'menu') sky.advance(dt)
       world.environment(sky, hero.group, state === 'menu' ? 0 : clock)
       if (state === 'drive') fx.render(camera)
-      renderer.render(scene, camera)
+      renderWithMirror()
     }
     requestAnimationFrame(loop)
   }
