@@ -6,7 +6,7 @@ import { glow, groundShadow } from './car.ts'
 export interface F1GlbNodes {
   steer: string
   drs: string[]
-  wheels: [wheel: string, tire: string, front: boolean][]
+  wheels: [wheel: string, tire: string, front: boolean, camberDeg?: number][]
 }
 
 export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
@@ -74,7 +74,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   const wheels: T.Object3D[] = []
   const frontHubs: { hub: T.Object3D; base: T.Quaternion; parentInv: T.Quaternion }[] = []
   const frontPivots: T.Object3D[] = []
-  for (const [wName, , front] of nodes.wheels) {
+  for (const [wName, , front, camberDeg = 0] of nodes.wheels) {
     const wNode = raw.getObjectByName(wName)
     if (!wNode) continue
     const refBox = new T.Box3().setFromObject(wNode)
@@ -83,12 +83,16 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     wNode.getWorldPosition(originWorld)
 
     if (!refBox.isEmpty() && centerWorld.distanceTo(originWorld) > 0.05) {
-      // Off-center pivot (e.g. MCL39 where WHEEL_* origin is at car center): build axis-aligned pivot at tyre center.
+      // Off-center pivot (e.g. MCL39 where WHEEL_* origin is at car center):
+      // align the spin axis with the wheel's baked camber angle so it spins with zero wobble.
       const steerPivot = new T.Group()
       steerPivot.position.copy(centerWorld)
       group.add(steerPivot)
+      const camberPivot = new T.Group()
+      camberPivot.rotation.z = T.MathUtils.degToRad(camberDeg)
+      steerPivot.add(camberPivot)
       const spinPivot = new T.Group()
-      steerPivot.add(spinPivot)
+      camberPivot.add(spinPivot)
       steerPivot.updateMatrixWorld(true)
       spinPivot.attach(wNode)
       wheels.push(spinPivot)
@@ -191,10 +195,10 @@ export function loadMCL39(env: T.Texture) {
       steer: 'STEER_HR_202',
       drs: ['DRS2_76', 'DRS1_86', 'DRS_87'],
       wheels: [
-        ['WHEEL_LF_32', 'WHEEL_LF_32', true],
-        ['WHEEL_RF_15', 'WHEEL_RF_15', true],
-        ['WHEEL_LR_57', 'WHEEL_LR_57', false],
-        ['WHEEL_RR_44', 'WHEEL_RR_44', false],
+        ['WHEEL_LF_32', 'WHEEL_LF_32', true, -2.595],
+        ['WHEEL_RF_15', 'WHEEL_RF_15', true, 2.595],
+        ['WHEEL_LR_57', 'WHEEL_LR_57', false, -0.21],
+        ['WHEEL_RR_44', 'WHEEL_RR_44', false, 0.21],
       ],
     },
     env,
