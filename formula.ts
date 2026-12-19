@@ -330,9 +330,9 @@ export function formula(color: string, env: T.Texture) {
   const number = print('63', 0.384, 0.151, '#00e5cf', '#090c11')
   const sideSponsor = print('PETRONAS', 0.86, 0.15, '#ffffff', '#00b8a8')
   const airboxSponsor = print('INEOS', 0.56, 0.16, '#ffffff', '#b81d26')
-  const noseNum = print('63', 0.24, 0.18, '#ffffff', '#00d2be')
-  noseNum.rotation.x = -Math.PI / 2 + 0.22
-  noseNum.position.set(0, 0.445, -1.68)
+  const noseNum = print('63', 0.22, 0.16, '#ffffff', '#00d2be')
+  noseNum.rotation.x = -Math.PI / 2 + 0.24
+  noseNum.position.set(0, 0.49, -1.68)
   group.add(noseNum)
   const iwcPanel = print('IWC', 0.24, 0.11, '#ffffff', '#090c11')
   for (const s of [-1, 1]) {
@@ -342,15 +342,15 @@ export function formula(color: string, env: T.Texture) {
     group.add(badge)
     const pod = sideSponsor.clone()
     pod.rotation.set(0, (s * Math.PI) / 2, 0)
-    pod.position.set(0.955 * s, 0.39, 0.24)
+    pod.position.set(0.992 * s, 0.39, 0.2)
     group.add(pod)
     const boxLogo = airboxSponsor.clone()
     boxLogo.rotation.set(0, (s * Math.PI) / 2, 0)
-    boxLogo.position.set(0.23 * s, 0.77, 0.62)
+    boxLogo.position.set(0.255 * s, 0.785, 0.56)
     group.add(boxLogo)
     const endLogo = iwcPanel.clone()
     endLogo.rotation.set(0, (s * Math.PI) / 2, 0)
-    endLogo.position.set(1.055 * s, 0.19, -2.5)
+    endLogo.position.set(1.062 * s, 0.19, -2.5)
     group.add(endLogo)
     for (let j = 0; j < 3; j++) {
       const x = s * (0.422 + j * 0.086)
