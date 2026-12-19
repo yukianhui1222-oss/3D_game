@@ -33,7 +33,7 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
-import { loadW14, loadRB19, loadMCL39 } from './mercedes.ts'
+import { loadW14, loadRB19, loadMCL39, loadSF26, loadR26 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -296,6 +296,14 @@ async function init() {
     console.error('MCL39 unavailable', err)
     return null
   })
+  const sf26 = await loadSF26(env).catch((err) => {
+    console.error('SF-26 unavailable', err)
+    return null
+  })
+  const r26 = await loadR26(env).catch((err) => {
+    console.error('R26 unavailable', err)
+    return null
+  })
   const cars = fleet.map((spec, index) => {
     const color = paints[garagePaint[index]]
     if (spec.id === 2)
@@ -314,6 +322,8 @@ async function init() {
     if (spec.id === 6) return w14 ?? formula(color, env)
     if (spec.id === 7) return rb19 ?? formula('#1e41ff', env)
     if (spec.id === 8) return mcl39 ?? formula('#ff8000', env)
+    if (spec.id === 9) return sf26 ?? formula('#e10600', env)
+    if (spec.id === 10) return r26 ?? formula('#e6002b', env)
     return supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
@@ -400,6 +410,10 @@ async function init() {
       model = await loadRB19(env).catch(() => formula('#1e41ff', env))
     } else if (rp.carId === 8) {
       model = await loadMCL39(env).catch(() => formula('#ff8000', env))
+    } else if (rp.carId === 9) {
+      model = await loadSF26(env).catch(() => formula('#e10600', env))
+    } else if (rp.carId === 10) {
+      model = await loadR26(env).catch(() => formula('#e6002b', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
