@@ -1,5 +1,7 @@
 node_modules/
 dist/
+source/
+textures/
 *.log
 .vscode/
 .DS_Store

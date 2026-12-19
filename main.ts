@@ -33,6 +33,7 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
+import { loadW14 } from './mercedes.ts'
 import { fleet, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { formula } from './formula.ts'
@@ -279,6 +280,10 @@ async function init() {
     console.error('GT3 RS unavailable', err)
     return null
   })
+  const w14 = await loadW14(env).catch((err) => {
+    console.error('W14 unavailable', err)
+    return null
+  })
   const cars = fleet.map((spec, index) => {
     const color = paints[garagePaint[index]]
     if (spec.id === 2)
@@ -294,7 +299,7 @@ async function init() {
         steerFront: (_angle: number) => {},
         points: { track: 1, axle: 1.45, pipe: 0.72, tail: 2.34, jetHeight: 0.34 },
       }
-    return spec.id === 6 ? formula(color, env) : supercar(spec.id, color, env)
+    return spec.id === 6 ? (w14 ?? formula(color, env)) : supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
   const ghostCar = car('#33f5ff')
@@ -368,7 +373,7 @@ async function init() {
     } else if (rp.carId === 1) {
       model = car(color)
     } else if (rp.carId === 6) {
-      model = formula(color, env)
+      model = await loadW14(env).catch(() => formula(color, env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
