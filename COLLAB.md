@@ -39,6 +39,7 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 - `ghost` is null or `{ d, offset, angle }` for a non-colliding replay using `course.point(d, offset)`. `Handling.roll` and `Handling.pitch` expose sprung body motion.
 - `snapshot().draft` is slipstream strength from 0 to 1. `snapshot().drs` is `'off' | 'armed' | 'open'`. Both are automatic in local circuit races. No new input bindings.
 - Permanent vehicle ID `6` is the original NR Formula 01. `nr.formulaPaint` uses the existing one-based paint convention. Local and remote car factories use `formula(color, env)`. No DOM changes.
+- `setup()` sets `formula: true` only on ID 6. `handling.wheelspin` is the fractional excess rear wheel speed (0–0.35), separate from lateral drift score. The fixed-step drivetrain and rear wheel rotation consume it. No new controls.
 
 ## Current Sprint
 
@@ -55,6 +56,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 ## Handoff Notes
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
+
+- **Codex / Formula 01 physics** — integrated with Antigravity's camera work at `b70b8ce`. Pressure rises with speed squared, rear traction responds to weather and tyres, and braking tapers as downforce falls. Circuit tuning limits drift and yaw by available grip. City handbrake slides remain available for career drift events. Optional telemetry can read `handling.wheelspin`. Verified both camera switches from the default view and a braking run on Monza in Chrome. No changes to camera placement or controls.
 
 - **Codex / Formula 01** — dedicated vehicle and audio modules for the requested open-wheel car. Integrated the factory in `main.ts`, one new mount and lens entry, and an engine routing hook. Existing cars, UI, CSS, environment and music stay unchanged. The garage reads the fleet automatically. Only the Collector achievement threshold in shared `tour.ts` follows `fleet.length` (now 6). Online participants should all use the new build for car ID 6.
   - `formula().wing(open, dt)` follows the local DRS state at the physics rate. Reset the flap on vehicle reset, menu and finish. The synth uses the selected Gearbox profile and has no external audio dependencies.

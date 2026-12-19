@@ -1567,8 +1567,8 @@ async function init() {
       road = inCity() ? null : course.near(p.x, p.z)
     const servicing = road && raceControl.service(fixed, progress.distance, road.offset, speed)
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
-    const throttle = !servicing && key('throttle'),
-      brake = !servicing && key('brake')
+    const brake = !servicing && key('brake')
+    const throttle = !servicing && key('throttle') && !(box.formula && brake)
     const input = Number(key('right')) - Number(key('left'))
     const previousAngle = angle
     // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
@@ -1576,7 +1576,7 @@ async function init() {
     if (!nitro || fuel >= 15) waitingForRefill = false
     const velocity = body.linvel()
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
-    const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3
+    const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3 && !(box.formula && brake)
     let speedGain = 0
     if (mode === 0 && !onlineRace && road && !raceControl.qualifying) {
       const aligned = Math.cos(angle - road.angle)
@@ -1593,7 +1593,7 @@ async function init() {
         throttle && !brake && !key('drift') && aligned > 0.96,
       )
     }
-    const pop = box.tick(fixed, forward, throttle, boosted)
+    const pop = box.tick(fixed, forward, throttle, boosted, handling.wheelspin)
     if ('wing' in hero) hero.wing(raceControl.field.overtaking.player.drs === 'open', fixed)
     if (pop && sound) motor?.pop()
     const motion = handling.step(
@@ -1659,10 +1659,10 @@ async function init() {
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
     hero.steerFront(handling.steer)
-    hero.wheels.forEach(
-      (wheel, i) =>
-        (wheel.rotation.x -= (along * fixed) / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)),
-    )
+    hero.wheels.forEach((wheel, i) => {
+      const radius = fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37
+      wheel.rotation.x -= (along * fixed * (i < 2 ? 1 : 1 + handling.wheelspin)) / radius
+    })
     warning =
       n && Math.cos(n.angle - angle) < -0.4
         ? 'WRONG WAY'
@@ -2167,7 +2167,10 @@ async function init() {
     } else if (state === 'finished' && cooldown) {
       showResults(cooldown, dt)
     }
-    if (sound && state === 'drive') motor?.update(box, key('throttle') && clock >= 0, boost, sky, speed)
+    if (sound && state === 'drive') {
+      const gas = key('throttle') && clock >= 0 && !(box.formula && key('brake'))
+      motor?.update(box, gas, boost, sky, speed)
+    }
     if (state === 'drive') {
       if (useLine && !inCity()) line.show(course, progress.distance, speed, sky.wet, cfg)
       else line.hide()

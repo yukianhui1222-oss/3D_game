@@ -88,7 +88,7 @@ export class Gearbox {
     const low = this.gear === 1 ? 1 : 0.44 + 0.56 * clamp((load - 0.15) / 0.45, 0, 1)
     return low * (1 - 0.54 * this.cut)
   }
-  tick(dt: number, forward: number, gas: boolean, boost: boolean) {
+  tick(dt: number, forward: number, gas: boolean, boost: boolean, wheelspin = 0) {
     const v = Math.max(0, forward)
     this.reverse = forward < -0.5
     this.cut = Math.max(0, this.cut - dt / (this.formula ? 0.045 : 0.09))
@@ -128,9 +128,12 @@ export class Gearbox {
     this.loaded = firing
     const { red, idle } = this.engine
     const launch = this.formula && gas && !this.reverse && this.gear === 1
+    // Slip raises engine speed, but road speed still controls automatic shifts.
+    const drivenSpeed = this.formula && (gas || boost) ? v * (1 + wheelspin) : v
     const target = clamp(
-      (this.reverse ? -forward / 13 : v / this.ceiling) * red + this.blip * (this.formula ? 1100 : 550),
-      launch ? 6200 + 135 * v : idle,
+      (this.reverse ? -forward / 13 : drivenSpeed / this.ceiling) * red +
+        this.blip * (this.formula ? 1100 : 550),
+      launch ? 6200 + 135 * v + wheelspin * 2800 : idle,
       red,
     )
     const response = this.formula ? (launch && v < 5 ? 13 : 54) : 29

@@ -80,7 +80,7 @@ export function setup(model: Spec, tune: number) {
     // The single-seater is geared for top speed even on the stock tune.
     boost: model.id === 6 ? model.boost + (t.boost - 1) * 0.32 : t.boost * model.boost,
     grip: t.grip * model.grip,
-    ...(model.id === 6 ? { aero: 0.22, brakes: 1.22 } : {}),
+    ...(model.id === 6 ? { formula: true, aero: 0.22, brakes: 1.22 } : {}),
   }
 }
 export function savedPaint(model: Spec, stored: number, count: number) {

@@ -4,6 +4,7 @@ import { Group, Scene, PerspectiveCamera } from 'three'
 import { Gearbox, engines } from './gearbox.ts'
 import { combustion } from './formulaSound.ts'
 import { Handling } from './handling.ts'
+import { DriftChain } from './challenges.ts'
 import { fleet, setup } from './garage.ts'
 import { circuits, tunes } from './race.ts'
 import { planLine, cue, racingLine } from './line.ts'
@@ -11,6 +12,102 @@ import { carEffects } from './particles.ts'
 import { defaults, readBindings, owner } from './bindings.ts'
 
 const dt = 1 / 60
+
+const formulaCfg = setup(
+  fleet.find((m) => m.id === 6),
+  0,
+)
+function formulaRun(speed, wet = 0, offset = 0, compound = 1) {
+  const h = new Handling()
+  const box = new Gearbox()
+  box.reset(6, formulaCfg.boost)
+  let car = { x: 0, z: -speed, angle: 0, along: speed }
+  function step(input = {}) {
+    const controls = { throttle: false, brake: false, handbrake: false, nitro: false, turn: 0, ...input }
+    box.tick(dt, car.along, controls.throttle, controls.nitro, h.wheelspin)
+    const road = offset === null ? null : { angle: car.angle, offset }
+    car = h.step(dt, formulaCfg, car.angle, car, controls, road, box, wet, compound)
+    return car
+  }
+  return { h, box, step }
+}
+
+test('Formula launch is traction limited and wheelspin raises revs without shifting early', () => {
+  const dry = formulaRun(0),
+    rain = formulaRun(0, 1),
+    rainTyres = formulaRun(0, 1, 0, 1.2)
+  let dryV, wetV, tyreV
+  for (let i = 0; i < 60; i++) {
+    dryV = dry.step({ throttle: true }).along
+    wetV = rain.step({ throttle: true }).along
+    tyreV = rainTyres.step({ throttle: true }).along
+  }
+  assert.ok(wetV < tyreV && tyreV < dryV)
+  assert.ok(rain.h.wheelspin > dry.h.wheelspin && dry.h.wheelspin > 0)
+  const clean = new Gearbox(),
+    slip = new Gearbox()
+  for (const box of [clean, slip]) box.reset(6, formulaCfg.boost)
+  clean.tick(dt, 25, true, false, 0)
+  slip.tick(dt, 25, true, false, 0.3)
+  assert.ok(slip.rpm > clean.rpm && slip.gear === 1)
+  rain.h.reset()
+  assert.deepEqual(rain.h, new Handling())
+})
+
+test('Formula brakes taper with speed, share load with cornering and take priority over boost', () => {
+  const bite = (speed, wet = 0) => {
+    const motion = formulaRun(speed, wet).step({ brake: true, throttle: true, nitro: true })
+    assert.equal(motion.boost, false)
+    return (speed - motion.along) / dt
+  }
+  assert.ok(bite(80) > 2 * bite(20) && bite(80, 1) < bite(80))
+  const straight = formulaRun(60),
+    turn = formulaRun(60)
+  let a, b
+  for (let i = 0; i < 20; i++) {
+    a = straight.step({ brake: true })
+    b = turn.step({ brake: true, turn: 1 })
+  }
+  assert.ok(a.along < b.along)
+  assert.ok(formulaRun(0).step({ brake: true }).along < 0)
+})
+
+test('Formula loads the tyres with speed and stays composed on either kerb', () => {
+  function decay(speed) {
+    const v = new Handling().step(
+      dt,
+      formulaCfg,
+      0,
+      { x: 3, z: -speed },
+      { turn: 0, throttle: false, brake: false, nitro: false, handbrake: false },
+      null,
+    )
+    return -Math.log(v.side / 3) / dt
+  }
+  const rise = decay(36) - decay(18)
+  assert.ok(Math.abs((decay(72) - decay(36)) / rise - 4) < 1e-6)
+  assert.equal(decay(85), decay(100)) // Aero load saturates before nitro top speed.
+  for (const dir of [-1, 1]) {
+    const kerb = formulaRun(62, 0, dir * 9.6)
+    for (let i = 0; i < 30; i++) {
+      const m = kerb.step({ turn: dir, throttle: true, handbrake: true })
+      assert.ok(Math.abs(m.side) < 4 && m.slip < 3)
+    }
+    assert.ok(dir * kerb.h.yawRate > 0.45 && Math.abs(kerb.h.roll) < 0.05)
+    for (let i = 0; i < 30; i++) kerb.step()
+    assert.ok(Math.abs(kerb.h.yawRate) < 0.01 && kerb.h.slide < 0.01)
+  }
+})
+
+test('Formula still banks handbrake drift chains for city events', () => {
+  const city = formulaRun(35, 0.58, null)
+  const chain = new DriftChain()
+  for (let i = 0; i < 480; i++) {
+    const m = city.step({ throttle: true, turn: i < 360 ? 1 : 0, handbrake: i < 360 })
+    chain.update(dt, m.slip, false)
+  }
+  assert.ok(chain.total >= 3000 && chain.best >= 1500)
+})
 
 test('V6 firing order dominates, with brighter exhaust harmonics under load', () => {
   const harmonic = (wave, n) => Math.hypot(wave.real[n], wave.imag[n])
