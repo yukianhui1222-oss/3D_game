@@ -70,7 +70,7 @@ export const fleet = [
   },
   {
     id: 8,
-    name: 'McLaren MCL39',
+    name: 'McLaren MCL40',
     role: 'F1 · V6 Turbo',
     key: 'mcl39Paint',
     paint: 1,

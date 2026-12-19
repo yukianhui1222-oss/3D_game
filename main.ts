@@ -37,7 +37,7 @@ import {
   cloneF1,
   loadW17,
   loadRB22,
-  loadMCL39,
+  loadMCL40,
   loadSF26,
   loadR26,
   loadAMR26,
@@ -314,7 +314,7 @@ async function init() {
   const f1Loaders: Record<number, { load: () => Promise<LoadedF1>; color: string }> = {
     6: { load: () => loadW17(env), color: paints[garagePaint[fleet.findIndex((s) => s.id === 6)]] },
     7: { load: () => loadRB22(env), color: '#1e41ff' },
-    8: { load: () => loadMCL39(env), color: '#ff8000' },
+    8: { load: () => loadMCL40(env), color: '#ff8000' },
     9: { load: () => loadSF26(env), color: '#e10600' },
     10: { load: () => loadR26(env), color: '#e6002b' },
     11: { load: () => loadAMR26(env), color: '#006f62' },
@@ -435,7 +435,7 @@ async function init() {
     } else if (rp.carId === 7) {
       model = await loadRB22(env).catch(() => formula('#1e41ff', env))
     } else if (rp.carId === 8) {
-      model = await loadMCL39(env).catch(() => formula('#ff8000', env))
+      model = await loadMCL40(env).catch(() => formula('#ff8000', env))
     } else if (rp.carId === 9) {
       model = await loadSF26(env).catch(() => formula('#e10600', env))
     } else if (rp.carId === 10) {
@@ -885,7 +885,7 @@ async function init() {
   const f1TeamMeta: Record<string, { color: string; drivers: string[] }> = {
     'Mercedes-AMG W17': { color: '#27f4d2', drivers: ['RUS', 'ANT', 'VES', 'OCO'] },
     'Oracle Red Bull RB22': { color: '#3671c6', drivers: ['VER', 'LAW', 'HAD', 'TSU'] },
-    'McLaren MCL39': { color: '#ff8000', drivers: ['NOR', 'PIA', 'LIN', 'PAL'] },
+    'McLaren MCL40': { color: '#ff8000', drivers: ['NOR', 'PIA', 'LIN', 'PAL'] },
     'Ferrari SF-26': { color: '#e8002d', drivers: ['LEC', 'HAM', 'BEA', 'ZHO'] },
     'Audi R26': { color: '#e6002b', drivers: ['HUL', 'BOR', 'POU', 'MAL'] },
     'Aston Martin AMR26': { color: '#229971', drivers: ['ALO', 'STR', 'DRU', 'VAN'] },

@@ -215,18 +215,18 @@ export function loadRB22(env: T.Texture) {
   )
 }
 
-export function loadMCL39(env: T.Texture) {
+export function loadMCL40(env: T.Texture) {
   return loadF1Glb(
-    './mcl39.glb',
-    'McLaren MCL39',
+    './mcl40.glb',
+    'McLaren MCL40',
     {
-      steer: 'STEER_HR_202',
-      drs: ['DRS2_76', 'DRS1_86', 'DRS_87'],
+      steer: '',
+      drs: [],
       wheels: [
-        ['WHEEL_LF_32', 'WHEEL_LF_32', true, -2.595],
-        ['WHEEL_RF_15', 'WHEEL_RF_15', true, 2.595],
-        ['WHEEL_LR_57', 'WHEEL_LR_57', false, -0.21],
-        ['WHEEL_RR_44', 'WHEEL_RR_44', false, 0.21],
+        ['WHEEL_LF', 'WHEEL_LF', true, -3.176],
+        ['WHEEL_RF', 'WHEEL_RF', true, 3.176],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
     },
     env,
