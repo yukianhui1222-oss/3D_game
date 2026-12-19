@@ -13,13 +13,14 @@ export function formula(color: string, env: T.Texture) {
   group.name = 'NR Formula 01'
   const coat = (color: string, metalness = 0.44, roughness = 0.31) =>
     new T.MeshStandardMaterial({ color, envMap: env, envMapIntensity: 0.85, metalness, roughness })
-  const paint = coat(color, 0.55, 0.19)
-  const carbon = coat('#0d1118', 0.36, 0.42),
-    dark = coat('#06080d', 0.12, 0.58)
-  const silver = coat('#c6cfd8', 0.78, 0.18),
-    teal = coat('#00d2be', 0.36, 0.22),
-    pearl = coat('#f3fcff', 0.28, 0.24)
-  const visor = coat('#0f2d5e', 0.86, 0.08)
+  const paint = coat('#0c1016', 0.48, 0.22)
+  const carbon = coat('#090c11', 0.34, 0.42),
+    dark = coat('#05070a', 0.1, 0.62)
+  const silver = coat('#d4dce4', 0.72, 0.2),
+    teal = coat('#00d2be', 0.34, 0.2),
+    ineos = coat('#b81d26', 0.36, 0.24),
+    pearl = coat('#f5f8fc', 0.22, 0.26)
+  const visor = coat('#0c2142', 0.88, 0.08)
   const red = new T.MeshBasicMaterial({ color: 0xff144a })
   const light = new T.MeshBasicMaterial({ color: 0xf6ffff })
   const batches = new Map<T.Material, T.BufferGeometry[]>()
@@ -181,19 +182,24 @@ export function formula(color: string, env: T.Texture) {
     [1.52, 0, 0.27, 0.13, 0.56],
     [2.19, 0, 0.17, 0.22, 0.49],
   ])
-  // Flush carbon nose stripe tapering smoothly toward the tip + tiny nose pitot mast.
-  shell(carbon, [
-    [-2.6, 0, 0.02, 0.228, 0.238],
-    [-1.98, 0, 0.04, 0.376, 0.388],
-    [-1.46, 0, 0.056, 0.506, 0.522],
-    [-0.96, 0, 0.072, 0.614, 0.629],
-    [-0.56, 0, 0.08, 0.652, 0.67],
+  // Wide Petronas teal dorsal nose stripe running cleanly down the nosecone.
+  shell(teal, [
+    [-2.58, 0, 0.046, 0.228, 0.244],
+    [-1.98, 0, 0.095, 0.376, 0.394],
+    [-1.46, 0, 0.138, 0.506, 0.526],
+    [-0.96, 0, 0.175, 0.614, 0.634],
+    [-0.56, 0, 0.195, 0.652, 0.674],
   ])
   link(silver, [0, 0.535, -1.32], [0, 0.605, -1.29], 0.006, 0.004)
-  shell(paint, [
+  // Signature INEOS crimson-red airbox cover from the reference photo.
+  shell(ineos, [
     [0.27, 0, 0.19, 0.54, 0.88],
     [0.47, 0, 0.235, 0.49, 0.965],
     [0.82, 0, 0.209, 0.44, 0.94],
+    [1.12, 0, 0.172, 0.425, 0.82],
+  ])
+  shell(carbon, [
+    [1.1, 0, 0.172, 0.42, 0.82],
     [1.46, 0, 0.135, 0.41, 0.69],
     [2.06, 0, 0.086, 0.36, 0.53],
   ])
@@ -223,8 +229,9 @@ export function formula(color: string, env: T.Texture) {
     [0.306, 0.873, 0.081],
     [0.29, 0.631, 0.25],
   ]
+  // Petronas teal halo crown & mirror accents matching the reference photo.
   add(
-    carbon,
+    teal,
     new T.TubeGeometry(new T.CatmullRomCurve3(halo.map((p) => new T.Vector3(...p))), 42, 0.025, 9),
   )
 
@@ -254,18 +261,19 @@ export function formula(color: string, env: T.Texture) {
     // Sleeker low-mounted aerodynamic side mirrors with carbon stay.
     link(carbon, [s * 0.33, 0.57, -0.37], [s * 0.61, 0.665, -0.405], 0.014, 0.011)
     link(carbon, [s * 0.55, 0.565, -0.43], [s * 0.61, 0.655, -0.41], 0.01, 0.008)
-    box(paint, [s * 0.645, 0.668, -0.415], [0.165, 0.056, 0.095], 0, 0.02)
+    box(teal, [s * 0.645, 0.668, -0.415], [0.165, 0.056, 0.095], 0, 0.02)
     box(carbon, [s * 0.645, 0.688, -0.42], [0.17, 0.016, 0.088], 0, 0.006)
     box(silver, [s * 0.645, 0.668, -0.366], [0.14, 0.038, 0.009])
     // Nosecone-to-wing mounting pylons.
     box(carbon, [s * 0.068, 0.15, -2.56], [0.018, 0.095, 0.18], -0.1, 0.005)
-    // Sculpted, swept, cambered 4-element F1 front wing flowing continuously from nose to endplate.
+    // Sculpted, swept, cambered 4-element F1 front wing (black carbon + Petronas teal edge + INEOS red tip).
     airfoil(carbon, s, 0, 1.03, 0.105, -2.66, 0.19, 0.018, -0.08, 0.17, 0.028)
-    airfoil(paint, s, 0.06, 1.02, 0.138, -2.54, 0.165, 0.016, -0.16, 0.185, 0.036)
+    airfoil(carbon, s, 0.06, 1.02, 0.138, -2.54, 0.165, 0.016, -0.16, 0.185, 0.036)
     airfoil(carbon, s, 0.08, 1.02, 0.175, -2.42, 0.145, 0.014, -0.24, 0.195, 0.044)
     airfoil(teal, s, 0.11, 1.01, 0.212, -2.32, 0.095, 0.011, -0.31, 0.2, 0.05)
-    // Curved, canted F1 front-wing endplate.
-    endplate(paint, s)
+    // Curved, canted F1 front-wing endplate (black outer + red top lip).
+    endplate(carbon, s)
+    box(ineos, [s * 1.032, 0.268, -2.47], [0.02, 0.018, 0.22], -0.15, 0.004)
     box(carbon, [s * 1.035, 0.095, -2.51], [0.052, 0.014, 0.44], -0.05, 0.005)
     box(carbon, [s * 0.525, 0.807, 2.168], [0.044, 0.407, 0.455], -0.16, 0.018)
     box(paint, [s * 0.55, 0.894, 2.154], [0.012, 0.177, 0.418], -0.16)
@@ -315,16 +323,35 @@ export function formula(color: string, env: T.Texture) {
     texture.anisotropy = 4
     return new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture }))
   }
-  const name = print('N E O N    R U S H', 0.94, 0.178, '#00f2da', '#0d1118')
+  const name = print('PETRONAS', 0.94, 0.178, '#ffffff', '#090c11')
   name.rotation.x = -Math.PI / 2
   name.position.set(0, 0.022, -0.112)
   flap.add(name)
-  const number = print('44  //  AMG', 0.384, 0.151, '#e8f1f8', '#0d1118')
+  const number = print('63', 0.384, 0.151, '#00e5cf', '#090c11')
+  const sideSponsor = print('PETRONAS', 0.86, 0.15, '#ffffff', '#00b8a8')
+  const airboxSponsor = print('INEOS', 0.56, 0.16, '#ffffff', '#b81d26')
+  const noseNum = print('63', 0.24, 0.18, '#ffffff', '#00d2be')
+  noseNum.rotation.x = -Math.PI / 2 + 0.22
+  noseNum.position.set(0, 0.445, -1.68)
+  group.add(noseNum)
+  const iwcPanel = print('IWC', 0.24, 0.11, '#ffffff', '#090c11')
   for (const s of [-1, 1]) {
     const badge = number.clone()
     badge.rotation.set(-0.16, (s * Math.PI) / 2, 0)
     badge.position.set(0.558 * s, 0.895, 2.154)
     group.add(badge)
+    const pod = sideSponsor.clone()
+    pod.rotation.set(0, (s * Math.PI) / 2, 0)
+    pod.position.set(0.955 * s, 0.39, 0.24)
+    group.add(pod)
+    const boxLogo = airboxSponsor.clone()
+    boxLogo.rotation.set(0, (s * Math.PI) / 2, 0)
+    boxLogo.position.set(0.23 * s, 0.77, 0.62)
+    group.add(boxLogo)
+    const endLogo = iwcPanel.clone()
+    endLogo.rotation.set(0, (s * Math.PI) / 2, 0)
+    endLogo.position.set(1.055 * s, 0.19, -2.5)
+    group.add(endLogo)
     for (let j = 0; j < 3; j++) {
       const x = s * (0.422 + j * 0.086)
       link(
@@ -389,11 +416,11 @@ export function formula(color: string, env: T.Texture) {
         wheel.add(mesh)
       }
       part(tire, rubber, 0)
-      part(ring, teal, w + 0.002)
-      part(ring, teal, -w - 0.002)
-      part(hub, carbon, w - 0.041)
-      part(spokes, rim, w - 0.008)
-      part(nut, teal, w + 0.008)
+      // White Pirelli-style sidewall ring & matte black F1 aero wheel cover from the photo.
+      part(ring, pearl, w + 0.002)
+      part(ring, pearl, -w - 0.002)
+      part(hub, dark, w - 0.012)
+      part(nut, teal, w + 0.012)
       part(new T.BoxGeometry(0.009, 0.023, 0.125), pearl, w + 0.002, 0.266)
       part(hub, carbon, -w + 0.042)
       part(spokes, dark, -w + 0.018)
