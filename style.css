@@ -2770,3 +2770,98 @@ footer kbd {
   font-size: 16px;
   color: var(--aqua);
 }
+
+/* F1 25 broadcast-style race finish animation & podium card */
+@keyframes f1CardIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-48px) skewX(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0);
+  }
+}
+@keyframes f1RankPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.22) translateY(10px);
+    filter: brightness(1.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+@keyframes f1FinishSheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+.results #overlay {
+  background: linear-gradient(90deg, #04041ad8, #07082068 38%, transparent 68%);
+}
+.results #overlay section {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(22px, 3vh, 38px) clamp(24px, 2.8vw, 42px);
+  border-radius: 18px;
+  border: 1px solid #54fff755;
+  border-left: 5px solid var(--aqua);
+  background: linear-gradient(135deg, #0b0d24e6, #060717d9);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 68px #020312b8, inset 0 1px 0 #ffffff1a;
+  animation: f1CardIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.winner #overlay section {
+  border-color: #ffd86666;
+  border-left-color: #ffd154;
+  box-shadow: 0 24px 72px #020312cc, 0 0 42px #ffb83328, inset 0 1px 0 #ffe6a328;
+}
+.results #overlay section::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, #ffffff18, transparent);
+  pointer-events: none;
+  animation: f1FinishSheen 1.25s 0.35s ease-out both;
+}
+.results #overlay #title {
+  animation: f1RankPop 0.58s 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+  filter: drop-shadow(0 0 24px #ffba3d44);
+}
+.results #finishTime {
+  animation: f1CardIn 0.42s 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.results #chequered {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #ffffff0c;
+  border: 1px solid #ffffff1a;
+  width: fit-content;
+}
+.winner #chequered {
+  background: #ffd15416;
+  border-color: #ffd15455;
+  color: #ffe38f;
+}
+@media (min-width: 1440px) and (min-height: 820px) {
+  .results #overlay section {
+    zoom: 1.15;
+  }
+}
+@media (min-width: 1920px) and (min-height: 980px) {
+  .results #overlay section {
+    zoom: 1.28;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1150px) {
+  .results #overlay section {
+    zoom: 1.44;
+  }
+}
