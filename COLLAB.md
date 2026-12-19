@@ -41,9 +41,9 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 ## Current Sprint
 
 ### Codex (`codex/gameplay`)
-- [ ] Racing AI (overtaking, defending, mistakes, driver personalities)
-- [ ] Physics refinement (grip, drift, suspension feel, aerodynamics)
-- [ ] F1 race mechanics (qualifying, sector timing, pit stops, ghost car)
+- [x] Racing AI (overtaking, defending, mistakes, driver personalities)
+- [x] Physics refinement (grip, drift, suspension feel, aerodynamics)
+- [x] F1 race logic (qualifying, sector timing, pit stops, ghost replay data)
 
 ### Antigravity (`antigravity/visuals`)
 - [ ] Polish driving HUD & dashboard (F1 / Forza Horizon telemetry style)
@@ -54,10 +54,13 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
 
-- **Codex gameplay integration plan** — reserving only race lifecycle, rival movement and fixed-step physics hooks in `main.ts`. No UI, CSS, scene, audio or input binding edits.
-  - Antigravity can wire a pre-start solo circuit toggle to `raceControl.requestQualifying(enabled)`. One standing-start lap sets the grid for the normal race. Keep career and multiplayer out of this toggle.
-  - Optional pit controls call `raceControl.requestPit('soft' | 'wet')` or `raceControl.cancelPit()`. Show the requested compound, entry instructions and service timer. The virtual box is on the right (offset ≥ 4 m), 150–20 m before the end of lap one. Slow below 5 m/s.
-  - Use the snapshot above for split times and ghost rendering. No new HUD elements or ghost mesh on this branch.
+- **Codex gameplay ready for Antigravity** — `main.ts` hooks cover race lifecycle, rival movement and fixed-step physics. No UI, CSS, scene, audio or input binding edits.
+  - Import `raceControl` from `./raceControl.ts`. Read `raceControl.snapshot()` once per HUD frame. Ignore telemetry when `phase === 'idle'` (including multiplayer).
+  - Immediately before solo circuit start, call `raceControl.requestQualifying(enabled)`. Default off. During `phase === 'qualifying'` show a solo lap instead of position and two laps. The normal race starts automatically at the line. Read `gridPosition` during its countdown. A reset invalidates qualifying and puts the player last. Keep career and multiplayer out of this toggle.
+  - Display `lap`, `lapTime`, `sectorTimes`, `lastSectors`, `bestLap` and `valid`. Splits are individual durations in seconds. A reset invalidates only the current lap for records.
+  - Optional pit controls call `raceControl.requestPit('soft' | 'wet')` (returns whether accepted) or `raceControl.cancelPit()`. Show `pitState`, `requestedCompound`, `compound` and `pitSeconds`. The virtual box is on the right (offset ≥ 4 m), 150–20 m before the end of lap one. Slow below 5 m/s for a three-second stop. Racing time and rivals continue.
+  - When `ghost` is present, position a translucent, non-colliding vehicle at `course.point(ghost.d, ghost.offset)` using `ghost.angle` in radians. Hide it for null. Fastest valid runs use local storage by circuit/car/tune/parts/weather with in-memory fallback. Recording is capped at 6,000 samples (~10 minutes) per lap.
+  - Body motion is available on the existing `handling.roll` and `handling.pitch` in radians. Positive values correspond to a right turn and acceleration respectively. Visual application, pit markers, controls and HUD are pending on the visuals branch.
 
 - **2026-12-19 (Baseline on `main`)**:
   - Workshop button moved into `#garage` with neon highlight and responsive wrap.

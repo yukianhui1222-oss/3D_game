@@ -1,0 +1,169 @@
+import { clamp, type Circuit } from './race.ts'
+import { brakingFactor, gripFactor } from './weather.ts'
+
+export type Rival = { d: number; side: number; pace: number; finish: number }
+type Traffic = Pick<Rival, 'd' | 'side' | 'pace'>
+// Distances are metres. A late braker takes smaller gaps but runs wide more often.
+const drivers = [
+  { attack: 2, defend: 8, error: 0.05, line: 1.1 },
+  { attack: 5, defend: 16, error: 0.12, line: 1.6 },
+  { attack: 8, defend: 10, error: 0.2, line: 2 },
+  { attack: 6, defend: 13, error: 0.08, line: 2.4 },
+]
+function brain() {
+  return { target: 0, hold: 0, check: 0, mistake: 0, wide: 0, decision: 'line' }
+}
+
+function targetPace(course: Circuit, d: number, driver: number, wet: number, scale: number) {
+  const grade = course.profile.grade(d)
+  const gravity = (9.81 * grade) / Math.hypot(1, grade)
+  return {
+    pace: (course.pace(d, driver) * scale - gravity * 1.6) * Math.sqrt(gripFactor(wet)),
+    accel: 12.5 - gravity,
+    brake: 17 * brakingFactor(wet) + gravity,
+  }
+}
+
+// Standing-start reference lap with the same power, slope and corner limits as the race.
+export function qualifyingTimes(course: Circuit, wet: number) {
+  return drivers.map((_, i) => {
+    let d = 0,
+      v = 0,
+      t = 0
+    const dt = 0.1
+    while (d < course.length) {
+      const goal = targetPace(course, d, i, wet, 1)
+      v += clamp(goal.pace - v, -goal.brake * dt, goal.accel * dt)
+      d += v * dt
+      t += dt
+    }
+    return t - (d - course.length) / v
+  })
+}
+
+export class RivalField {
+  private plans = drivers.map(brain)
+  private seed = 1
+
+  reset(seed: number) {
+    this.seed = seed >>> 0
+    this.plans = drivers.map(brain)
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
+    return this.seed / 4294967296
+  }
+
+  step(
+    course: Circuit,
+    rivals: Rival[],
+    player: Traffic,
+    dt: number,
+    elapsed: number,
+    wet: number,
+    scale: number,
+  ) {
+    // All four drivers decide from one pre-step snapshot. Reserve planned lanes
+    // as well as current ones so two cars don't dive into the same opening.
+    const traffic: Traffic[] = [...rivals, player]
+    const next = rivals.map((car, i) => {
+      const style = drivers[i],
+        plan = this.plans[i]
+      const goal = targetPace(course, car.d, i, wet, scale)
+      const bend = Math.sin(course.yaw(car.d + 36) - course.yaw(car.d))
+      const line = clamp(bend * 4, -1, 1) * style.line
+      let leader: Traffic | undefined,
+        gap = 100,
+        threat = false
+      const clear = (target: number) =>
+        traffic.every((other, j) => {
+          if (other === car) return true
+          const ahead = course.delta(other.d, car.d)
+          if (ahead < -7 - Math.max(0, other.pace - car.pace) * 0.5 || ahead > 13) return true
+          return (
+            Math.abs(target - other.side) > 3.2 &&
+            (!this.plans[j]?.hold || Math.abs(target - this.plans[j].target) > 3.2)
+          )
+        })
+      for (const other of traffic) {
+        if (other === car) continue
+        const ahead = course.delta(other.d, car.d)
+        if (ahead > 0 && ahead < gap && Math.abs(other.side - car.side) < 3.2) {
+          leader = other
+          gap = ahead
+        }
+        if (ahead < -6 && ahead > -style.defend && other.pace > car.pace + 1) threat = true
+      }
+
+      plan.hold = Math.max(0, plan.hold - dt)
+      plan.mistake = Math.max(0, plan.mistake - dt)
+      plan.check -= dt
+      if (plan.check <= 0 && Math.abs(bend) > 0.28 && car.pace > 18) {
+        plan.check = 7 + 5 * this.random()
+        if (this.random() < style.error * (1 + wet)) {
+          plan.mistake = 1.2
+          plan.wide = -Math.sign(bend) * 5
+          plan.hold = 0
+        }
+      }
+      if (plan.mistake > 0) {
+        plan.decision = 'wide'
+        plan.target = plan.wide
+        goal.pace *= 0.74
+      } else if (!plan.hold) {
+        plan.target = line
+        plan.decision = 'line'
+        if (leader && gap < 10 + style.attack && goal.pace > leader.pace + 0.5) {
+          const first = leader.side > 0 ? -1 : 1
+          for (const sign of [first, -first]) {
+            const target = clamp(leader.side + sign * 4.6, -7, 7)
+            if (clear(target)) {
+              plan.target = target
+              plan.hold = 1.8
+              plan.decision = 'pass'
+              break
+            }
+          }
+        } else if (threat && clear(line + Math.sign(bend) * 1.5)) {
+          plan.target = line + Math.sign(bend) * 1.5
+          plan.hold = 1
+          plan.decision = 'defend'
+        }
+      }
+      if (leader) goal.pace = Math.min(goal.pace, Math.max(0, leader.pace + (gap - 6) * 1.6))
+      const pace = car.pace + clamp(goal.pace - car.pace, -goal.brake * dt, goal.accel * dt)
+      const limit = (3.8 + style.attack * 0.25) * gripFactor(wet) * dt
+      const side = car.side + clamp((plan.target - car.side) * 3 * dt, -limit, limit)
+      return { pace, side }
+    })
+
+    // Resolve side-by-side moves in pairs before committing any positions.
+    for (let i = 0; i < rivals.length; i++) {
+      const car = rivals[i],
+        move = next[i]
+      for (let j = i + 1; j < traffic.length; j++) {
+        const other = traffic[j],
+          future = next[j] ?? other
+        const gap = course.delta(other.d, car.d)
+        if (Math.abs(gap) > 8) continue
+        if (Math.abs(gap) < 6 && Math.abs(move.side - future.side) < 3) {
+          const dir = Math.sign(car.side - other.side) || 1
+          move.side = clamp(car.side + dir * 4 * dt, -7, 7)
+          if (next[j]) next[j].side = clamp(other.side - dir * 4 * dt, -7, 7)
+        }
+        if (Math.abs(move.side - future.side) < 3 && next[j]) {
+          const front = gap > 0 ? future : move,
+            back = gap > 0 ? move : future
+          back.pace = Math.min(back.pace, front.pace + Math.max(0, Math.abs(gap) - 5.5) / dt)
+        }
+      }
+    }
+    rivals.forEach((car, i) => {
+      Object.assign(car, next[i])
+      car.d += car.pace * dt
+      if (!car.finish && car.d >= course.length * 2)
+        car.finish = elapsed - (car.d - course.length * 2) / Math.max(car.pace, 1)
+    })
+  }
+}

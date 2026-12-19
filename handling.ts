@@ -28,10 +28,15 @@ export class Handling {
   slide = 0
   yawRate = 0
   cameraOffset = 0
+  roll = 0
+  pitch = 0
+  private rollRate = 0
+  private pitchRate = 0
   private recovery = 0
 
   reset() {
     this.steer = this.slide = this.yawRate = this.cameraOffset = this.recovery = 0
+    this.roll = this.pitch = this.rollRate = this.pitchRate = 0
   }
 
   step(
@@ -43,6 +48,7 @@ export class Handling {
     road: Road,
     box?: Gearbox,
     wet = 0,
+    tyreGrip = 1,
   ) {
     const { turn, throttle, brake, handbrake, nitro } = controls
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
@@ -106,9 +112,21 @@ export class Handling {
     along += (drive - gravity * ramp(speed / 2)) * dt
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
-    const downforce = 1 + (cfg.aero ?? 0) * ramp((speed - 25) / 45)
+    // Sprung mass lags the steering and brake inputs. Smooth load transfer
+    // through changes of direction instead of applying instant grip loss.
+    const rollTarget = clamp(this.yawRate * forward * 0.0018, -0.075, 0.075)
+    const pitchTarget = clamp(drive * 0.00135, -0.05, 0.04)
+    this.rollRate += ((rollTarget - this.roll) * 144 - 18 * this.rollRate) * dt
+    this.pitchRate += ((pitchTarget - this.pitch) * 169 - 21 * this.pitchRate) * dt
+    this.roll += this.rollRate * dt
+    this.pitch += this.pitchRate * dt
+    const load = ramp(Math.abs(this.roll) / 0.075)
+    // Preserve the workshop's low-speed baseline below 25 m/s.
+    const pressure = clamp((speed ** 2 - 25 ** 2) / (70 ** 2 - 25 ** 2), 0, 1)
+    const downforce = 1 + (0.055 + (cfg.aero ?? 0)) * pressure
+    const balance = 1 - load * (0.045 + 0.035 * blend + 0.035 * wet)
     const slideGrip = 2.6 * (1 + (cfg.tyres ?? 0) * 0.6)
-    const grip = (cfg.grip + (slideGrip - cfg.grip) * blend) * gripFactor(wet) * downforce
+    const grip = (cfg.grip + (slideGrip - cfg.grip) * blend) * gripFactor(wet) * downforce * balance * tyreGrip
     const remaining = side * Math.exp(-grip * dt)
     if (along > 0) along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
     side = remaining

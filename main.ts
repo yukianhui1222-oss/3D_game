@@ -30,6 +30,7 @@ import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
+import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import { fleet, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
@@ -739,6 +740,7 @@ async function init() {
     b.setEnabled(false)
     return { model, b, d: 0, side: 0, pace: 0, finish: 0 }
   })
+  const rivals = bots.slice(0, 4)
   const map = $('map') as HTMLCanvasElement,
     ctx = map.getContext('2d')!
   const outlines = circuits.map((c) => {
@@ -942,6 +944,7 @@ async function init() {
   const recordKey = () =>
     ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
   function menu() {
+    raceControl.clear()
     onlineRace = false
     leaveResults()
     loadCourse()
@@ -1085,6 +1088,7 @@ async function init() {
     }
     if (mode === 2) caught = Math.min(5, caught + 1)
     progress.reset()
+    raceControl.resetCar()
     place(progress.distance)
   }
   function start(preview = false) {
@@ -1116,6 +1120,10 @@ async function init() {
     boost = false
     warning = ''
     place(0)
+    if (mode === 0 && !onlineRace) {
+      const setup = [fleet[selected].id, tune, ...kit().fitted, weather].join('.')
+      raceControl.begin(course, setup, sky.wet, !event, preview)
+    } else raceControl.clear()
     if (onlineRace) {
       const gridD = -4 * onlineSlot
       const gridSide = onlineSlot % 2 ? -3.8 : 3.8
@@ -1152,11 +1160,12 @@ async function init() {
       }
       bots.forEach(({ model, b }, i) => {
         const bot = bots[i]
-        model.group.visible = mode === 0 ? i < 4 : mode === 2 && i >= 4
+        model.group.visible = mode === 0 ? i < 4 && !raceControl.qualifying : mode === 2 && i >= 4
         b.setEnabled(false)
         bot.d = i < 4 ? 9 + Math.floor(i / 2) * 10 : -22 - (i - 4) * 11
         bot.side = i % 2 ? -3.8 : 3.8
         bot.pace = bot.finish = 0
+        if (i < 4) raceControl.placeRival(bot, i)
         const p = course.point(bot.d, bot.side)
         model.group.position.copy(p)
         const heading = course.yaw(bot.d)
@@ -1336,33 +1345,24 @@ async function init() {
     const bot = bots[i]
     if (!bot.model.group.visible) return
     const police = i >= 4
-    const gap = progress.distance - bot.d
-    const grade = course.profile.grade(bot.d)
-    const gravity = (9.81 * grade) / Math.hypot(1, grade)
-    const desired = police
-      ? clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
-      : course.pace(bot.d, i) * (event ? paceFor(round) : 1) - gravity * 1.6
-    bot.pace += clamp(
-      desired * Math.sqrt(gripFactor(sky.wet)) - bot.pace,
-      -((police ? 28 : 17) * brakingFactor(sky.wet) + gravity) * fixed,
-      ((police ? 24 : 12.5) - gravity) * fixed,
-    )
-    if (!police) {
-      bots.slice(0, 4).forEach((other) => {
-        if (other.d > bot.d && other.d < bot.d + 6 && Math.abs(other.side - bot.side) < 3)
-          bot.pace = Math.min(other.pace, bot.pace)
-      })
+    if (police) {
+      const gap = progress.distance - bot.d
+      const grade = course.profile.grade(bot.d)
+      const gravity = (9.81 * grade) / Math.hypot(1, grade)
+      const desired = clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
+      bot.pace += clamp(
+        desired * Math.sqrt(gripFactor(sky.wet)) - bot.pace,
+        -(28 * brakingFactor(sky.wet) + gravity) * fixed,
+        (24 - gravity) * fixed,
+      )
+      bot.d += bot.pace * fixed
+      const side = clamp(
+        course.near(hero.group.position.x, hero.group.position.z).offset + (i === 4 ? -2.1 : 2.1),
+        -9,
+        9,
+      )
+      bot.side += (side - bot.side) * fixed * 3
     }
-    bot.d += bot.pace * fixed
-    if (bot.d >= course.length * 2 && !bot.finish) bot.finish = elapsed
-    const side = police
-      ? clamp(
-          course.near(hero.group.position.x, hero.group.position.z).offset + (i === 4 ? -2.1 : 2.1),
-          -9,
-          9,
-        )
-      : Math.sin(bot.d * 0.015) * 1.4 + (i % 2 ? -3.8 : 3.8)
-    bot.side += (side - bot.side) * fixed * 3
     const p = course.point(bot.d, bot.side)
     bot.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
     bot.model.group.position.copy(p)
@@ -1526,8 +1526,10 @@ async function init() {
     if (sky.advance(fixed) && sound) motor?.thunder()
     const p = body.translation(),
       road = inCity() ? null : course.near(p.x, p.z)
-    const throttle = key('throttle'),
-      brake = key('brake')
+    const servicing = road && raceControl.service(fixed, progress.distance, road.offset, speed)
+    if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    const throttle = !servicing && key('throttle'),
+      brake = !servicing && key('brake')
     const input = Number(key('right')) - Number(key('left'))
     const previousAngle = angle
     // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
@@ -1553,6 +1555,7 @@ async function init() {
       road,
       box,
       sky.wet,
+      raceControl.grip(sky.wet),
     )
     const { along, side, slip } = motion
     angle = motion.angle
@@ -1561,7 +1564,13 @@ async function init() {
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
-    else bots.forEach((_, i) => tickBot(i))
+    else {
+      if (mode === 0 && road && !raceControl.qualifying) {
+        const player = { d: progress.distance, side: road.offset, pace: Math.max(0, forward) }
+        raceControl.field.step(course, rivals, player, fixed, elapsed, sky.wet, event ? paceFor(round) : 1)
+      }
+      bots.forEach((_, i) => tickBot(i))
+    }
     physics.step()
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z)
@@ -1570,6 +1579,11 @@ async function init() {
       return
     }
     if (n) progress.update(n.d)
+    if (n && raceControl.update(elapsed, progress.distance, n.offset, angle, penalty)) {
+      start()
+      accumulator = fixed // The outer loop consumes this step after the grid reset.
+      return
+    }
     speed = Math.hypot(body.linvel().x, body.linvel().z)
     peak = Math.max(peak, Math.round(speed * 3.6))
     const impact = Math.hypot(along, side) - speed > 6

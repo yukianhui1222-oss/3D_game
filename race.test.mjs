@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { circuits, Progress } from './race.ts'
+import './gameplay.test.mjs'
 for (const course of circuits) {
   const { point, near, delta, length } = course
   test(course.name + ' projects both edges and fits on the minimap', () => {
