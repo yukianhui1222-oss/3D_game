@@ -2064,7 +2064,7 @@ async function init() {
         fixed,
         elapsed,
         sky.wet,
-        event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.2 : 1.09,
+        event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.34 : 1.18,
         throttle && !brake && !key('drift') && aligned > 0.96,
       )
     }
@@ -2104,12 +2104,12 @@ async function init() {
         if (!eb.active) return
         const grade = course.profile.grade(eb.d)
         const gravity = (9.81 * grade) / Math.hypot(1, grade)
-        const paceMult = isF1Grid ? 1.08 + (k % 5) * 0.035 : 1.0 + (k % 5) * 0.03
+        const paceMult = isF1Grid ? 1.2 + (k % 5) * 0.04 : 1.08 + (k % 5) * 0.032
         const desired = course.pace(eb.d, k % 4) * paceMult * (event ? paceFor(round) : 1) - gravity * 1.5
         eb.pace += clamp(
           desired * Math.sqrt(gripFactor(sky.wet)) - eb.pace,
-          -((isF1Grid ? 28 : 20) * brakingFactor(sky.wet) + gravity) * fixed,
-          ((isF1Grid ? 21 : 16) - gravity) * fixed,
+          -((isF1Grid ? 33 : 23) * brakingFactor(sky.wet) + gravity) * fixed,
+          ((isF1Grid ? 26 : 19) - gravity) * fixed,
         )
         eb.d += eb.pace * fixed
         const vis = isF1Grid ? eb.model : extraSportModels[k]
