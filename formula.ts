@@ -83,6 +83,82 @@ export function formula(color: string, env: T.Texture) {
     add(m, g)
   }
 
+  // Loft a smooth cambered, swept-back F1 airfoil wing element from x0 to x1.
+  function airfoil(
+    m: T.Material,
+    side: number,
+    x0: number,
+    x1: number,
+    yBase: number,
+    zBase: number,
+    chord: number,
+    thick: number,
+    pitch: number,
+    sweep: number,
+    lift: number,
+  ) {
+    const spans = 12
+    const ringPts = 10
+    const verts: number[] = [],
+      idx: number[] = []
+    for (let i = 0; i <= spans; i++) {
+      const t = i / spans
+      const x = side * (x0 + (x1 - x0) * t)
+      const c = chord * (1 - 0.18 * t * t)
+      const zOff = sweep * t * t
+      const yOff = lift * Math.sin(t * Math.PI * 0.78)
+      const locPitch = pitch * (1 - 0.35 * t)
+      const cp = Math.cos(locPitch),
+        sp = Math.sin(locPitch)
+      for (let k = 0; k < ringPts; k++) {
+        const a = (k / ringPts) * Math.PI * 2
+        const u = Math.cos(a) * 0.5
+        const v = Math.sin(a) * thick * (u > 0 ? 0.65 : 1) + (1 - Math.abs(u) * 2) * thick * 0.55
+        const lz = u * c
+        const ly = v
+        const rz = lz * cp - ly * sp
+        const ry = lz * sp + ly * cp
+        verts.push(x, yBase + yOff + ry, zBase + zOff + rz)
+      }
+    }
+    for (let i = 0; i < spans; i++) {
+      for (let k = 0; k < ringPts; k++) {
+        const a = i * ringPts + k
+        const b = i * ringPts + ((k + 1) % ringPts)
+        const c = a + ringPts
+        const d = b + ringPts
+        idx.push(a, b, d, a, d, c)
+      }
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    add(m, g)
+  }
+  // Curved, tapered F1 front-wing endplate using a smooth extruded silhouette.
+  function endplate(m: T.Material, side: number) {
+    const shape = new T.Shape()
+    shape.moveTo(-0.24, 0)
+    shape.quadraticCurveTo(-0.28, 0.12, -0.14, 0.19)
+    shape.quadraticCurveTo(0.06, 0.25, 0.22, 0.22)
+    shape.lineTo(0.24, 0.04)
+    shape.quadraticCurveTo(0.24, 0, 0.18, 0)
+    shape.closePath()
+    const g = new T.ExtrudeGeometry(shape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.006,
+      bevelSize: 0.006,
+      bevelSegments: 2,
+    })
+    g.center()
+    g.rotateY(Math.PI / 2)
+    g.rotateZ(-side * 0.12)
+    g.translate(side * 1.03, 0.19, -2.51)
+    add(m, g)
+  }
+
   // Keel, tapering nose, cockpit tub and engine cover.
   shell(carbon, [
     [-1.53, 0, 0.12, 0.078, 0.22],
@@ -107,15 +183,13 @@ export function formula(color: string, env: T.Texture) {
   ])
   // Flush carbon nose stripe tapering smoothly toward the tip + tiny nose pitot mast.
   shell(carbon, [
-    [-2.62, 0, 0.022, 0.218, 0.234],
-    [-1.98, 0, 0.044, 0.365, 0.382],
-    [-1.46, 0, 0.062, 0.496, 0.518],
-    [-0.96, 0, 0.078, 0.606, 0.625],
-    [-0.56, 0, 0.084, 0.648, 0.668],
+    [-2.6, 0, 0.02, 0.228, 0.238],
+    [-1.98, 0, 0.04, 0.376, 0.388],
+    [-1.46, 0, 0.056, 0.506, 0.522],
+    [-0.96, 0, 0.072, 0.614, 0.629],
+    [-0.56, 0, 0.08, 0.652, 0.67],
   ])
   link(silver, [0, 0.535, -1.32], [0, 0.605, -1.29], 0.006, 0.004)
-  // Full-span lower carbon front wing mainplane flowing smoothly beneath the nose.
-  box(carbon, [0, 0.112, -2.695], [2.05, 0.024, 0.22], -0.06, 0.01)
   shell(paint, [
     [0.27, 0, 0.19, 0.54, 0.88],
     [0.47, 0, 0.235, 0.49, 0.965],
@@ -136,9 +210,8 @@ export function formula(color: string, env: T.Texture) {
   oval(silver, [0, 0.759, 0.021], [0.156, 0.176, 0.165])
   oval(teal, [0, 0.804, 0.019], [0.158, 0.086, 0.169])
   oval(visor, [0, 0.787, -0.035], [0.153, 0.063, 0.143])
-  // Mercedes-style twin silver nose/airbox flash & teal shark-fin trim.
+  // Mercedes-style teal shark-fin trim (no overlapping nose link to avoid z-fighting).
   link(teal, [0, 0.962, 0.48], [0, 0.77, 1.83], 0.011, 0.008)
-  link(silver, [0, 0.52, -1.48], [0, 0.24, -2.55], 0.014, 0.008)
   box(carbon, [0, 0.696, -0.284], [0.27, 0.12, 0.04], 0.16, 0.018)
   link(carbon, [0, 0.631, -0.541], [0, 0.918, -0.413], 0.026, 0.019)
   const halo = [
@@ -185,25 +258,15 @@ export function formula(color: string, env: T.Texture) {
     box(carbon, [s * 0.645, 0.688, -0.42], [0.17, 0.016, 0.088], 0, 0.006)
     box(silver, [s * 0.645, 0.668, -0.366], [0.14, 0.038, 0.009])
     // Nosecone-to-wing mounting pylons.
-    box(carbon, [s * 0.072, 0.148, -2.57], [0.02, 0.095, 0.19], -0.1, 0.006)
-    // Continuous multi-element sculpted front wing (swept upward near the nose & outer tips).
-    const wingBands: [number, number, number, number][] = [
-      [0.148, -2.59, -0.16, 0.155],
-      [0.188, -2.47, -0.24, 0.145],
-      [0.226, -2.365, -0.31, 0.12],
-    ]
-    for (let j = 0; j < wingBands.length; j++) {
-      const [wy, wz, tilt, depth] = wingBands[j]
-      box(j === 1 ? paint : carbon, [s * 0.525, wy, wz], [0.99, 0.022, depth], tilt, 0.009)
-      if (j === 2)
-        box(teal, [s * 0.545, wy + 0.02, wz + 0.052], [0.94, 0.011, 0.028], tilt - 0.06, 0.004)
-      else if (j === 0)
-        box(silver, [s * 0.535, wy + 0.015, wz + 0.06], [0.96, 0.009, 0.022], tilt - 0.04, 0.003)
-    }
-    // Sculpted swept front wing endplate + lower footplate fence.
-    box(paint, [s * 1.028, 0.185, -2.515], [0.026, 0.185, 0.455], -0.14, 0.011)
-    box(carbon, [s * 1.028, 0.098, -2.525], [0.064, 0.016, 0.465], -0.06, 0.006)
-    box(teal, [s * 1.032, 0.275, -2.49], [0.028, 0.018, 0.34], -0.18, 0.005)
+    box(carbon, [s * 0.068, 0.15, -2.56], [0.018, 0.095, 0.18], -0.1, 0.005)
+    // Sculpted, swept, cambered 4-element F1 front wing flowing continuously from nose to endplate.
+    airfoil(carbon, s, 0, 1.03, 0.105, -2.66, 0.19, 0.018, -0.08, 0.17, 0.028)
+    airfoil(paint, s, 0.06, 1.02, 0.138, -2.54, 0.165, 0.016, -0.16, 0.185, 0.036)
+    airfoil(carbon, s, 0.08, 1.02, 0.175, -2.42, 0.145, 0.014, -0.24, 0.195, 0.044)
+    airfoil(teal, s, 0.11, 1.01, 0.212, -2.32, 0.095, 0.011, -0.31, 0.2, 0.05)
+    // Curved, canted F1 front-wing endplate.
+    endplate(paint, s)
+    box(carbon, [s * 1.035, 0.095, -2.51], [0.052, 0.014, 0.44], -0.05, 0.005)
     box(carbon, [s * 0.525, 0.807, 2.168], [0.044, 0.407, 0.455], -0.16, 0.018)
     box(paint, [s * 0.55, 0.894, 2.154], [0.012, 0.177, 0.418], -0.16)
     box(red, [s * 0.529, 0.803, 2.398], [0.032, 0.212, 0.014], -0.16)
@@ -332,9 +395,8 @@ export function formula(color: string, env: T.Texture) {
       part(spokes, rim, w - 0.008)
       part(nut, teal, w + 0.008)
       part(new T.BoxGeometry(0.009, 0.023, 0.125), pearl, w + 0.002, 0.266)
-      part(hub, carbon, -w + 0.041)
-      part(spokes, dark, -w + 0.012)
-      part(new T.CylinderGeometry(0.115, 0.115, 0.055, 24).rotateZ(Math.PI / 2), silver, -w + 0.02)
+      part(hub, carbon, -w + 0.042)
+      part(spokes, dark, -w + 0.018)
     }
   }
   const jet = glow('#6ecfff', 0.73, 0.6)
