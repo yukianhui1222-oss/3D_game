@@ -1704,9 +1704,9 @@ async function init() {
         return `${m}:${sec}`
       }
       $('finishMetrics').innerHTML =
-        `<div class="fmCard purple"><small>BEST LAP</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
-        `<div class="fmCard"><small>TOP SPEED</small><strong>${peak} KM/H</strong></div>` +
-        `<div class="fmCard"><small>DRIFT PTS</small><strong>${chain.total}</strong></div>`
+        `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
+        `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
+        `<div class="fmCard"><small>${lang === 'zh' ? '漂移积分' : 'DRIFT PTS'}</small><strong>${chain.total}</strong></div>`
       const pTagRaw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
       const pCode = pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
       const pTyre = fSnap.compound === 'soft' ? 'S' : fSnap.compound === 'wet' ? 'W' : 'M'
@@ -1749,13 +1749,13 @@ async function init() {
       const avgSpd = Math.max((progress.distance / Math.max(elapsed, 1)) * 1.0, 52)
       $('finishRows').innerHTML = shown
         .map((r, i) => {
-          const gap = r.pos === 0 ? 'WINNER' : '+' + ((leadD - r.d) / avgSpd).toFixed(2) + 's'
+          const gap = r.pos === 0 ? (lang === 'zh' ? '冠军' : 'WINNER') : '+' + ((leadD - r.d) / avgSpd).toFixed(2) + 's'
           const cls = `fbRow${r.you ? ' you' : ''}${r.pos < 3 ? ' p' + (r.pos + 1) : ''}`
           return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span></div>`
         })
         .join('')
     }
-    text('again', end ? 'RACE AGAIN' : 'RESUME')
+    text('again', end ? (lang === 'zh' ? '再来一局' : 'RACE AGAIN') : lang === 'zh' ? '继续比赛' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('backTour', !!event)
     show('receipt', !!event)

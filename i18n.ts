@@ -36,6 +36,20 @@ const dict: Record<Lang, Record<string, string>> = {
     sharpL: 'SHARP LEFT',
     sharpR: 'SHARP RIGHT',
     chicane: 'S-BENDS / CHICANE',
+    towerPos: 'POS',
+    towerDriver: 'DRIVER',
+    towerTyre: 'TYRE',
+    towerGap: 'GAP',
+    rearView: 'REAR VIEW',
+    pickerTitle: 'Choose track',
+    pickerEyebrow: 'GRAND PRIX /// CIRCUIT SELECT',
+    stageConfirm: 'RACE HERE →',
+    stageLength: 'LENGTH',
+    stageElevation: 'ELEVATION',
+    newBest: 'NEW BEST',
+    raceFinished: 'RACE FINISHED',
+    restartBtn: 'Restart',
+    homeBtn: 'Main menu',
   },
   zh: {
     openTour: '生涯',
@@ -72,6 +86,20 @@ const dict: Record<Lang, Record<string, string>> = {
     sharpL: '左急弯',
     sharpR: '右急弯',
     chicane: '连续 S 弯',
+    towerPos: '名次',
+    towerDriver: '车手',
+    towerTyre: '轮胎',
+    towerGap: '差距',
+    rearView: '后视镜',
+    pickerTitle: '选择赛道',
+    pickerEyebrow: '大奖赛 /// 赛道选择',
+    stageConfirm: '选择此赛道 →',
+    stageLength: '赛道全长',
+    stageElevation: '海拔落差',
+    newBest: '刷新纪录',
+    raceFinished: '比赛结束',
+    restartBtn: '重新开始',
+    homeBtn: '返回主菜单',
   },
 }
 
@@ -122,6 +150,28 @@ export function applyLang(lang: Lang) {
   set('signOutBtn', 'signOutBtn')
   set('onlineTitle', 'onlineTitle')
   set('profileTitle', 'profileTitle')
+  set('pickerTitle', 'pickerTitle')
+  set('stageConfirm', 'stageConfirm')
+  set('personalBest', 'newBest')
+  set('chequered', 'raceFinished')
+  set('reset', 'restartBtn')
+  set('home', 'homeBtn')
+  const eyebrow = document.querySelector('.pickerEyebrow')
+  if (eyebrow) eyebrow.textContent = t(lang, 'pickerEyebrow')
+  const stageLabels = document.querySelectorAll('.stageStats small')
+  if (stageLabels[0]) stageLabels[0].textContent = t(lang, 'stageLength')
+  if (stageLabels[1]) stageLabels[1].textContent = t(lang, 'stageElevation')
+  const rmTag = document.querySelector('#rearMirror .rmTag')
+  if (rmTag) rmTag.textContent = t(lang, 'rearView')
+  const twHead = document.querySelectorAll('#f1Tower .twHead span')
+  if (twHead[0]) twHead[0].textContent = t(lang, 'towerPos')
+  if (twHead[1]) twHead[1].textContent = t(lang, 'towerDriver')
+  if (twHead[2]) twHead[2].textContent = t(lang, 'towerGap')
+  const fbHead = document.querySelectorAll('#finishBoard .fbHead span')
+  if (fbHead[0]) fbHead[0].textContent = t(lang, 'towerPos')
+  if (fbHead[1]) fbHead[1].textContent = t(lang, 'towerDriver')
+  if (fbHead[2]) fbHead[2].textContent = t(lang, 'towerTyre')
+  if (fbHead[3]) fbHead[3].textContent = t(lang, 'towerGap')
   const langBtn = document.getElementById('langToggle')
   if (langBtn) langBtn.textContent = lang === 'en' ? '中文' : 'EN'
 }
