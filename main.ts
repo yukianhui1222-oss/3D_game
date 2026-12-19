@@ -7,6 +7,7 @@ import {
   modeFor,
   runStats,
   settle,
+  stars,
   formats,
   paceFor,
   performanceKit,
@@ -37,6 +38,18 @@ import { drawAtlas } from './atlas.ts'
 import { Relay, DriftChain, crosses, extension, route } from './challenges.ts'
 import { makeGates, makeTrails, chime } from './effects.ts'
 import { buildWorld } from './world.ts'
+import { createNet, type RoomPlayer, type RoomState } from './net.ts'
+import {
+  getSessionUser,
+  loadCloudProfile,
+  onAuthChange,
+  saveCloudProfile,
+  signIn,
+  signOut,
+  signUp,
+  type CloudProfile,
+} from './profile.ts'
+import type { User } from '@supabase/supabase-js'
 
 const $ = (id: string) => document.getElementById(id)!
 const show = (id: string, visible: boolean) => ($(id).hidden = !visible)
@@ -292,10 +305,61 @@ async function init() {
   let round = -1,
     event: Round | undefined,
     run = runStats()
+  let onlineRace = false,
+    onlineSlot = 0,
+    onlinePlayers: RoomPlayer[] = [],
+    onlineReady = false,
+    netSendAt = 0
+  type RemoteVisual = {
+    carId: number
+    d: number
+    b: R.RigidBody
+    model: {
+      group: T.Group
+      paint: T.MeshStandardMaterial
+      red: { color: T.Color }
+      wheels: T.Object3D[]
+      exhaust: T.Sprite[]
+      steerFront?: (angle: number) => void
+    }
+  }
+  const remoteModels = new Map<string, RemoteVisual>()
+  async function ensureRemoteModel(rp: RoomPlayer): Promise<RemoteVisual> {
+    const color = paints[rp.paint] || paints[0]
+    const existing = remoteModels.get(rp.id)
+    if (existing && existing.carId === rp.carId) {
+      existing.model.paint.color.set(color)
+      return existing
+    }
+    if (existing) {
+      scene.remove(existing.model.group)
+      physics.removeRigidBody(existing.b)
+    }
+    let model: RemoteVisual['model']
+    if (rp.carId === 2) {
+      model = await loadGT3(color, env).catch(() => supercar(3, color, env))
+    } else if (rp.carId === 1) {
+      model = car(color)
+    } else {
+      model = supercar(rp.carId as 3 | 4 | 5, color, env)
+    }
+    scene.add(model.group)
+    model.group.visible = false
+    const b = physics.createRigidBody(R.RigidBodyDesc.kinematicPositionBased())
+    physics.createCollider(R.ColliderDesc.ball(1.38).setFriction(0.01), b)
+    b.setEnabled(false)
+    const entry: RemoteVisual = { carId: rp.carId, d: 0, b, model }
+    remoteModels.set(rp.id, entry)
+    return entry
+  }
   const visits = route.map(() => 0)
   const traps = () => (event?.[1] === 'traps' ? visits : trapBests)
   let arcade = { choice, mode, weather, selected }
-  let previewAngle = 0
+  let previewAngle = 0.94,
+    previewTarget = 0.94,
+    previewOrbit = 0,
+    previewSpin = 0,
+    lastPreviewArg = -1
   function applyCar() {
     hero = cars[selected]!
     cfg = performanceKit(fleet[selected], tune, kit().fitted)
@@ -320,7 +384,12 @@ async function init() {
     time,
     preview: (spec, a) => {
       selected = fleet.indexOf(spec)
-      previewAngle = a
+      if (a !== lastPreviewArg) {
+        previewTarget = a
+        previewOrbit = 0
+        previewSpin = 0
+        lastPreviewArg = a
+      }
       applyCar()
     },
     exit: restoreArcade,
@@ -347,13 +416,274 @@ async function init() {
   }
   $('openTour').onclick = () => openHub(0)
   $('openShop').onclick = () => openHub(1)
+  const onlineDialog = $('online') as HTMLDialogElement
+  const playerNameInput = $('playerName') as HTMLInputElement
+  const roomCodeInput = $('roomCode') as HTMLInputElement
+  const lobbyTrack = $('lobbyTrack') as HTMLSelectElement
+  const lobbyWeather = $('lobbyWeather') as HTMLSelectElement
+  circuits.forEach((c, i) => lobbyTrack.add(new Option(c.name, String(i))))
+  skies.forEach((s, i) => lobbyWeather.add(new Option(s[1], String(i))))
+  playerNameInput.value = (() => {
+    try {
+      return localStorage.getItem('neon.driverName') || 'Driver'
+    } catch {
+      return 'Driver'
+    }
+  })()
+  const driverName = () => {
+    const v = playerNameInput.value.trim().slice(0, 16) || 'Driver'
+    try {
+      localStorage.setItem('neon.driverName', v)
+    } catch {}
+    return v
+  }
+  function renderRoom(room: RoomState | null, selfId: string) {
+    show('onlineEntry', !room)
+    show('onlineLobby', !!room)
+    if (!room) return
+    text('lobbyCode', room.code)
+    const isHost = room.hostId === selfId
+    lobbyTrack.value = String(room.track)
+    lobbyWeather.value = String(room.weather)
+    lobbyTrack.disabled = !isHost
+    lobbyWeather.disabled = !isHost
+    show('lobbyStart', isHost)
+    show('lobbyReady', !isHost)
+    const me = room.players.find((p) => p.id === selfId)
+    onlineReady = !!me?.ready
+    text('lobbyReady', onlineReady ? 'Ready ✓' : 'Ready')
+    $('lobbyReady').setAttribute('aria-pressed', String(onlineReady))
+    $('lobbyPlayers').innerHTML = room.players
+      .map(
+        (p) =>
+          `<div class="lobbyPlayer"><span class="pMeta"><i class="pDot" style="--dot:${paints[p.paint] || paints[0]}"></i><span>${p.name}${p.id === selfId ? ' (You)' : ''}</span></span><span class="pState ${p.ready ? 'ready' : ''}">${p.id === room.hostId ? 'HOST' : p.ready ? 'READY' : 'WAITING'}</span></div>`,
+      )
+      .join('')
+  }
+  const net = createNet({
+    onStatus: (ok) => {
+      text('netStatus', ok ? 'Server connected' : 'Offline · Run npm run server')
+      $('netStatus').classList.toggle('on', ok)
+    },
+    onRoom: (room, selfId) => {
+      text('onlineError', '')
+      renderRoom(room, selfId)
+    },
+    onStart: async (payload) => {
+      onlineDialog.close()
+      onlineRace = true
+      mode = 0
+      choice = payload.track
+      weather = payload.weather
+      onlinePlayers = payload.players
+      const me = payload.players.find((p) => p.id === net.selfId())
+      onlineSlot = me ? me.slot : 0
+      await Promise.all(
+        payload.players.filter((p) => p.id !== net.selfId()).map((rp) => ensureRemoteModel(rp)),
+      )
+      loadCourse()
+      applyCar()
+      start(false)
+    },
+    onError: (msg) => text('onlineError', msg),
+  })
+  $('openOnline').onclick = () => {
+    text('onlineError', '')
+    net.connect()
+    if (net.room()?.started) {
+      if (net.room()?.hostId === net.selfId()) net.backToLobby()
+      else net.leave()
+    }
+    onlineDialog.showModal()
+  }
+  $('closeOnline').onclick = () => onlineDialog.close()
+  $('createRoom').onclick = () =>
+    net.createRoom(driverName(), fleet[selected].id, garagePaint[selected], choice, weather)
+  $('joinRoom').onclick = () =>
+    net.joinRoom(roomCodeInput.value, driverName(), fleet[selected].id, garagePaint[selected])
+  lobbyTrack.onchange = () => net.setConfig(Number(lobbyTrack.value), Number(lobbyWeather.value))
+  lobbyWeather.onchange = () => net.setConfig(Number(lobbyTrack.value), Number(lobbyWeather.value))
+  $('lobbyReady').onclick = () => {
+    const ok = net.setReady(!onlineReady, driverName(), fleet[selected].id, garagePaint[selected])
+    if (!ok) {
+      text('onlineError', 'Disconnected from server, reconnecting…')
+      net.connect()
+    }
+  }
+  $('lobbyStart').onclick = () => {
+    net.setReady(true, driverName(), fleet[selected].id, garagePaint[selected])
+    net.startRace()
+  }
+  $('lobbyLeave').onclick = () => net.leave()
+  $('copyCode').onclick = () => {
+    const code = $('lobbyCode').textContent || ''
+    navigator.clipboard?.writeText(code).catch(() => {})
+    text('copyCode', 'Copied!')
+    setTimeout(() => text('copyCode', 'Copy code'), 1200)
+  }
+  const profileDialog = $('profileDialog') as HTMLDialogElement
+  const authEmail = $('authEmail') as HTMLInputElement
+  const authPass = $('authPass') as HTMLInputElement
+  const authName = $('authName') as HTMLInputElement
+  const profNameInput = $('profNameInput') as HTMLInputElement
+  let authMode: 'in' | 'up' = 'in'
+  let currentUser: User | null = null
+  let cloudName = ''
+  function setAuthMsg(msg: string, ok = false) {
+    text('authMsg', msg)
+    $('authMsg').classList.toggle('ok', ok)
+  }
+  function setAuthMode(next: 'in' | 'up') {
+    authMode = next
+    $('tabSignIn').setAttribute('aria-pressed', String(next === 'in'))
+    $('tabSignUp').setAttribute('aria-pressed', String(next === 'up'))
+    show('authNameWrap', next === 'up')
+    text('authSubmit', next === 'in' ? 'Sign In' : 'Create Account')
+    setAuthMsg('')
+  }
+  function fillProfileStats(name: string, email: string) {
+    text('profName', name)
+    text('profEmail', email)
+    profNameInput.value = name
+    text('profCredits', cr(profile.credits))
+    text('profStars', stars(profile) + ' / 60')
+    text('profWins', String(profile.podiums))
+    text('profPeak', profile.peak + ' km/h')
+    text('profDrift', profile.drift + ' pts')
+    text('profCar', fleet[selected].name)
+  }
+  function buildCloudRow(user: User, username: string): CloudProfile {
+    return {
+      id: user.id,
+      username,
+      favorite_car: fleet[selected].name,
+      credits: profile.credits,
+      stars: stars(profile),
+      wins: profile.podiums,
+      peak_kmh: profile.peak,
+      best_drift: profile.drift,
+      career_data: profile,
+    }
+  }
+  async function syncProfileFromCloud(user: User) {
+    const fallbackName =
+      String(user.user_metadata?.username || '').trim() ||
+      user.email?.split('@')[0] ||
+      driverName()
+    const { data, error } = await loadCloudProfile(user.id)
+    if (error) {
+      text('cloudStatus', 'Table setup needed (run supabase-setup.sql)')
+      cloudName = fallbackName
+      fillProfileStats(fallbackName, user.email || '')
+      text('openProfile', fallbackName)
+      return
+    }
+    if (data) {
+      cloudName = data.username || fallbackName
+      playerNameInput.value = cloudName
+      try {
+        localStorage.setItem('neon.driverName', cloudName)
+      } catch {}
+      if (data.career_data && typeof data.career_data === 'object') {
+        const remoteCareer = data.career_data as typeof profile
+        if (typeof remoteCareer.credits === 'number' && stars(remoteCareer) >= stars(profile)) {
+          Object.assign(profile, remoteCareer)
+          hub.save()
+        }
+      }
+      fillProfileStats(cloudName, user.email || '')
+      text('openProfile', cloudName)
+      text('cloudStatus', 'Supabase · Cloud Synced')
+    } else {
+      cloudName = fallbackName
+      const row = buildCloudRow(user, cloudName)
+      const { error: saveErr } = await saveCloudProfile(row)
+      text('cloudStatus', saveErr ? saveErr.message : 'Supabase · Profile Created')
+      fillProfileStats(cloudName, user.email || '')
+      text('openProfile', cloudName)
+    }
+  }
+  function renderAuthState(user: User | null) {
+    currentUser = user
+    show('authView', !user)
+    show('profileView', !!user)
+    if (!user) {
+      cloudName = ''
+      text('openProfile', 'Profile')
+      text('cloudStatus', 'Supabase · Sign in to sync')
+      return
+    }
+    void syncProfileFromCloud(user)
+  }
+  $('openProfile').onclick = () => {
+    setAuthMsg('')
+    if (currentUser) fillProfileStats(cloudName || driverName(), currentUser.email || '')
+    profileDialog.showModal()
+  }
+  $('closeProfile').onclick = () => profileDialog.close()
+  $('tabSignIn').onclick = () => setAuthMode('in')
+  $('tabSignUp').onclick = () => setAuthMode('up')
+  $('authSubmit').onclick = async () => {
+    const email = authEmail.value.trim()
+    const pass = authPass.value
+    if (!email || pass.length < 6) {
+      setAuthMsg('Enter a valid email and password (min 6 chars)')
+      return
+    }
+    setAuthMsg('Connecting…', true)
+    if (authMode === 'in') {
+      const { error } = await signIn(email, pass)
+      if (error) setAuthMsg(error.message)
+      else setAuthMsg('Signed in!', true)
+    } else {
+      const name = authName.value.trim().slice(0, 16) || 'Driver'
+      const { data, error } = await signUp(email, pass, name)
+      if (error) setAuthMsg(error.message)
+      else if (!data.session) setAuthMsg('Account created! Check your email to confirm.', true)
+      else setAuthMsg('Account created and signed in!', true)
+    }
+  }
+  $('profSaveName').onclick = async () => {
+    if (!currentUser) return
+    const nextName = profNameInput.value.trim().slice(0, 16) || 'Driver'
+    cloudName = nextName
+    playerNameInput.value = nextName
+    try {
+      localStorage.setItem('neon.driverName', nextName)
+    } catch {}
+    const { error } = await saveCloudProfile(buildCloudRow(currentUser, nextName))
+    if (error) setAuthMsg(error.message)
+    else {
+      fillProfileStats(nextName, currentUser.email || '')
+      text('openProfile', nextName)
+      setAuthMsg('Profile name updated!', true)
+    }
+  }
+  $('syncCloud').onclick = async () => {
+    if (!currentUser) return
+    setAuthMsg('Syncing…', true)
+    const { error } = await saveCloudProfile(buildCloudRow(currentUser, cloudName || driverName()))
+    if (error) setAuthMsg(error.message)
+    else {
+      fillProfileStats(cloudName || driverName(), currentUser.email || '')
+      text('cloudStatus', 'Supabase · Synced just now')
+      setAuthMsg('Cloud save updated!', true)
+    }
+  }
+  $('signOutBtn').onclick = async () => {
+    await signOut()
+    setAuthMsg('Signed out', true)
+  }
+  void getSessionUser().then(renderAuthState)
+  onAuthChange(renderAuthState)
   $('backTour').onclick = () => {
     const target = round
     restoreArcade()
     openHub(0, target)
   }
   let orbit = 0,
-    dragX: number | undefined
+    dragX: number | undefined,
+    shopDragX: number | undefined
   const canvas = renderer.domElement
   canvas.onpointerdown = (e) => {
     if (state !== 'menu' || !e.isPrimary) return
@@ -368,6 +698,20 @@ async function init() {
   canvas.onlostpointercapture = () => {
     dragX = undefined
   }
+  const tourEl = $('tour')
+  tourEl.addEventListener('pointerdown', (e) => {
+    if (state !== 'menu' || !hub.preview() || !e.isPrimary || e.target !== tourEl) return
+    tourEl.setPointerCapture(e.pointerId)
+    shopDragX = e.clientX
+  })
+  tourEl.addEventListener('pointermove', (e) => {
+    if (state !== 'menu' || !hub.preview() || shopDragX === undefined || !e.isPrimary) return
+    previewOrbit += ((e.clientX - shopDragX) * 2 * Math.PI) / Math.max(450, innerWidth * 0.62)
+    shopDragX = e.clientX
+  })
+  tourEl.addEventListener('lostpointercapture', () => {
+    shopDragX = undefined
+  })
   function selectCar(step: number) {
     if (state !== 'menu') return
     do selected = (selected + step + fleet.length) % fleet.length
@@ -598,6 +942,7 @@ async function init() {
   const recordKey = () =>
     ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
   function menu() {
+    onlineRace = false
     leaveResults()
     loadCourse()
     world.openCity(false)
@@ -623,6 +968,10 @@ async function init() {
     for (const bot of bots) {
       bot.model.group.visible = false
       bot.b.setEnabled(false)
+    }
+    for (const rv of remoteModels.values()) {
+      rv.model.group.visible = false
+      rv.b.setEnabled(false)
     }
     applyCar()
     const spec = fleet[selected]
@@ -767,21 +1116,56 @@ async function init() {
     boost = false
     warning = ''
     place(0)
-    bots.forEach(({ model, b }, i) => {
-      const bot = bots[i]
-      model.group.visible = mode === 0 ? i < 4 : mode === 2 && i >= 4
-      b.setEnabled(model.group.visible)
-      bot.d = i < 4 ? 9 + Math.floor(i / 2) * 10 : -22 - (i - 4) * 11
-      bot.side = i % 2 ? -3.8 : 3.8
-      bot.pace = bot.finish = 0
-      const p = course.point(bot.d, bot.side)
-      model.group.position.copy(p)
-      const heading = course.yaw(bot.d)
-      pose(model.group, heading, heading, course.laneGrade(bot.d, bot.side))
-      p.y = 0
-      b.setTranslation(p, true)
-      b.setNextKinematicTranslation(p)
-    })
+    if (onlineRace) {
+      const gridD = -4 * onlineSlot
+      const gridSide = onlineSlot % 2 ? -3.8 : 3.8
+      const gp = course.point(gridD, gridSide)
+      body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
+      hero.group.position.copy(gp)
+      for (const bot of bots) {
+        bot.model.group.visible = false
+        bot.b.setEnabled(false)
+      }
+      for (const rv of remoteModels.values()) {
+        rv.model.group.visible = false
+        rv.b.setEnabled(false)
+      }
+      for (const rp of onlinePlayers) {
+        if (rp.id === net.selfId()) continue
+        const rv = remoteModels.get(rp.id)
+        if (!rv) continue
+        rv.model.group.visible = true
+        rv.b.setEnabled(true)
+        rv.d = -4 * rp.slot
+        const side = rp.slot % 2 ? -3.8 : 3.8
+        const p = course.point(rv.d, side)
+        rv.model.group.position.copy(p)
+        const heading = course.yaw(rv.d)
+        pose(rv.model.group, heading, heading, course.laneGrade(rv.d, side))
+        rv.b.setTranslation({ x: p.x, y: 0, z: p.z }, true)
+        rv.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
+      }
+    } else {
+      for (const rv of remoteModels.values()) {
+        rv.model.group.visible = false
+        rv.b.setEnabled(false)
+      }
+      bots.forEach(({ model, b }, i) => {
+        const bot = bots[i]
+        model.group.visible = mode === 0 ? i < 4 : mode === 2 && i >= 4
+        b.setEnabled(false)
+        bot.d = i < 4 ? 9 + Math.floor(i / 2) * 10 : -22 - (i - 4) * 11
+        bot.side = i % 2 ? -3.8 : 3.8
+        bot.pace = bot.finish = 0
+        const p = course.point(bot.d, bot.side)
+        model.group.position.copy(p)
+        const heading = course.yaw(bot.d)
+        pose(model.group, heading, heading, course.laneGrade(bot.d, bot.side))
+        p.y = 0
+        b.setTranslation(p, true)
+        b.setNextKinematicTranslation(p)
+      })
+    }
     if (preview && films) beginFilm('grid')
     else drive()
   }
@@ -990,13 +1374,76 @@ async function init() {
       bot.model.cyan.color.setHex(Math.sin(elapsed * 14) < 0 ? 0x44ffff : 0x0b2299)
     }
   }
-  const rank = () => 1 + bots.slice(0, 4).filter((b) => b.d > progress.distance).length
+  const rank = () => {
+    if (onlineRace) {
+      let ahead = 0
+      for (const rp of onlinePlayers) {
+        if (rp.id === net.selfId()) continue
+        const rv = remoteModels.get(rp.id)
+        if (rv && rv.d > progress.distance) ahead++
+      }
+      return 1 + ahead
+    }
+    return 1 + bots.slice(0, 4).filter((b) => b.d > progress.distance).length
+  }
+
+  function syncOnline(
+    dt: number,
+    pos: { x: number; z: number },
+    spd: number,
+    steerVal: number,
+    boosted: boolean,
+    braking: boolean,
+  ) {
+    net.stepRemotes(dt)
+    for (const rp of onlinePlayers) {
+      if (rp.id === net.selfId()) continue
+      const rv = remoteModels.get(rp.id)
+      const r = net.remotes.get(rp.id)
+      if (!rv || !r) continue
+      rv.d = r.d
+      rv.model.group.visible = true
+      rv.b.setEnabled(true)
+      rv.b.setNextKinematicTranslation({ x: r.x, y: 0, z: r.z })
+      rv.model.group.position.set(r.x, r.y, r.z)
+      const road = inCity() ? null : course.near(r.x, r.z)
+      pose(rv.model.group, r.yaw, road?.angle ?? r.yaw, road?.grade ?? 0)
+      rv.model.steerFront?.(r.steer)
+      rv.model.red.color.setHex(r.brake ? 0xff8787 : 0xff144a)
+      for (const e of rv.model.exhaust) e.visible = r.boost
+      for (const wheel of rv.model.wheels)
+        wheel.rotation.x -= (r.speed * dt) / (rv.carId === 2 ? 0.352 : 0.37)
+    }
+    netSendAt += dt
+    if (netSendAt >= 0.033) {
+      netSendAt = 0
+      net.sendState({
+        x: pos.x,
+        y: surface(pos.x, pos.z),
+        z: pos.z,
+        yaw: angle,
+        speed: spd,
+        steer: steerVal,
+        boost: boosted,
+        brake: braking,
+        d: progress.distance,
+      })
+    }
+  }
 
   function finishCircuit(side: number) {
-    const { total, place, label } = circuitResult(course, elapsed, penalty, bots.slice(0, 4))
+    const total = elapsed + penalty
+    if (onlineRace) net.sendFinish(total)
+    const { total: resTotal, place, label } = onlineRace
+      ? {
+          total,
+          place: rank(),
+          label: `FINISHED  ·  POS ${rank()} / ${onlinePlayers.length}`,
+        }
+      : circuitResult(course, elapsed, penalty, bots.slice(0, 4))
     const record = event ? profile.results[round].best / 100 : get(recordKey())
-    const best = !record || total < record
-    if (!event && best) set(recordKey(), total)
+    const best = !onlineRace && (!record || resTotal < record)
+    if (!event && !onlineRace && best) set(recordKey(), resTotal)
     const motion = films && !reducedMotion.matches
     cooldown = new CooldownLap(course, progress.distance, side, speed, angle, motion)
     document.body.classList.add('results')
@@ -1014,7 +1461,7 @@ async function init() {
     show('chequered', true)
     show('finishTime', true)
     show('personalBest', !event && best)
-    text('totalTime', time(total))
+    text('totalTime', time(resTotal))
     text('chequered', place === 1 ? 'RACE WON' : 'RACE FINISHED')
     dialog(label, penalty ? '+' + penalty + 's penalty included' : '', true, place)
     line.hide()
@@ -1113,7 +1560,8 @@ async function init() {
     fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? cfg.refill : 3), 0, cfg.capacity)
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
-    bots.forEach((_, i) => tickBot(i))
+    if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
+    else bots.forEach((_, i) => tickBot(i))
     physics.step()
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z)
@@ -1243,7 +1691,14 @@ async function init() {
     text(
       'stats',
       mode === 0
-        ? 'POS  ' + rank() + ' / 5    LAP  ' + progress.lap + ' / 2\n' + time(elapsed + penalty)
+        ? 'POS  ' +
+          rank() +
+          ' / ' +
+          (onlineRace ? onlinePlayers.length : 5) +
+          '    LAP  ' +
+          progress.lap +
+          ' / 2\n' +
+          time(elapsed + penalty)
         : mode === 1
           ? 'FREE DRIVE\n' + (miles / 1000).toFixed(2) + ' KM'
           : mode === 3
@@ -1366,6 +1821,11 @@ async function init() {
   resize()
   function follow(dt: number) {
     if (state === 'menu' && hub.preview()) {
+      menuTime += dt * 0.18
+      if (shopDragX === undefined) previewSpin += dt * 0.14
+      const goal = previewTarget + previewOrbit + previewSpin
+      const err = Math.atan2(Math.sin(goal - previewAngle), Math.cos(goal - previewAngle))
+      previewAngle += err * (1 - Math.exp(-dt * 8))
       const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
       const dist = portrait ? Math.max(9.4, 7.6 / camera.aspect) : Math.max(7.6, 14 / camera.aspect)
       camera.position.set(
@@ -1375,7 +1835,10 @@ async function init() {
       )
       camera.lookAt(0, 0.68, 0)
       if (portrait) camera.rotateX(-0.235)
-      else camera.rotateY(Math.atan((0.424 * Math.min(innerWidth * 0.43, 465)) / innerHeight))
+      else {
+        const panelW = tourEl.getBoundingClientRect().width || Math.min(innerWidth * 0.36, 540)
+        camera.rotateY(Math.atan((0.424 * panelW) / innerHeight))
+      }
     } else if (state === 'menu') {
       menuTime += dt * 0.18
       const narrow = camera.aspect < 1.12

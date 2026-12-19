@@ -23,6 +23,17 @@ import {
 } from './career.ts'
 import { fleet, type Spec } from './garage.ts'
 import { cruiseSpeed } from './gearbox.ts'
+
+const partIcons = [
+  '<path d="M7 7h10v3l2 2v5h-4v2H9v-2H5v-6l2-1V7zm2-3h6M12 4v3M3 12h2M19 13h2"/>',
+  '<circle cx="11" cy="13" r="6"/><circle cx="11" cy="13" r="2.2"/><path d="M11 7h8v4h-3"/>',
+  '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 8v8M8.5 14l7-4M8.5 10l7 4"/>',
+  '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M16.5 4.5a9 9 0 0 1 4 7.5h-3.5a5.5 5.5 0 0 0-2.5-4.5z"/>',
+  '<path d="M3 11c5-2 13-2 18 0l-1.5 3c-4-1.2-11-1.2-15 0zM8 14v5M16 14v5M6 19h12"/>',
+  '<rect x="8.5" y="7" width="7" height="13" rx="2.5"/><path d="M10.5 7V4.5h3V7M9.5 3.5h5M12 11l-1.5 3h3L12 17"/>',
+  '<path d="M20 4C13 4 7 9 6 17l-2 3m2-3c5 0 11-4 14-13zm-8 7l-4-2"/>',
+]
+const stockIcon = '<path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5M4 4v4.5h4.5"/>'
 import { circuits, tunes } from './race.ts'
 import { skies } from './weather.ts'
 import { palette, swatches, decals } from './styling.ts'
@@ -218,11 +229,11 @@ export function tour(p: Career, hooks: Hooks) {
         screen === 0
           ? `<div class="partList">${parts
               .map(
-                ([name], i) => `<button data-do="part:${i}" aria-pressed="${i === part}">${name}
+                ([name], i) => `<button data-do="part:${i}" aria-pressed="${i === part}"><svg viewBox="0 0 24 24" aria-hidden="true">${partIcons[i]}</svg><b>${name}</b>
         <span>${[1, 2, 3].map((n) => `<i class="${fitted[i] >= n ? 'on' : purchased[i] >= n ? 'have' : ''}"></i>`).join('')}</span></button>`,
               )
               .join('')}
-        <button data-do="factory" ${fitted.some(Boolean) ? '' : 'disabled'}>Fit stock</button></div>
+        <button data-do="factory" ${fitted.some(Boolean) ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true">${stockIcon}</svg><b>Fit stock</b></button></div>
       <div class="seg">${stages.map((s, i) => `<button data-do="stage:${i}" aria-pressed="${level === i}" ${i > purchased[part] + 1 ? 'disabled' : ''}>${s}</button>`).join('')}</div>
       <div class="partInfo"><strong>${level ? parts[part][level] : 'Factory ' + parts[part][0].toLowerCase()}</strong>
         <span>${stages[fitted[part]]} fitted</span></div>

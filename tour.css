@@ -69,14 +69,14 @@
   header { justify-content: end; }
 }
 .inWorkshop #shade {
-  background: linear-gradient(90deg, #040420ce, transparent 80%);
+  background: linear-gradient(90deg, #040420b8, transparent 62%);
 }
 #tour {
   --edge: #aaaaff33;
   --dim: #bcbcd9;
   --gold: #ffda7a;
   color: white;
-  width: min(1010px, 94vw);
+  width: min(1060px, 94vw);
   max-width: 100%;
   max-height: 94dvh;
   background: radial-gradient(60% 90% at 94% 0, #38257680, transparent), #0c0b22f7;
@@ -94,8 +94,53 @@
   backdrop-filter: blur(9px);
 }
 #tour.workshop {
-  width: min(43vw, 465px);
-  margin: auto auto auto 3vw;
+  width: clamp(440px, 36vw, 540px);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 auto 0 0;
+  border-radius: 0 18px 18px 0;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: radial-gradient(75% 85% at 100% 0, #38257666, transparent), #0a091ed9;
+  backdrop-filter: blur(16px);
+}
+#tour.workshop[open] {
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 1440px) and (min-height: 820px) {
+  #tour {
+    zoom: 1.15;
+    max-height: 80dvh;
+  }
+  #tour.workshop {
+    width: min(34vw, 500px);
+    height: 86.95dvh;
+    max-height: 86.95dvh;
+  }
+}
+@media (min-width: 1920px) and (min-height: 980px) {
+  #tour {
+    zoom: 1.3;
+    max-height: 71dvh;
+  }
+  #tour.workshop {
+    width: min(30vw, 540px);
+    height: 76.92dvh;
+    max-height: 76.92dvh;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1200px) {
+  #tour {
+    zoom: 1.5;
+    max-height: 61dvh;
+  }
+  #tour.workshop {
+    width: min(28vw, 580px);
+    height: 66.66dvh;
+    max-height: 66.66dvh;
+  }
 }
 #tour.workshop::backdrop {
   background: transparent;
@@ -378,7 +423,21 @@
   display: none;
 }
 #tour.workshop #tourContent {
-  padding: 14px 18px 0;
+  padding: 14px 18px 16px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+#tour.workshop .shopPane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+#tour.workshop .angles {
+  margin-top: auto;
+  margin-bottom: 0;
+  padding-top: 12px;
 }
 .chooseCar {
   text-align: center;
@@ -407,14 +466,33 @@
   margin-bottom: 14px;
 }
 #tour .partList button {
-  padding: 8px 1px;
-  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 14px;
+}
+.partList svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+.partList b {
+  font-weight: 700;
 }
 .partList span {
   display: flex;
   gap: 3px;
   justify-content: center;
-  margin-top: 6px;
+  width: 78%;
+  margin-top: 2px;
   transform: skew(-17deg);
 }
 .partList i {
@@ -541,8 +619,11 @@
 @media (max-width: 819px) and (min-height: 521px), (max-width: 619px) {
   #tour.workshop {
     width: min(96vw, 495px);
+    height: auto;
     margin: auto auto 1.5dvh;
     max-height: 57dvh;
+    border-radius: 16px;
+    border: 1px solid #948ad566;
   }
 }
 @media (max-width: 819px) {

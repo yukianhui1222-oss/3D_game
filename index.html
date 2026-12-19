@@ -27,7 +27,8 @@
     <header>
       <div class="brand"><b class="slashes"></b><strong>NR</strong>
         <button id="openTour" aria-haspopup="dialog">Career</button>
-        <button id="openShop" aria-haspopup="dialog">Workshop</button>
+        <button id="openOnline" aria-haspopup="dialog">Online</button>
+        <button id="openProfile" aria-haspopup="dialog">Profile</button>
       </div>
       <div class="tools">
         <div id="finishViews" role="group" aria-label="Finish cameras" hidden>
@@ -92,6 +93,97 @@
       <div id="tourContent"></div>
       <div id="tourStatus" role="status"></div>
     </dialog>
+    <dialog id="profileDialog" aria-labelledby="profileTitle">
+      <div class="pickerHeader">
+        <div>
+          <h2 id="profileTitle">Driver Profile</h2>
+          <small id="cloudStatus">Supabase · Ready</small>
+        </div>
+        <button id="closeProfile" aria-label="Close profile">×</button>
+      </div>
+      <div id="authView">
+        <div class="authTabs">
+          <button id="tabSignIn" aria-pressed="true">Sign In</button>
+          <button id="tabSignUp" aria-pressed="false">Create Account</button>
+        </div>
+        <div class="authForm">
+          <label id="authNameWrap" class="onlineField" hidden>Driver name
+            <input id="authName" maxlength="16" autocomplete="nickname" placeholder="Driver" />
+          </label>
+          <label class="onlineField">Email
+            <input id="authEmail" type="email" autocomplete="email" placeholder="driver@example.com" />
+          </label>
+          <label class="onlineField">Password
+            <input id="authPass" type="password" autocomplete="current-password" placeholder="••••••••" />
+          </label>
+          <button class="primary" id="authSubmit">Sign In</button>
+        </div>
+      </div>
+      <div id="profileView" hidden>
+        <div class="profHead">
+          <div>
+            <strong id="profName">Driver</strong>
+            <small id="profEmail"></small>
+          </div>
+          <span class="profBadge">CLOUD SYNCED</span>
+        </div>
+        <div class="profRename">
+          <input id="profNameInput" maxlength="16" aria-label="Update driver name" placeholder="Driver name" />
+          <button id="profSaveName">Update name</button>
+        </div>
+        <div class="profStats">
+          <div><small>CREDITS</small><strong id="profCredits">0 CR</strong></div>
+          <div><small>STARS</small><strong id="profStars">0 / 60</strong></div>
+          <div><small>WINS</small><strong id="profWins">0</strong></div>
+          <div><small>PEAK KM/H</small><strong id="profPeak">0</strong></div>
+          <div><small>BEST DRIFT</small><strong id="profDrift">0</strong></div>
+          <div><small>ACTIVE CAR</small><strong id="profCar">—</strong></div>
+        </div>
+        <div class="lobbyFoot">
+          <button id="syncCloud">Sync Now</button>
+          <button id="signOutBtn">Sign Out</button>
+        </div>
+      </div>
+      <div id="authMsg" role="status"></div>
+    </dialog>
+    <dialog id="online" aria-labelledby="onlineTitle">
+      <div class="pickerHeader">
+        <div>
+          <h2 id="onlineTitle">Online Race</h2>
+          <small id="netStatus">Connecting…</small>
+        </div>
+        <button id="closeOnline" aria-label="Close online lobby">×</button>
+      </div>
+      <div id="onlineEntry">
+        <label class="onlineField">Driver name
+          <input id="playerName" maxlength="16" autocomplete="off" placeholder="Driver" />
+        </label>
+        <div class="onlineActions">
+          <button class="primary" id="createRoom">Create Room</button>
+          <div class="joinBox">
+            <input id="roomCode" maxlength="4" autocomplete="off" placeholder="CODE" aria-label="Room code" />
+            <button id="joinRoom">Join</button>
+          </div>
+        </div>
+      </div>
+      <div id="onlineLobby" hidden>
+        <div class="lobbyTop">
+          <div class="roomBadge">ROOM <strong id="lobbyCode">----</strong></div>
+          <button id="copyCode">Copy code</button>
+        </div>
+        <div class="lobbyConfig">
+          <label>Track <select id="lobbyTrack"></select></label>
+          <label>Weather <select id="lobbyWeather"></select></label>
+        </div>
+        <div id="lobbyPlayers"></div>
+        <div class="lobbyFoot">
+          <button id="lobbyLeave">Leave</button>
+          <button id="lobbyReady">Ready</button>
+          <button class="primary" id="lobbyStart" hidden>Start Race</button>
+        </div>
+      </div>
+      <div id="onlineError" role="status"></div>
+    </dialog>
     <dialog id="forecast" aria-labelledby="forecastTitle">
       <div class="pickerHeader">
         <h2 id="forecastTitle">Weather</h2>
@@ -133,6 +225,12 @@
       </div>
       <div id="paints" aria-label="Paint"></div>
       <button id="tune">STREET</button><button id="weather" aria-haspopup="dialog">DUSK</button>
+      <button id="openShop" aria-haspopup="dialog" title="Upgrade and customize your car">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        </svg>
+        <span>Workshop</span>
+      </button>
     </aside>
     <footer id="help">
       <span><kbd>W A S D</kbd> Drive</span><span><kbd>SPACE</kbd> Drift</span
