@@ -998,6 +998,8 @@ async function init() {
     view = 0
   let elapsed = 0,
     clock = -3,
+    launchCharge = 0,
+    launchBoost = 0,
     caught = 0,
     penalty = 0,
     camAngle = 0,
@@ -1237,6 +1239,7 @@ async function init() {
     fuel = cfg.capacity
     waitingForRefill = false
     clock = mode === 1 && !event ? 0 : -3
+    launchCharge = launchBoost = 0
     boost = false
     warning = ''
     place(0)
@@ -1681,7 +1684,34 @@ async function init() {
     clock += fixed
     if (before > 0 && Math.ceil(-clock) !== before && sound && audio)
       chime(audio, [before === 1 ? 880 : 440])
-    if (clock < 0) return
+    if (clock < 0) {
+      if (key('throttle') && key('brake')) {
+        launchCharge = Math.min(1, launchCharge + fixed * 0.58)
+        hero.red.color.setHex(0xff8787)
+        for (let wi = 2; wi < hero.wheels.length; wi++) hero.wheels[wi].rotation.x -= fixed * (18 + 20 * launchCharge)
+        fx.tick(fixed, hero.group, hero.points, 14 * launchCharge, 0, sky.wet, 24)
+        box.rpm = box.engine.idle + (box.engine.red - box.engine.idle) * (0.4 + 0.58 * launchCharge)
+        warning =
+          launchCharge >= 0.85
+            ? lang === 'zh'
+              ? '弹射就绪！'
+              : 'LAUNCH READY!'
+            : (lang === 'zh' ? '烧胎蓄力  ' : 'BURNOUT  ') + Math.round(launchCharge * 100) + '%'
+      } else {
+        launchCharge = Math.max(0, launchCharge - fixed * 0.35)
+        hero.red.color.setHex(0xff144a)
+        if (launchCharge < 0.05) warning = ''
+      }
+      return
+    }
+    if (before > 0 && clock >= 0) {
+      if (launchCharge >= 0.4) {
+        launchBoost = 1.65 * launchCharge
+        message(lang === 'zh' ? '弹射起步！' : 'LAUNCH BOOST!', [523, 659, 880, 1046])
+      }
+      launchCharge = 0
+    }
+    if (launchBoost > 0) launchBoost = Math.max(0, launchBoost - fixed)
     elapsed += fixed
     if (sky.advance(fixed) && sound) motor?.thunder()
     const p = body.translation(),
@@ -1697,7 +1727,8 @@ async function init() {
     if (!nitro || fuel >= 15) waitingForRefill = false
     const velocity = body.linvel()
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
-    const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3
+    const boosted =
+      launchBoost > 0 || (nitro && !waitingForRefill && fuel > 0 && forward > 3)
     let speedGain = 0
     if (mode === 0 && !onlineRace && road && !raceControl.qualifying) {
       const aligned = Math.cos(angle - road.angle)
@@ -1738,7 +1769,8 @@ async function init() {
     const { along, side, slip } = motion
     angle = motion.angle
     boost = motion.boost
-    fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? cfg.refill : 3), 0, cfg.capacity)
+    if (launchBoost <= 0)
+      fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? cfg.refill : 3), 0, cfg.capacity)
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
@@ -2430,8 +2462,8 @@ async function init() {
       showResults(cooldown, dt)
     }
     if (sound && state === 'drive') {
-      const gas = key('throttle') && clock >= 0
-      motor?.update(box, gas, boost, sky, speed)
+      const gas = (key('throttle') && clock >= 0) || (clock < 0 && key('throttle') && key('brake'))
+      motor?.update(box, gas, boost || launchBoost > 0, sky, speed)
     }
     if (state === 'drive') {
       if (useLine && !inCity()) line.show(course, progress.distance, speed, sky.wet, cfg)
