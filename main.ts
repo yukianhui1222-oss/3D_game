@@ -155,7 +155,9 @@ $('full').onclick = () =>
 
 async function init() {
   await R.init()
-  const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.08
   $('game').append(renderer.domElement)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.09, 850)
@@ -1942,7 +1944,7 @@ async function init() {
     frameTime = 0.92 * frameTime + 0.08 * dt
     if (++frames < 30) return
     frames = 0
-    const next = clamp(scale + (frameTime > 0.033 ? -0.15 : frameTime < 0.019 ? 0.075 : 0), 0.58, 1)
+    const next = clamp(scale + (frameTime > 0.04 ? -0.05 : frameTime < 0.022 ? 0.05 : 0), 0.85, 1)
     if (next !== scale) {
       scale = next
       resize()
@@ -1951,9 +1953,7 @@ async function init() {
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(
-      scale * Math.min(devicePixelRatio, 1.5, Math.sqrt(2200000 / (innerWidth * innerHeight))),
-    )
+    renderer.setPixelRatio(scale * Math.min(devicePixelRatio || 1, 2))
     renderer.setSize(innerWidth, innerHeight, false)
   }
   addEventListener('resize', resize)

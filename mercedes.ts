@@ -21,6 +21,9 @@ export async function loadW14(env: T.Texture) {
     if (!mat) return
     mat.envMap = env
     mat.envMapIntensity = /glass|visor|mirror/i.test(mat.name) ? 1.25 : 0.85
+    for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) {
+      if (tex) tex.anisotropy = 8
+    }
     if (mat.name === 'BODY' || mat.name === '12_-_Car_Paint') paint = mat
     if (/rear_light/i.test(mat.name) && 'emissive' in mat) {
       mat.emissive?.setHex(0xff144a)

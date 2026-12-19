@@ -675,7 +675,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     fog.color.lerp(overcast, u.cloud.value * (1 - dark * 0.72)).lerp(lightning, w.flash * 0.55)
     u.haze.value.copy(fog.color)
     ambient.intensity += w.flash * 2.6 - amount * 0.29
-    fog.density = (bay ? 0.0046 : 0.0033) + amount * 0.003 + mist * 0.013
+    fog.density = (bay ? 0.0028 : 0.0018) + amount * 0.0024 + mist * 0.011
     rain.visible = amount > 0.01
     if (rain.visible) {
       rain.position.copy(p)
