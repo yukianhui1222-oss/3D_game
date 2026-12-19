@@ -69,22 +69,42 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   group.add(model)
   group.updateMatrixWorld(true)
 
-  // Keep every WHEEL_* node inside its native HUB_* parent (0.000mm offset, zero camber wobble!).
+  // Spin every wheel around its true axle center: keep centered HUB_* rigs intact (W14/RB19),
+  // and re-pivot off-center exported wheels (MCL39) cleanly inside `group`.
   const wheels: T.Object3D[] = []
   const frontHubs: { hub: T.Object3D; base: T.Quaternion; parentInv: T.Quaternion }[] = []
+  const frontPivots: T.Object3D[] = []
   for (const [wName, , front] of nodes.wheels) {
     const wNode = raw.getObjectByName(wName)
     if (!wNode) continue
-    wheels.push(wNode)
-    if (front && wNode.parent) {
-      const hub = wNode.parent
-      const parentWorldQ = new T.Quaternion()
-      hub.parent?.getWorldQuaternion(parentWorldQ)
-      frontHubs.push({
-        hub,
-        base: hub.quaternion.clone(),
-        parentInv: parentWorldQ.invert(),
-      })
+    const refBox = new T.Box3().setFromObject(wNode)
+    const centerWorld = refBox.getCenter(new T.Vector3())
+    const originWorld = new T.Vector3()
+    wNode.getWorldPosition(originWorld)
+
+    if (!refBox.isEmpty() && centerWorld.distanceTo(originWorld) > 0.05) {
+      // Off-center pivot (e.g. MCL39 where WHEEL_* origin is at car center): build axis-aligned pivot at tyre center.
+      const steerPivot = new T.Group()
+      steerPivot.position.copy(centerWorld)
+      group.add(steerPivot)
+      const spinPivot = new T.Group()
+      steerPivot.add(spinPivot)
+      steerPivot.updateMatrixWorld(true)
+      spinPivot.attach(wNode)
+      wheels.push(spinPivot)
+      if (front) frontPivots.push(steerPivot)
+    } else {
+      wheels.push(wNode)
+      if (front && wNode.parent) {
+        const hub = wNode.parent
+        const parentWorldQ = new T.Quaternion()
+        hub.parent?.getWorldQuaternion(parentWorldQ)
+        frontHubs.push({
+          hub,
+          base: hub.quaternion.clone(),
+          parentInv: parentWorldQ.invert(),
+        })
+      }
     }
   }
 
@@ -117,6 +137,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
           .copy(h.base)
           .premultiply(h.parentInv.clone().multiply(steerQ).multiply(h.parentInv.clone().invert()))
       }
+      for (const p of frontPivots) p.rotation.y = -turn * 0.28
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
@@ -170,10 +191,10 @@ export function loadMCL39(env: T.Texture) {
       steer: 'STEER_HR_202',
       drs: ['DRS2_76', 'DRS1_86', 'DRS_87'],
       wheels: [
-        ['WHEEL_LF_32', 'TYRE_LF_SUB1_31', true],
-        ['WHEEL_RF_15', 'TYRE_RF_SUB1_14', true],
-        ['WHEEL_LR_57', 'TYRE_LR_SUB1_50', false],
-        ['WHEEL_RR_44', 'TYRE_RR_SUB1_37', false],
+        ['WHEEL_LF_32', 'WHEEL_LF_32', true],
+        ['WHEEL_RF_15', 'WHEEL_RF_15', true],
+        ['WHEEL_LR_57', 'WHEEL_LR_57', false],
+        ['WHEEL_RR_44', 'WHEEL_RR_44', false],
       ],
     },
     env,

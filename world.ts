@@ -601,13 +601,6 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       shadow(3190, 23.9, 0, 24)
     }
   }
-  if (!bay)
-    for (let i = -3; i < 12; i++) {
-      const x = i % 2 ? -4 : 4,
-        z = i < 0 ? i * 9 : i * 7 + 5
-      for (const s of [-1, 1]) box(new T.Vector3(x + s * 1.6, 0.024, z), 0.14, 0.015, 3, 0xf3f0df)
-      box(new T.Vector3(x, 0.024, z - 1.5), 3.32, 0.015, 0.15, 0xf3f0df)
-    }
   for (let i = 0; i < 40; i++)
     for (let j = 0; j < 3; j++)
       box(
