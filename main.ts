@@ -1824,8 +1824,71 @@ async function init() {
       } else {
         ghostCar.group.visible = false
       }
+      // Keep #f1Hud locked cleanly above #map and matching its width on all screen sizes.
+      const mapEl = $('map')
+      const hudEl = $('f1Hud')
+      const mapRect = mapEl.getBoundingClientRect()
+      if (mapRect.height > 0) {
+        const z = Number(getComputedStyle(hudEl).zoom) || 1
+        hudEl.style.bottom = (innerHeight - mapRect.top + 10) / z + 'px'
+        hudEl.style.left = mapRect.left / z + 'px'
+        hudEl.style.width = Math.max(248, mapRect.width / z) + 'px'
+      }
     } else {
       ghostCar.group.visible = false
+    }
+    // Corner / chicane lookahead warning on circuits so big turns & S-bends never surprise the driver.
+    const warnEl = $('cornerWarn')
+    if (!inCity() && mode === 0 && state === 'drive' && clock >= 0) {
+      const look = clamp(speed * 3.2, 95, 220)
+      const baseYaw = course.yaw(progress.distance)
+      let leftPeak = 0,
+        rightPeak = 0,
+        onset = 0,
+        firstDir = 0
+      let prevDelta = 0
+      for (let off = 25; off <= look; off += 12) {
+        const raw = course.yaw(progress.distance + off) - baseYaw
+        const delta = Math.atan2(Math.sin(raw), Math.cos(raw))
+        const turnRate = delta - prevDelta
+        prevDelta = delta
+        if (delta < -leftPeak) leftPeak = -delta
+        if (delta > rightPeak) rightPeak = delta
+        if (!onset && Math.abs(delta) > 0.24) {
+          onset = Math.round(off)
+          firstDir = Math.sign(delta)
+        }
+        if (!onset && Math.abs(turnRate) > 0.16) {
+          onset = Math.round(off)
+          firstDir = Math.sign(turnRate)
+        }
+      }
+      const peak = Math.max(leftPeak, rightPeak)
+      if (leftPeak > 0.34 && rightPeak > 0.34) {
+        show('cornerWarn', true)
+        warnEl.className = 'chicane'
+        text('cornerIcon', '⇄')
+        text('cornerLabel', 'S-BENDS / CHICANE')
+        text('cornerDist', onset ? 'IN ' + onset + ' M' : 'AHEAD')
+      } else if (peak > 1.35) {
+        const isLeft = firstDir < 0 || leftPeak > rightPeak
+        show('cornerWarn', true)
+        warnEl.className = 'hairpin'
+        text('cornerIcon', isLeft ? '↰' : '↱')
+        text('cornerLabel', isLeft ? 'HAIRPIN LEFT' : 'HAIRPIN RIGHT')
+        text('cornerDist', onset ? 'IN ' + onset + ' M' : 'BRAKE NOW')
+      } else if (peak > 0.68) {
+        const isLeft = firstDir < 0 || leftPeak > rightPeak
+        show('cornerWarn', true)
+        warnEl.className = 'hard'
+        text('cornerIcon', isLeft ? '↖' : '↗')
+        text('cornerLabel', isLeft ? 'SHARP LEFT' : 'SHARP RIGHT')
+        text('cornerDist', onset ? 'IN ' + onset + ' M' : 'SLOW DOWN')
+      } else {
+        show('cornerWarn', false)
+      }
+    } else {
+      show('cornerWarn', false)
     }
     text(
       'stats',
