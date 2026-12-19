@@ -1573,7 +1573,7 @@ async function init() {
     const servicing = road && raceControl.service(fixed, progress.distance, road.offset, speed)
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     const brake = !servicing && key('brake')
-    const throttle = !servicing && key('throttle') && !(box.formula && brake)
+    const throttle = !servicing && key('throttle')
     const input = Number(key('right')) - Number(key('left'))
     const previousAngle = angle
     // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
@@ -1581,7 +1581,7 @@ async function init() {
     if (!nitro || fuel >= 15) waitingForRefill = false
     const velocity = body.linvel()
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
-    const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3 && !(box.formula && brake)
+    const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3
     let speedGain = 0
     if (mode === 0 && !onlineRace && road && !raceControl.qualifying) {
       const aligned = Math.cos(angle - road.angle)
@@ -1985,11 +1985,6 @@ async function init() {
       camera.position
         .copy(hero.group.position)
         .add(new T.Vector3(-Math.sin(a) * back, up, Math.cos(a) * back))
-      if (isF1 && speed > 45 && state === 'drive') {
-        const shake = Math.min(1, (speed - 45) / 55) * (view === 2 ? 0.016 : 0.028)
-        camera.position.x += Math.sin(elapsed * 57) * shake
-        camera.position.y += Math.cos(elapsed * 71) * shake * 0.7
-      }
       aim
         .copy(hero.group.position)
         .add(
@@ -2173,7 +2168,7 @@ async function init() {
       showResults(cooldown, dt)
     }
     if (sound && state === 'drive') {
-      const gas = key('throttle') && clock >= 0 && !(box.formula && key('brake'))
+      const gas = key('throttle') && clock >= 0
       motor?.update(box, gas, boost, sky, speed)
     }
     if (state === 'drive') {

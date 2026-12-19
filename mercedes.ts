@@ -35,42 +35,57 @@ export async function loadW14(env: T.Texture) {
   if (steerNode && drsNode) {
     const sb = new T.Box3().setFromObject(steerNode).getCenter(new T.Vector3())
     const db = new T.Box3().setFromObject(drsNode).getCenter(new T.Vector3())
-    // Front should have smaller Z than rear (-Z is forward in Neon Rush).
     if (sb.z > db.z) model.rotation.y = Math.PI
   } else {
     model.rotation.y = Math.PI
   }
 
-  // Scale to authentic ~5.45m F1 length, center X/Z, and rest tyres cleanly on y = 0.
+  // Scale to authentic ~5.45m F1 length, center X/Z, and ground using the 4 actual tyres.
   model.updateMatrixWorld(true)
-  const box = new T.Box3().setFromObject(model)
-  const size = box.getSize(new T.Vector3())
+  const fullBox = new T.Box3().setFromObject(model)
+  const size = fullBox.getSize(new T.Vector3())
   const scale = 5.45 / Math.max(size.x, size.z, 0.001)
   model.scale.setScalar(scale)
   model.updateMatrixWorld(true)
+
+  const wheelPairs: [wheel: string, tire: string, front: boolean][] = [
+    ['WHEEL_LF_72', 'TIRE_LF_71', true],
+    ['WHEEL_RF_92', 'TIRE_RF_91', true],
+    ['WHEEL_LR_154', 'TIRE_LR_153', false],
+    ['WHEEL_RR_108', 'TIRE_RR_107', false],
+  ]
+  const tyreBox = new T.Box3()
+  for (const [, tName] of wheelPairs) {
+    const tNode = raw.getObjectByName(tName)
+    if (tNode) tyreBox.expandByObject(tNode)
+  }
+  const groundY = tyreBox.isEmpty() ? fullBox.min.y * scale : tyreBox.min.y
   const scaled = new T.Box3().setFromObject(model)
   const center = scaled.getCenter(new T.Vector3())
-  model.position.set(-center.x, -scaled.min.y, -center.z)
-  model.updateMatrixWorld(true)
-
+  model.position.set(-center.x, -groundY, -center.z)
   group.add(model)
+  group.updateMatrixWorld(true)
 
-  // Wrap each wheel assembly at its true Box3 centre so spinning & front steering work cleanly.
+  // Wrap each wheel around its exact tyre centre with updated world matrices before attach()
+  // so wheels spin cleanly on-axle with zero wobble or drift.
   const wheels: T.Object3D[] = []
   const frontPivots: T.Group[] = []
-  for (const name of ['WHEEL_LF_72', 'WHEEL_RF_92', 'WHEEL_LR_154', 'WHEEL_RR_108']) {
-    const wNode = raw.getObjectByName(name)
-    if (!wNode) continue
-    const wb = new T.Box3().setFromObject(wNode)
-    const wc = wb.getCenter(new T.Vector3())
+  for (const [wName, tName, front] of wheelPairs) {
+    const wNode = raw.getObjectByName(wName)
+    const tNode = raw.getObjectByName(tName) || wNode
+    if (!wNode || !tNode) continue
+    group.updateMatrixWorld(true)
+    const wc = new T.Box3().setFromObject(tNode).getCenter(new T.Vector3())
     const pivot = new T.Group()
     pivot.position.copy(wc)
     const spin = new T.Group()
     pivot.add(spin)
     group.add(pivot)
+    // Critical: compute pivot & spin world matrices BEFORE attach()!
+    group.updateMatrixWorld(true)
     spin.attach(wNode)
     wheels.push(spin)
-    if (name.includes('F_')) frontPivots.push(pivot)
+    if (front) frontPivots.push(pivot)
   }
 
   // Add subtle rear rain-light glow & central exhaust flame.
@@ -81,11 +96,10 @@ export async function loadW14(env: T.Texture) {
   jet.visible = false
   group.add(groundShadow(), rearGlow, jet)
 
-  // Fallback paint handle if BODY material wasn't found.
   const paintMat =
     paint || new T.MeshStandardMaterial({ color: '#0c1016', metalness: 0.48, roughness: 0.22 })
 
-  const drsFlap = raw.getObjectByName('DRS_157') || raw.getObjectByName('FLAP_DRS_161')
+  const drsFlap = raw.getObjectByName('FLAP_DRS_161') || raw.getObjectByName('DRS_157')
   const drsBase = drsFlap ? drsFlap.rotation.x : 0
 
   return {
@@ -100,7 +114,7 @@ export async function loadW14(env: T.Texture) {
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
-      const target = drsBase + (open ? 0.38 : 0)
+      const target = drsBase + (open ? 0.32 : 0)
       drsFlap.rotation.x += (target - drsFlap.rotation.x) * (1 - Math.exp(-20 * dt))
     },
   }
