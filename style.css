@@ -3383,3 +3383,60 @@ footer kbd {
 }
 .fbRow.you .fbGap { color: var(--aqua); }
 #overlay.hasBoard #detail { display: none; }
+
+/* Skewed translucent F1 broadcast breakout finish panel */
+#overlay.hasBoard section {
+  position: relative !important;
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
+  padding: 28px 34px 26px !important;
+}
+#overlay.hasBoard section::before {
+  content: '';
+  position: absolute;
+  inset: -6px -14px;
+  z-index: -1;
+  background: linear-gradient(150deg, rgba(14, 16, 36, 0.62), rgba(6, 8, 20, 0.42));
+  clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  border-left: 4px solid #ffe047;
+  pointer-events: none;
+}
+#overlay.hasBoard #chequered,
+#overlay.hasBoard #title,
+#overlay.hasBoard #finishTime {
+  transform: translateX(-18px);
+}
+#overlay.hasBoard #title {
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+#overlay.hasBoard .fmCard {
+  background: rgba(8, 11, 26, 0.48) !important;
+  border: none !important;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  padding: 9px 15px !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+#overlay.hasBoard #finishBoard:not([hidden]) {
+  background: rgba(4, 6, 16, 0.42) !important;
+  border: none !important;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  padding: 0 4px;
+  backdrop-filter: blur(6px);
+}
+#overlay.hasBoard #finishTeam:not([hidden]) {
+  background: rgba(8, 11, 26, 0.56);
+  transform: translateX(-12px);
+}
+#overlay.hasBoard #again,
+#overlay.hasBoard #home {
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  border-radius: 0 !important;
+}
+#overlay.hasBoard #home {
+  background: rgba(14, 16, 36, 0.55) !important;
+}
