@@ -2088,6 +2088,17 @@ async function init() {
     show('f1Dash', isF1Dash)
     const showTower = mode === 0 && !onlineRace && !raceControl.qualifying && aiCount > 0
     show('f1Tower', showTower)
+    if (showTower) {
+      const towerEl = $('f1Tower')
+      const sr = $('stats').getBoundingClientRect()
+      const z = parseFloat(getComputedStyle(towerEl).zoom) || 1
+      towerEl.style.left = sr.left / z + 'px'
+      towerEl.style.top = (sr.bottom + 10) / z + 'px'
+      const f1h = $('f1Hud')
+      const bottomEdge = !f1h.hidden ? f1h.getBoundingClientRect().top : $('map').getBoundingClientRect().top
+      const maxH = Math.max(96, (bottomEdge - sr.bottom - 24) / z)
+      $('f1TowerRows').style.maxHeight = maxH + 'px'
+    }
     if (showTower && (elapsed >= towerAt || elapsed < towerAt - 0.5)) {
       towerAt = elapsed + 0.12
       const playerName = fleet[selected].name
