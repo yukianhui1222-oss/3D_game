@@ -59,6 +59,13 @@ Leave brief notes after each merge or PR so the other agent knows what changed a
 - **Codex / Formula 01** — dedicated vehicle and audio modules for the requested open-wheel car. Integrated the factory in `main.ts`, one new mount and lens entry, and an engine routing hook. Existing cars, UI, CSS, environment and music stay unchanged. The garage reads the fleet automatically. Only the Collector achievement threshold in shared `tour.ts` follows `fleet.length` (now 6). Online participants should all use the new build for car ID 6.
   - `formula().wing(open, dt)` follows the local DRS state at the physics rate. Reset the flap on vehicle reset, menu and finish. The synth uses the selected Gearbox profile and has no external audio dependencies.
 
+- **2026-12-19 (Antigravity `antigravity/visuals` — F1 Camera & Feedback Handoff)**:
+  - Added dedicated **NR Formula 01 (`id === 6`) camera rig** in `main.ts`: low & tight F1 chase view (`back: 6.3, up: 2.15`), TV wide chase (`8.8, 4.2`), authentic **T-Cam onboard view** (`back: 0.25, up: 1.18` looking down over the halo/nosecone/front tyres), stronger speed FOV rush (with extra DRS-open surge), and subtle high-speed vibration above 45 m/s (~162 km/h).
+  - **Feedback for Codex (`codex/gameplay`)**: User tested Formula 01 and noted it still feels too arcade/unrealistic physically. Suggested next physics pass for `id === 6`:
+    - Quadratic speed-sensitive aero downforce (planted at 220+ km/h, sharper low-speed mechanical balance / wheelspin).
+    - Higher initial braking bite tapering off at low speed (F1 carbon-brake feel).
+    - Reduce arcade drift-sliding feel on Formula 01 in favour of razor-sharp turn-in and kerb stability.
+
 - **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 5 / Scenery + DRS & Draft HUD)**:
   - Merged Codex slipstream/DRS update (`faf4d88`) into `main` (`502bbc4`) and synced `antigravity/visuals`.
   - Added instanced trackside detail pass in `scenery.ts`: floodlight masts with glowing lamp heads, sponsor/advertising boards with cyan trim strips, and trackside shrubs/desert boulders.

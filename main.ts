@@ -1973,15 +1973,27 @@ async function init() {
     } else {
       const followError = angle + handling.cameraOffset - camAngle
       camAngle += Math.atan2(Math.sin(followError), Math.cos(followError)) * (1 - Math.exp(-dt * 6))
-      const back = [7.8, 10.4, 1.4][view],
-        up = [3.45, 5.9, 1.72][view]
+      const isF1 = fleet[selected].id === 6
+      const back = (isF1 ? [6.3, 8.8, 0.25] : [7.8, 10.4, 1.4])[view],
+        up = (isF1 ? [2.15, 4.2, 1.18] : [3.45, 5.9, 1.72])[view]
       const a = view === 2 ? angle : camAngle
       camera.position
         .copy(hero.group.position)
         .add(new T.Vector3(-Math.sin(a) * back, up, Math.cos(a) * back))
+      if (isF1 && speed > 45 && state === 'drive') {
+        const shake = Math.min(1, (speed - 45) / 55) * (view === 2 ? 0.016 : 0.028)
+        camera.position.x += Math.sin(elapsed * 57) * shake
+        camera.position.y += Math.cos(elapsed * 71) * shake * 0.7
+      }
       aim
         .copy(hero.group.position)
-        .add(new T.Vector3(Math.sin(a) * 8, view === 2 ? 1.05 : 0.68, -Math.cos(a) * 8))
+        .add(
+          new T.Vector3(
+            Math.sin(a) * (isF1 && view === 2 ? 18 : 8),
+            view === 2 ? (isF1 ? 0.62 : 1.05) : isF1 ? 0.52 : 0.68,
+            -Math.cos(a) * (isF1 && view === 2 ? 18 : 8),
+          ),
+        )
       if (!inCity()) {
         const slope = course.laneGrade(progress.distance, 0) * Math.cos(a - course.yaw(progress.distance))
         cameraGrade += (slope - cameraGrade) * (1 - Math.exp(-dt * 12))
@@ -2000,8 +2012,14 @@ async function init() {
       }
       camera.lookAt(aim)
       // Speed drives the view, so releasing boost does not zoom in at full pace.
-      const targetFov = 61 + Math.min(speed * 0.18, 18) + (boost ? 3 : 0)
-      camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * (boost ? 5 : 2.5)))
+      const baseFov = fleet[selected].id === 6 ? 66 : 61
+      const drsOpen = fleet[selected].id === 6 && raceControl.snapshot().drs === 'open'
+      const targetFov =
+        baseFov +
+        Math.min(speed * (fleet[selected].id === 6 ? 0.22 : 0.18), fleet[selected].id === 6 ? 24 : 18) +
+        (boost ? 3.5 : 0) +
+        (drsOpen ? 3 : 0)
+      camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * (boost || drsOpen ? 5.5 : 2.8)))
       camera.updateProjectionMatrix()
     }
   }
