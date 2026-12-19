@@ -52,6 +52,9 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
 
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 3)**:
+  - Upgraded sky shader in `world.ts` with 4-octave FBM drifting cumulus clouds visible across all weather states (warm sunlit dusk rims, bright white/blue day clouds, moody night clouds).
+  - Added crisp atmospheric sun disc & Mie scattering halo for day/dusk, glowing moon with subtle craters, twinkling clear-night starfield, and enhanced lightning illumination on storm clouds.
 - **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 2)**:
   - Enhanced `asphalt.ts`: upgraded planar reflection target to `512×288`, added micro-asphalt aggregate grain near the car, extended xenon headlight beam falloff, and enriched wet taillight reflections.
   - Purely visual shader tweak — zero gameplay/physics changes.

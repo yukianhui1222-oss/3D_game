@@ -51,11 +51,16 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
     float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
       return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
+    float fbm(vec2 p){
+      return .52*noise(p)+.26*noise(p*2.13+1.7)+.14*noise(p*4.41-3.1)+.08*noise(p*8.9+5.2);
+    }
     void main(){
    vec3 n=normalize(v);float h=max(n.y,0.);
+   vec3 sunDir=normalize(vec3(.22,.23,-1.));
+   vec3 moonDir=normalize(vec3(-.38,.36,-1.));
    vec3 col=mix(vec3(.028,.008,.12),vec3(.001,.002,.021),smoothstep(.04,.48,h));
    col+=vec3(.67,.04,.26)*exp(-h*11.);
-   float d=distance(n,normalize(vec3(.22,.23,-1.)));
+   float d=distance(n,sunDir);
    col+=vec3(.92,.08,.14)*exp(-d*7.);
    if(d<.124 && (n.y>.24 || fract(n.y*68.)>.23))col=mix(vec3(1.,.03,.18),vec3(1.,.7,.25),smoothstep(.1,.36,n.y));
    vec3 moon=vec3(.85,.92,1.)*(1.-smoothstep(.052,.054,d)+.26*exp(-d*9.));
@@ -64,19 +69,58 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
    vec3 morning=mix(vec3(.97,.68,.51),vec3(.055,.33,.91),smoothstep(.0,.56,h));
    col=mix(col,morning+vec3(1.,.9,.75)*(exp(-d*6.)+1.-smoothstep(.075,.077,d)),day);
    #ifdef CIRCUIT
-   // Soft atmospheric horizon and a single unbroken sun over the circuit.
-   float sun=distance(n,normalize(vec3(-.36,.24,-1.)));
-   vec3 duskSky=mix(vec3(1.,.65,.39),vec3(.14,.32,.56),smoothstep(.0,.48,h));
-   vec3 daySky=mix(vec3(.78,.88,.95),vec3(.12,.43,.83),smoothstep(.0,.7,h));
-   vec3 nightSky=mix(vec3(.065,.095,.17),vec3(.004,.009,.032),smoothstep(.0,.48,h));
+   sunDir=normalize(vec3(-.36,.24,-1.));
+   float sun=distance(n,sunDir);
+   float moonD=distance(n,moonDir);
+   vec3 duskSky=mix(vec3(1.,.58,.32),vec3(.13,.26,.54),smoothstep(.0,.48,h));
+   duskSky+=vec3(1.,.42,.24)*exp(-h*9.)*.38;
+   vec3 daySky=mix(vec3(.82,.91,.98),vec3(.11,.41,.84),smoothstep(.0,.72,h));
+   vec3 nightSky=mix(vec3(.065,.095,.18),vec3(.005,.011,.036),smoothstep(.0,.48,h));
    col=mix(mix(duskSky,daySky,day),nightSky,night);
-   col+=mix(vec3(1.,.65,.36),vec3(.75,.86,1.),day)*(1.-night)*(.52*exp(-sun*8.)+1.-smoothstep(.04,.044,sun));
+   // Crisp sun disc + atmospheric Mie scattering halo for day & dusk
+   vec3 sunTint=mix(vec3(1.,.72,.38),vec3(1.,.95,.84),day);
+   float halo=.28*exp(-sun*3.2)+.62*exp(-sun*11.);
+   float disc=1.-smoothstep(.036,.042,sun);
+   col+=sunTint*(1.-night)*(halo+disc*1.25);
+   // Soft glowing moon with subtle craters at night
+   float crater=noise(n.xy*42.)*.18;
+   float mDisc=(1.-smoothstep(.032,.036,moonD))*(.92-crater);
+   col+=vec3(.84,.92,1.)*night*(mDisc+.28*exp(-moonD*7.5));
    #endif
+   // Twinkling stars at night when sky is clear
+   if(night>.05 && h>.04){
+     vec2 sp=n.xz/(.18+h)*38.;
+     float st=hash(floor(sp));
+     float tw=.7+.3*sin(age*2.2+st*90.);
+     float star=smoothstep(.9935,1.,st)*tw*smoothstep(.04,.22,h)*(1.-cloud*.92);
+     col+=vec3(.88,.93,1.)*star*night*1.15;
+   }
+   // Layered drifting cumulus clouds visible in ALL weather conditions
+   if(h>.01){
+     float drift=age*.012;
+     vec2 uv1=n.xz*2.1/(.24+h)+vec2(drift*1.4,drift*.35);
+     vec2 uv2=n.xz*3.8/(.32+h)+vec2(drift*.8,-drift*.22);
+     float c1=fbm(uv1);
+     float c2=fbm(uv2);
+     float density=mix(.46,.32,cloud);
+     float fluff=smoothstep(density,density+.34,.72*c1+.28*c2);
+     float rim=smoothstep(.45,.95,dot(n,sunDir)*.5+.5)*(1.-night);
+     float horizonFade=smoothstep(.01,.16,h);
+     vec3 cDayLit=vec3(.99,.98,.96);
+     vec3 cDayShade=vec3(.56,.66,.82);
+     vec3 cDuskLit=vec3(1.,.74,.48);
+     vec3 cDuskShade=vec3(.34,.25,.42);
+     vec3 cNightLit=vec3(.24,.31,.46);
+     vec3 cNightShade=vec3(.06,.08,.15);
+     float lit=clamp(.25+c2*.85+rim*.35,0.,1.);
+     vec3 cCol=mix(mix(mix(cDuskShade,cDuskLit,lit),mix(cDayShade,cDayLit,lit),day),mix(cNightShade,cNightLit,lit),night);
+     col=mix(col,cCol,fluff*horizonFade*(.52+.38*(1.-cloud)));
+   }
    if(cloud>.001){
      vec2 uv=n.xz*2.4/(.23+h)+vec2(.06,.011)*age;
-     float clouds=.6*noise(uv)+.27*noise(uv*2.53)+.13*noise(uv*6.8);
-     vec3 overcast=mix(haze,vec3(.08,.13,.21)*(1.-night*.76)*(.32+clouds*1.38),smoothstep(0.,.35,h));
-     col=mix(col,overcast,cloud)+flash*vec3(.38,.49,.7)*clouds;
+     float clouds=fbm(uv);
+     vec3 stormLit=mix(haze,vec3(.13,.18,.28)*(1.-night*.72)*(.34+clouds*1.32),smoothstep(0.,.35,h));
+     col=mix(col,stormLit,cloud*.88)+flash*vec3(.45,.56,.82)*(clouds+.15);
    }
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
