@@ -776,6 +776,14 @@ async function init() {
     return { model, b, d: 0, side: 0, pace: 0, finish: 0 }
   })
   const rivals = bots.slice(0, 4)
+  const sportModels = bots.map((bot) => bot.model)
+  const f1Colors = ['#dc0000', '#ff8000', '#1e41ff', '#c8d2dc']
+  const f1Models = f1Colors.map((c) => {
+    const m = formula(c, env)
+    scene.add(m.group)
+    m.group.visible = false
+    return m
+  })
   const map = $('map') as HTMLCanvasElement,
     ctx = map.getContext('2d')!
   const outlines = circuits.map((c) => {
@@ -1005,6 +1013,8 @@ async function init() {
     show('garage', true)
     show('help', true)
     show('pause', false)
+    for (const m of sportModels) m.group.visible = false
+    for (const m of f1Models) m.group.visible = false
     for (const bot of bots) {
       bot.model.group.visible = false
       bot.b.setEnabled(false)
@@ -1197,8 +1207,14 @@ async function init() {
         rv.model.group.visible = false
         rv.b.setEnabled(false)
       }
-      bots.forEach(({ model, b }, i) => {
-        const bot = bots[i]
+      const isF1Grid = mode === 0 && fleet[selected].id === 6
+      bots.forEach((bot, i) => {
+        if (i < 4) {
+          sportModels[i].group.visible = false
+          f1Models[i].group.visible = false
+          bot.model = (isF1Grid ? f1Models[i] : sportModels[i]) as typeof bot.model
+        }
+        const { model, b } = bot
         model.group.visible = mode === 0 ? i < 4 && !raceControl.qualifying : mode === 2 && i >= 4
         b.setEnabled(false)
         bot.d = i < 4 ? 9 + Math.floor(i / 2) * 10 : -22 - (i - 4) * 11
