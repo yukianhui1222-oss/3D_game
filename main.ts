@@ -295,6 +295,30 @@ async function init() {
     return supercar(spec.id, color, env)
   })
   for (const model of cars) if (model) scene.add(model.group)
+  const ghostCar = car('#33f5ff')
+  ghostCar.group.traverse((obj) => {
+    if (obj instanceof T.Mesh) {
+      const m = obj.material as T.Material & { opacity?: number; transparent?: boolean; depthWrite?: boolean }
+      if (m && 'transparent' in m) {
+        m.transparent = true
+        m.opacity = 0.34
+        m.depthWrite = false
+      }
+    }
+  })
+  ghostCar.group.visible = false
+  scene.add(ghostCar.group)
+  const qualiCheck = $('qualiCheck') as HTMLInputElement
+  $('pitSoft').onclick = () => {
+    if (raceControl.requestPit('soft')) message('BOX FOR SOFT TYRES')
+  }
+  $('pitWet').onclick = () => {
+    if (raceControl.requestPit('wet')) message('BOX FOR WET TYRES')
+  }
+  $('pitCancel').onclick = () => {
+    raceControl.cancelPit()
+    message('PIT CANCELLED')
+  }
   const saved = fleet.findIndex((spec) => spec.id === get('car'))
   let selected = cars[saved] ? saved : porsche ? 0 : fleet.length - 1
   let hero = cars[selected]!
@@ -950,6 +974,8 @@ async function init() {
     loadCourse()
     world.openCity(false)
     show('selectTrack', !inCity())
+    show('qualiToggle', mode === 0)
+    ghostCar.group.visible = false
     text('trackName', course.name)
     text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(3) + ' KM')
     text('location', course.name.toUpperCase())
@@ -1042,10 +1068,11 @@ async function init() {
   // Rapier resolves contacts in plan view. Visuals use the road's tangent plane
   // so a sideways slide, a reverse and a normal ascent share the same surface.
   let cameraGrade = 0
-  function pose(group: T.Group, heading: number, roadAngle: number, grade: number, roll = 0) {
+  function pose(group: T.Group, heading: number, roadAngle: number, grade: number, roll = 0, pitch = 0) {
     group.rotation.set(Math.atan(grade), -roadAngle, 0, 'YXZ')
     group.rotateY(roadAngle - heading)
     group.rotateZ(roll)
+    group.rotateX(pitch)
   }
   function surface(x: number, z: number) {
     return inCity() || course.id === 'bay' ? 0 : course.near(x, z).height
@@ -1293,7 +1320,10 @@ async function init() {
   const switchCamera = () => (view = (view + 1) % 3)
   $('camera').onclick = switchCamera
   $('recover').onclick = reset
-  $('start').onclick = () => start(true)
+  $('start').onclick = () => {
+    if (mode === 0 && !event) raceControl.requestQualifying(qualiCheck.checked)
+    start(true)
+  }
   $('home').onclick = () => (event ? restoreArcade() : menu())
   $('pause').onclick = pause
   $('map').onclick = () => {
@@ -1603,7 +1633,7 @@ async function init() {
     if (!impact && (boost || slip > 3))
       trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, hero.points, surface)
     miles += speed * fixed
-    pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, clamp(handling.yawRate, -1.5, 1.5) * 0.021)
+    pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, handling.roll, handling.pitch)
     fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed)
     hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
     for (const e of hero.exhaust) e.visible = boost
@@ -1702,9 +1732,52 @@ async function init() {
     comboLabel = document.querySelector('#combo strong')!,
     comboBar = document.querySelector<HTMLElement>('#combo i')!
   function drawHUD() {
+    const snap = raceControl.snapshot()
+    const showF1 = mode === 0 && !onlineRace && snap.phase !== 'idle'
+    show('f1Hud', showF1)
+    if (showF1) {
+      const fmtS = (v: number | null) => (v === null ? '—' : v.toFixed(2))
+      const splits = snap.sectorTimes.map((v, i) => v ?? snap.lastSectors[i])
+      const gridTag = snap.gridPosition && clock < 0 ? '  ·  P' + snap.gridPosition : ''
+      text('f1Phase', (snap.phase === 'qualifying' ? 'QUALIFYING' : 'LAP ' + snap.lap) + gridTag)
+      text('f1LapTime', time(snap.lapTime))
+      show('f1Invalid', !snap.valid)
+      text('f1S1', fmtS(splits[0]))
+      text('f1S2', fmtS(splits[1]))
+      text('f1S3', fmtS(splits[2]))
+      text('f1Best', snap.bestLap !== null ? 'BEST ' + time(snap.bestLap) : 'BEST —')
+      text('f1Tyre', 'TYRE ' + snap.compound.slice(0, 3).toUpperCase())
+      const pitBusy = snap.pitState !== 'none'
+      show('pitSoft', !pitBusy && snap.phase === 'race' && snap.lap === 1)
+      show('pitWet', !pitBusy && snap.phase === 'race' && snap.lap === 1)
+      show('pitCancel', snap.pitState === 'requested' || snap.pitState === 'entry')
+      show('f1PitState', pitBusy)
+      text(
+        'f1PitState',
+        snap.pitState === 'servicing'
+          ? 'BOX ' + snap.pitSeconds.toFixed(1) + 's'
+          : snap.pitState === 'requested' || snap.pitState === 'entry'
+            ? 'PIT → ' + (snap.requestedCompound || '').toUpperCase()
+            : snap.pitState === 'exit'
+              ? 'PIT EXIT'
+              : '',
+      )
+      if (snap.ghost) {
+        const gp = course.point(snap.ghost.d, snap.ghost.offset)
+        ghostCar.group.visible = true
+        ghostCar.group.position.copy(gp)
+        pose(ghostCar.group, snap.ghost.angle, course.yaw(snap.ghost.d), course.laneGrade(snap.ghost.d, snap.ghost.offset))
+      } else {
+        ghostCar.group.visible = false
+      }
+    } else {
+      ghostCar.group.visible = false
+    }
     text(
       'stats',
-      mode === 0
+      showF1 && snap.phase === 'qualifying'
+        ? 'QUALIFYING LAP\n' + time(snap.lapTime)
+        : mode === 0
         ? 'POS  ' +
           rank() +
           ' / ' +

@@ -454,6 +454,108 @@ kbd {
 #bonus {
   position: absolute;
 }
+#qualiToggle:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #9186c755;
+  background: #0a0b22a8;
+  backdrop-filter: blur(8px);
+  font: 700 13px Rajdhani, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e6e3ff;
+  cursor: pointer;
+}
+#qualiToggle input {
+  accent-color: var(--aqua);
+  width: 15px;
+  height: 15px;
+}
+#f1Hud {
+  position: absolute;
+  left: 4vw;
+  top: calc(4vh + clamp(68px, 7.6vw, 110px));
+  min-width: 248px;
+  padding: 9px 12px;
+  border-radius: 0 10px 10px 0;
+  border-left: 3px solid #ff4fd8;
+  background: linear-gradient(90deg, #07081bd9, #0b0c26a8);
+  backdrop-filter: blur(10px);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 10px 26px #02031255;
+  pointer-events: auto;
+}
+.f1Top,
+.f1Sectors,
+.f1Meta,
+#f1PitBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.f1Top {
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 0.09em;
+}
+#f1Phase {
+  color: var(--aqua);
+}
+#f1LapTime {
+  font: 900 italic 16px var(--display);
+  color: white;
+}
+#f1Invalid {
+  color: #ff4b72;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.f1Sectors {
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #bcbcd9;
+}
+.f1Sectors b {
+  color: #ffffff;
+  margin-left: 2px;
+}
+.f1Meta {
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #d6d4f0;
+}
+#f1Tyre {
+  color: #ffd875;
+}
+#f1PitBar {
+  margin-top: 7px;
+  gap: 6px;
+}
+#f1PitBar button {
+  padding: 4px 8px;
+  font-size: 11px;
+  min-height: 26px;
+  border-radius: 6px;
+  letter-spacing: 0.06em;
+  border-color: #9186c755;
+  background: #ffffff0e;
+}
+#f1PitBar button:hover {
+  border-color: var(--aqua);
+  background: #1a3448;
+}
+#f1PitState {
+  font-size: 11px;
+  color: var(--aqua);
+  letter-spacing: 0.08em;
+}
 #stats {
   left: 4vw;
   top: 4vh;

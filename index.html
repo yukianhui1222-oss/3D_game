@@ -80,6 +80,7 @@
         <span><b id="trackName"></b><small id="trackType"></small></span>
         <span class="pickLabel">TRACK ›</span>
       </button>
+      <label id="qualiToggle" hidden><input id="qualiCheck" type="checkbox" /><span>Qualifying lap</span></label>
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>
@@ -242,6 +243,28 @@
       <div id="mission" hidden></div>
       <div id="slope" hidden></div>
       <div id="conditions" hidden></div>
+      <div id="f1Hud" hidden>
+        <div class="f1Top">
+          <span id="f1Phase">LAP 1</span>
+          <strong id="f1LapTime">0:00.00</strong>
+          <span id="f1Invalid" hidden>INVALID</span>
+        </div>
+        <div class="f1Sectors">
+          <span>S1 <b id="f1S1">—</b></span>
+          <span>S2 <b id="f1S2">—</b></span>
+          <span>S3 <b id="f1S3">—</b></span>
+        </div>
+        <div class="f1Meta">
+          <span id="f1Best">BEST —</span>
+          <span id="f1Tyre">TYRE STD</span>
+        </div>
+        <div id="f1PitBar">
+          <button id="pitSoft" type="button">PIT SOFT</button>
+          <button id="pitWet" type="button">PIT WET</button>
+          <button id="pitCancel" type="button" hidden>CANCEL</button>
+          <span id="f1PitState" hidden></span>
+        </div>
+      </div>
       <canvas id="map" width="360" height="300"></canvas>
       <div id="notice"></div>
       <div id="bonus"></div>

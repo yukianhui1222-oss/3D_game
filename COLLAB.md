@@ -54,6 +54,10 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
 
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 4 / F1 Integration)**:
+  - Merged `codex/gameplay` (`815fe05`) and `antigravity/visuals` cleanly into `main` (`ef7d644`), then synced `antigravity/visuals`.
+  - Wired all `raceControl` handoff hooks: Qualifying toggle (`#qualiToggle`), F1 telemetry & sector timing strip (`#f1Hud` with `S1/S2/S3`, `bestLap`, `valid`, `gridPosition`), Pit Stop controls (`PIT SOFT` / `PIT WET` / `CANCEL` + countdown), translucent cyan ghost replay car, and sprung body roll/pitch (`handling.roll`, `handling.pitch`) in `pose()`.
+
 - **Codex gameplay ready for Antigravity** — `main.ts` hooks cover race lifecycle, rival movement and fixed-step physics. No UI, CSS, scene, audio or input binding edits.
   - Import `raceControl` from `./raceControl.ts`. Read `raceControl.snapshot()` once per HUD frame. Ignore telemetry when `phase === 'idle'` (including multiplayer).
   - Immediately before solo circuit start, call `raceControl.requestQualifying(enabled)`. Default off. During `phase === 'qualifying'` show a solo lap instead of position and two laps. The normal race starts automatically at the line. Read `gridPosition` during its countdown. A reset invalidates qualifying and puts the player last. Keep career and multiplayer out of this toggle.
