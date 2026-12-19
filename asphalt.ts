@@ -9,8 +9,8 @@ export type Ignition = { lights: readonly [number, number]; lens: readonly [numb
 // the actual asphalt mesh so wet patches follow bends and elevation changes.
 export function asphalt(root: T.Group) {
   const mirror = new Reflector(new T.PlaneGeometry(0.01, 0.01), {
-    textureWidth: 384,
-    textureHeight: 216,
+    textureWidth: 512,
+    textureHeight: 288,
     multisample: 0,
   })
   mirror.frustumCulled = false
@@ -66,10 +66,11 @@ export function asphalt(root: T.Group) {
       if(fade<=0.) discard;
       float depth=dot(delta,heading);
       float side=abs(dot(delta,vec2(-heading.y,heading.x)));
-      float beam=lamps*smoothstep(1.6,3.,depth)*(1.-smoothstep(6.,31.,depth))*
-        (1.-smoothstep(.35,1.,abs(side-.86-depth*.05)/max(.3,.46+depth*.21)));
-      float rear=wet*smoothstep(2.,2.5,-depth)*(1.-smoothstep(2.6,5.,-depth))*(1.-smoothstep(0.,.64,abs(side-.72)));
-      vec3 tint=vec3(.015,.022,.042);
+      float beam=lamps*smoothstep(1.5,3.,depth)*(1.-smoothstep(7.,36.,depth))*
+        (1.-smoothstep(.32,1.,abs(side-.86-depth*.05)/max(.3,.48+depth*.22)));
+      float rear=wet*smoothstep(1.9,2.4,-depth)*(1.-smoothstep(2.8,6.2,-depth))*(1.-smoothstep(0.,.72,abs(side-.72)));
+      float grain=noise(wp.xz*7.5);
+      vec3 tint=vec3(.015,.022,.042)+grain*.012;
       float cover=max(.3*wet,.42*shade);
       if(wet>.01){
         vec2 p=wp.xz;
@@ -77,16 +78,16 @@ export function asphalt(root: T.Group) {
         vec4 proj=projection*vec4(wp,1.);
         if(proj.w>0.){
           vec2 uv=proj.xy/proj.w;
-          uv.y+=(noise(p*vec2(13.,22.)+age*.65)-.5)*.041;
+          uv.y+=(noise(p*vec2(13.,22.)+age*.65)-.5)*.038;
           float mask=step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
           vec3 ref=texture2D(reflected,uv).rgb;
-          tint=mix(tint,ref,mask*(.24+.66*water));
-          cover=max(cover,wet*(.32+.36*water));
+          tint=mix(tint,ref,mask*(.28+.66*water));
+          cover=max(cover,wet*(.34+.38*water));
         }
       }
-      float shine=beam*.32+rear*.36;
+      float shine=beam*.38+rear*.42;
       float alpha=cover+shine*(1.-cover);
-      tint=mix(tint,beam>0.?vec3(.83,.92,1.):vec3(1.,.015,.026),shine/max(.001,alpha));
+      tint=mix(tint,beam>0.?vec3(.88,.95,1.):vec3(1.,.04,.08),shine/max(.001,alpha));
       gl_FragColor=vec4(tint,alpha*fade);
       #include <colorspace_fragment>
     }`,

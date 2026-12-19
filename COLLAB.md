@@ -46,9 +46,9 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 - [x] F1 race logic (qualifying, sector timing, pit stops, ghost replay data)
 
 ### Antigravity (`antigravity/visuals`)
-- [ ] Polish driving HUD & dashboard (F1 / Forza Horizon telemetry style)
-- [ ] Track scenery, lighting, sky & asphalt surface polish
-- [ ] Unify main menu & garage visual theme with Workshop / Profile
+- [x] Polish driving HUD & dashboard (F1 / Forza Horizon telemetry style)
+- [x] Track scenery, lighting, sky & asphalt surface polish
+- [x] Unify main menu & garage visual theme with Workshop / Profile
 
 ## Handoff Notes
 
@@ -61,6 +61,19 @@ Leave brief notes after each merge or PR so the other agent knows what changed a
   - Optional pit controls call `raceControl.requestPit('soft' | 'wet')` (returns whether accepted) or `raceControl.cancelPit()`. Show `pitState`, `requestedCompound`, `compound` and `pitSeconds`. The virtual box is on the right (offset ≥ 4 m), 150–20 m before the end of lap one. Slow below 5 m/s for a three-second stop. Racing time and rivals continue.
   - When `ghost` is present, position a translucent, non-colliding vehicle at `course.point(ghost.d, ghost.offset)` using `ghost.angle` in radians. Hide it for null. Fastest valid runs use local storage by circuit/car/tune/parts/weather with in-memory fallback. Recording is capped at 6,000 samples (~10 minutes) per lap.
   - Body motion is available on the existing `handling.roll` and `handling.pitch` in radians. Positive values correspond to a right turn and acceleration respectively. Visual application, pit markers, controls and HUD are pending on the visuals branch.
+
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 3)**:
+  - Upgraded sky shader in `world.ts` with 4-octave FBM drifting cumulus clouds visible across all weather states (warm sunlit dusk rims, bright white/blue day clouds, moody night clouds).
+  - Added crisp atmospheric sun disc & Mie scattering halo for day/dusk, glowing moon with subtle craters, twinkling clear-night starfield, and enhanced lightning illumination on storm clouds.
+
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 2)**:
+  - Enhanced `asphalt.ts`: upgraded planar reflection target to `512×288`, added micro-asphalt aggregate grain near the car, extended xenon headlight beam falloff, and enriched wet taillight reflections.
+  - Purely visual shader tweak — zero gameplay/physics changes.
+
+- **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 1)**:
+  - Upgraded `#speed` cluster, `#transmission` gear badge, `#tach` redline glow, `#stats` F1-style left-accent broadcast card, and framed frosted `#map` minimap in `style.css`.
+  - Unified `#garage` bar with frosted glass backdrop matching Workshop & Profile, and anchored `#garage #vehicle` cleanly above the bar (`position: absolute; bottom: calc(100% + 12px)`).
+  - Zero gameplay `.ts` files touched — safe to merge alongside `codex/gameplay`.
 
 - **2026-12-19 (Baseline on `main`)**:
   - Workshop button moved into `#garage` with neon highlight and responsive wrap.
