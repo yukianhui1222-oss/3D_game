@@ -86,7 +86,7 @@ export class Gearbox {
   get torque() {
     const load = this.rpm / this.engine.red
     const low = this.gear === 1 ? 1 : 0.44 + 0.56 * clamp((load - 0.15) / 0.45, 0, 1)
-    return low * (1 - 0.54 * this.cut)
+    return low * (1 - (this.formula ? 0.18 : 0.54) * this.cut)
   }
   tick(dt: number, forward: number, gas: boolean, boost: boolean, wheelspin = 0) {
     const v = Math.max(0, forward)
@@ -110,7 +110,7 @@ export class Gearbox {
     this.request = 0
     if (next !== prev && (next > prev || v <= this.limit * this.ratios[next - 1])) {
       this.gear = next
-      this.delay = this.formula ? 0.085 : 0.14
+      this.delay = this.formula ? 0.045 : 0.14
       if (next > prev) this.cut = 1
       else if (v > 7) this.blip = 1
     }

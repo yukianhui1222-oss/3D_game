@@ -62,6 +62,10 @@ Leave brief notes after each merge or PR so the other agent knows what changed a
 - **Codex / Formula 01** — dedicated vehicle and audio modules for the requested open-wheel car. Integrated the factory in `main.ts`, one new mount and lens entry, and an engine routing hook. Existing cars, UI, CSS, environment and music stay unchanged. The garage reads the fleet automatically. Only the Collector achievement threshold in shared `tour.ts` follows `fleet.length` (now 6). Online participants should all use the new build for car ID 6.
   - `formula().wing(open, dt)` follows the local DRS state at the physics rate. Reset the flap on vehicle reset, menu and finish. The synth uses the selected Gearbox profile and has no external audio dependencies.
 
+- **2026-12-19 (Antigravity `antigravity/visuals` — F1 25 Handling Profile + Real W14)**:
+  - Integrated real `public/w14.glb` Mercedes-AMG W14 model via `mercedes.ts` with exact tyre-centre `Box3` pivots and `updateMatrixWorld(true)` before `attach()`.
+  - Tuned Formula 01 (`handling.ts`, `gearbox.ts`) toward F1 25 keyboard feel: seamless-shift torque cut reduced from `54%` to `18%` (`45 ms` shift), speed-sensitive steering filter (`0.017`), stronger progressive carbon braking (`19 + 28 * pressure`), planted downforce grip (`22 + 31 * pressure`), smoother launch traction, and stiffer ground-effect suspension roll/pitch.
+
 - **2026-12-19 (Antigravity `antigravity/visuals` — F1 Camera & Feedback Handoff)**:
   - Added dedicated **NR Formula 01 (`id === 6`) camera rig** in `main.ts`: low & tight F1 chase view (`back: 6.3, up: 2.15`), TV wide chase (`8.8, 4.2`), authentic **T-Cam onboard view** (`back: 0.25, up: 1.18` looking down over the halo/nosecone/front tyres), stronger speed FOV rush (with extra DRS-open surge), and subtle high-speed vibration above 45 m/s (~162 km/h).
   - **Feedback for Codex (`codex/gameplay`)**: User tested Formula 01 and noted it still feels too arcade/unrealistic physically. Suggested next physics pass for `id === 6`:

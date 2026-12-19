@@ -69,12 +69,12 @@ export class Handling {
     // Ease into the shoulder as the outside tyre crosses the painted edge.
     const kerb = formula && road ? ramp((Math.abs(road.offset) + 0.89 - 9.45) / 1.17) : 0
     const lateralLimit = formula
-      ? (21 + 26 * pressure) * surface * (1 - 0.06 * kerb) * Math.sqrt(cfg.grip / 8.82)
+      ? (22 + 31 * pressure) * surface * (1 - 0.05 * kerb) * Math.sqrt(cfg.grip / 8.82)
       : Infinity
     const moving = clamp(speed * 0.26, 0, 1)
     const slipAngle = Math.atan2(lateral, Math.max(forward, 4))
     const countersteer = turn * slipAngle > 0.06 && forward > 0
-    const response = formula ? (countersteer ? 20 : 14) : countersteer ? 17 : 11
+    const response = formula ? (countersteer ? 18 : 13) : countersteer ? 17 : 11
     this.steer += (turn - this.steer) * ease(response, dt)
 
     // Build rear slip only while cornering. Ease out more slowly than we enter.
@@ -85,7 +85,8 @@ export class Handling {
     this.slide += (target - this.slide) * ease(target > this.slide ? 9 : circuitGrip ? 11 : 5.2, dt)
     const blend = this.slide
     const boost = nitro && forward > 3 && !(formula && brake)
-    const steering = (this.steer * cfg.turn * (1.48 + 0.49 * blend)) / (1 + speed * 0.011)
+    const steering =
+      (this.steer * cfg.turn * (1.48 + 0.49 * blend)) / (1 + speed * (formula ? 0.017 : 0.011))
     // Feed in road alignment progressively. Never snap the heading at the guardrail.
     let assist = 0
     let edgeAssist = 0
@@ -107,7 +108,7 @@ export class Handling {
       const limited = yawTarget / (1 + demand ** 4) ** 0.25
       yawTarget = circuitGrip ? limited : limited + (yawTarget - limited) * ramp(blend / 0.5)
     }
-    this.yawRate += (yawTarget - this.yawRate) * ease(formula ? 19 : countersteer ? 23 : 17, dt)
+    this.yawRate += (yawTarget - this.yawRate) * ease(formula ? 18 : countersteer ? 23 : 17, dt)
     angle += this.yawRate * dt
 
     const sx = Math.sin(angle),
@@ -131,9 +132,9 @@ export class Handling {
           15 * cfg.acc * (1 + (cfg.turbo ?? 0) * ramp((along - 25) / 25)) * (1 - (along / cruise) ** 3)
     } else if (brake) {
       if (formula && along > 0) {
-        const bite = (13.5 + 19.5 * pressure) * (cfg.brakes ?? 1)
+        const bite = (19 + 28 * pressure) * (cfg.brakes ?? 1)
         accel =
-          -bite * brakingFactor(wet) * tyreGrip * available * (1 - 0.06 * kerb) - 0.0011 * along ** 2
+          -bite * brakingFactor(wet) * tyreGrip * available * (1 - 0.04 * kerb) - 0.0012 * along ** 2
       } else {
         accel =
           (along > 0 ? -28 * brakingFactor(wet) * (cfg.brakes ?? 1) : -9) -
@@ -151,9 +152,9 @@ export class Handling {
     let drive = power > 0 && along >= 0 ? power * (box?.torque ?? 1) : power
     if (formula) {
       const traction =
-        (13.8 + 22 * pressure) * surface * (1 + (cfg.tyres ?? 0)) * available * (1 - kerb * 0.08)
+        (16 + 24 * pressure) * surface * (1 + (cfg.tyres ?? 0)) * available * (1 - kerb * 0.06)
       const excess = along >= 0 ? Math.max(0, drive - traction) : 0
-      const spin = clamp((excess / Math.max(1, drive)) * 0.42, 0, 0.32)
+      const spin = clamp((excess / Math.max(1, drive)) * 0.36, 0, 0.28)
       this.wheelspin += (spin - this.wheelspin) * ease(spin > this.wheelspin ? 14 : 22, dt)
       drive -= excess
     }
@@ -162,8 +163,8 @@ export class Handling {
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
     // Sprung mass lags the steering and brake inputs. Smooth load transfer
     // through changes of direction instead of applying instant grip loss.
-    const rollTarget = clamp(this.yawRate * forward * (formula ? 0.00085 : 0.0018), -0.075, 0.075)
-    const pitchTarget = clamp(drive * (formula ? 0.00078 : 0.00135), -0.05, 0.04)
+    const rollTarget = clamp(this.yawRate * forward * (formula ? 0.00055 : 0.0018), -0.075, 0.075)
+    const pitchTarget = clamp(drive * (formula ? 0.0005 : 0.00135), -0.05, 0.04)
     this.rollRate += ((rollTarget - this.roll) * 144 - 18 * this.rollRate) * dt
     this.pitchRate += ((pitchTarget - this.pitch) * 169 - 21 * this.pitchRate) * dt
     this.roll += this.rollRate * dt
