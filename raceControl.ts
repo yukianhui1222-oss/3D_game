@@ -73,11 +73,15 @@ export class RaceControl {
   get qualifying() {
     return this.phase === 'qualifying'
   }
+  get finishTime() {
+    return this.phase === 'finished' && this.lap === 2 ? this.previous[0] : null
+  }
   requestQualifying(enabled: boolean) {
     this.qualify = enabled
   }
 
   clear() {
+    this.field.overtaking.reset()
     this.phase = 'idle'
     this.qualify = false
     this.grid = []
@@ -143,6 +147,7 @@ export class RaceControl {
   }
 
   resetCar() {
+    this.field.overtaking.resetPlayer()
     this.valid = false
     this.recording = []
     this.pit = 'none'
@@ -261,6 +266,8 @@ export class RaceControl {
     }
     return {
       phase: this.phase,
+      draft: this.phase === 'race' ? this.field.overtaking.player.draft : 0,
+      drs: this.phase === 'race' ? this.field.overtaking.player.drs : 'off',
       lap: this.lap,
       lapTime,
       valid: this.valid,

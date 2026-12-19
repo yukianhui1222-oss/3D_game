@@ -49,6 +49,7 @@ export class Handling {
     box?: Gearbox,
     wet = 0,
     tyreGrip = 1,
+    speedGain = 0,
   ) {
     const { turn, throttle, brake, handbrake, nitro } = controls
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
@@ -88,7 +89,8 @@ export class Handling {
     let side = velocity.x * cz + velocity.z * sx
     // Net longitudinal acceleration in m/s². Above cruising speed, ease off
     // the excess only, so holding the throttle carries momentum out of nitro.
-    const cruise = cruiseSpeed(cfg.boost)
+    const base = cruiseSpeed(cfg.boost)
+    const cruise = base + (throttle && !brake && !handbrake ? speedGain : 0)
     let accel: number
     if (throttle) {
       if (along < 0) accel = 29
@@ -130,7 +132,7 @@ export class Handling {
     const remaining = side * Math.exp(-grip * dt)
     if (along > 0) along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))
     side = remaining
-    const limit = Math.min(cruise + 16, box?.ceiling ?? Infinity)
+    const limit = Math.min(base + 16, box?.ceiling ?? Infinity)
     if (along > limit) along = Math.max(limit, Math.min(forward, along))
     along = Math.max(-12, along)
     const slip = along > 6 ? Math.abs(side) * blend : 0

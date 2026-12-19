@@ -1462,6 +1462,7 @@ async function init() {
   }
 
   function finishCircuit(side: number) {
+    if (!onlineRace) elapsed = raceControl.finishTime ?? elapsed
     const total = elapsed + penalty
     if (onlineRace) net.sendFinish(total)
     const { total: resTotal, place, label } = onlineRace
@@ -1568,6 +1569,22 @@ async function init() {
     const velocity = body.linvel()
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
     const boosted = nitro && !waitingForRefill && fuel > 0 && forward > 3
+    let speedGain = 0
+    if (mode === 0 && !onlineRace && road && !raceControl.qualifying) {
+      const aligned = Math.cos(angle - road.angle)
+      const pace = velocity.x * Math.sin(road.angle) - velocity.z * Math.cos(road.angle)
+      const player = { d: progress.distance, side: road.offset, pace: Math.max(0, pace) }
+      speedGain = raceControl.field.step(
+        course,
+        rivals,
+        player,
+        fixed,
+        elapsed,
+        sky.wet,
+        event ? paceFor(round) : 1,
+        throttle && !brake && !key('drift') && aligned > 0.96,
+      )
+    }
     const pop = box.tick(fixed, forward, throttle, boosted)
     if (pop && sound) motor?.pop()
     const motion = handling.step(
@@ -1586,6 +1603,7 @@ async function init() {
       box,
       sky.wet,
       raceControl.grip(sky.wet),
+      speedGain,
     )
     const { along, side, slip } = motion
     angle = motion.angle
@@ -1594,13 +1612,7 @@ async function init() {
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
     if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
-    else {
-      if (mode === 0 && road && !raceControl.qualifying) {
-        const player = { d: progress.distance, side: road.offset, pace: Math.max(0, forward) }
-        raceControl.field.step(course, rivals, player, fixed, elapsed, sky.wet, event ? paceFor(round) : 1)
-      }
-      bots.forEach((_, i) => tickBot(i))
-    }
+    else bots.forEach((_, i) => tickBot(i))
     physics.step()
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z)

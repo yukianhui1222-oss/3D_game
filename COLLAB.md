@@ -37,6 +37,7 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 - `phase` is `'idle' | 'qualifying' | 'race' | 'finished'`. `lap` is one-based. `lapTime`, `valid`, `sectorTimes` (three durations, null until crossed), `lastSectors`, `bestLap` and `gridPosition` (null without qualifying) are local circuit telemetry. Splits use equal thirds, not official timing loops.
 - `pitState` is `'none' | 'requested' | 'entry' | 'servicing' | 'exit'`. Read `pitSeconds`, `compound` and `requestedCompound`. Tyres are `'standard' | 'soft' | 'wet'`.
 - `ghost` is null or `{ d, offset, angle }` for a non-colliding replay using `course.point(d, offset)`. `Handling.roll` and `Handling.pitch` expose sprung body motion.
+- `snapshot().draft` is slipstream strength from 0 to 1. `snapshot().drs` is `'off' | 'armed' | 'open'`. Both are automatic in local circuit races. No new input bindings.
 
 ## Current Sprint
 
@@ -53,6 +54,10 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 ## Handoff Notes
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
+
+- **Codex overtaking** — the offline race field step runs before handling in `main.ts` to sample the same traffic for all five drivers. Optional HUD indicators can read `draft` and `drs` from the existing snapshot. Hide zero and off states. Armed means within one second at detection, open means active drag reduction. No visual or control changes required.
+  - Slipstream is available on either lap. Automatic DRS uses 11 game-specific zones across five layouts on lap two. The wing closes under braking, throttle lift, drifting, damp conditions or at the zone end. No qualifying, free-drive or online speed gain.
+  - Local timing hook `raceControl.finishTime` gives the interpolated crossing time before penalties. Use the existing results flow for classification and records. No multiplayer timing changes.
 
 - **2026-12-19 (Antigravity `antigravity/visuals` — Visual Sprint 4 / F1 Integration)**:
   - Merged `codex/gameplay` (`815fe05`) and `antigravity/visuals` cleanly into `main` (`ef7d644`), then synced `antigravity/visuals`.

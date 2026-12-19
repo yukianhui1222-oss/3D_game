@@ -1,8 +1,8 @@
 import { clamp, type Circuit } from './race.ts'
 import { brakingFactor, gripFactor } from './weather.ts'
+import { Overtaking, type Traffic } from './overtaking.ts'
 
 export type Rival = { d: number; side: number; pace: number; finish: number }
-type Traffic = Pick<Rival, 'd' | 'side' | 'pace'>
 // Distances are metres. A late braker takes smaller gaps but runs wide more often.
 const drivers = [
   { attack: 2, defend: 8, error: 0.05, line: 1.1 },
@@ -42,10 +42,12 @@ export function qualifyingTimes(course: Circuit, wet: number) {
 }
 
 export class RivalField {
+  readonly overtaking = new Overtaking()
   private plans = drivers.map(brain)
   private seed = 1
 
   reset(seed: number) {
+    this.overtaking.reset()
     this.seed = seed >>> 0
     this.plans = drivers.map(brain)
   }
@@ -63,15 +65,27 @@ export class RivalField {
     elapsed: number,
     wet: number,
     scale: number,
+    accelerating = false,
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
     const traffic: Traffic[] = [...rivals, player]
+    this.overtaking.detect(course, traffic, dt, elapsed)
+    const gain = this.overtaking.evaluate(course, traffic, rivals.length, dt, wet, accelerating)
     const next = rivals.map((car, i) => {
       const style = drivers[i],
         plan = this.plans[i]
       const goal = targetPace(course, car.d, i, wet, scale)
       const bend = Math.sin(course.yaw(car.d + 36) - course.yaw(car.d))
+      goal.pace += this.overtaking.evaluate(
+        course,
+        traffic,
+        i,
+        dt,
+        wet,
+        Math.abs(bend) < 0.16 && !plan.mistake,
+        goal.pace,
+      )
       const line = clamp(bend * 4, -1, 1) * style.line
       let leader: Traffic | undefined,
         gap = 100,
@@ -165,5 +179,6 @@ export class RivalField {
       if (!car.finish && car.d >= course.length * 2)
         car.finish = elapsed - (car.d - course.length * 2) / Math.max(car.pace, 1)
     })
+    return gain
   }
 }

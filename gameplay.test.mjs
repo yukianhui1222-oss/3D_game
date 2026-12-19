@@ -4,11 +4,137 @@ import { circuits, tunes } from './race.ts'
 import { Handling } from './handling.ts'
 import { RaceControl } from './raceControl.ts'
 import { RivalField, qualifyingTimes } from './rivals.ts'
+import { Overtaking, zones } from './overtaking.ts'
+import { circuitResult } from './finish.ts'
+import { cruiseSpeed } from './gearbox.ts'
 
 const track = circuits[1]
 const dt = 1 / 60
 const rival = (d, side, pace = 0) => ({ d, side, pace, finish: 0 })
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`)
+
+// Run the lead car and pursuer through a detection line at 60 m/s.
+function approach(course, gate, gapFrames, lap = 2) {
+  const field = new Overtaking()
+  const cars = [rival(0, 0, 60), rival(0, 4, 60)]
+  let ticks = 0
+  function drive(metres, wet = 0, gas = true) {
+    cars[1].d = (lap - 1) * course.length + metres
+    cars[0].d = cars[1].d + gapFrames
+    field.detect(course, cars, dt, ++ticks * dt)
+    field.evaluate(course, cars, 0, dt, wet, true)
+    return field.evaluate(course, cars, 1, dt, wet, gas)
+  }
+  for (let i = gate[0] - gapFrames - 1; i <= gate[0] + 1; i++) drive(i)
+  return { field, drive }
+}
+
+test('DRS opens on the second lap within a second and closes before braking on each layout', () => {
+  for (const c of circuits) {
+    assert.ok(zones[c.id].length)
+    for (const gate of zones[c.id]) {
+      const [detect, open, end] = gate
+      assert.ok(detect < open && open < end && end < c.length)
+      const { field, drive } = approach(c, gate, 59)
+      assert.equal(field.player.drs, 'armed')
+      close(drive(open), 5)
+      assert.equal(field.player.drs, 'open')
+      close(drive(end), 0)
+      assert.equal(field.player.drs, 'off')
+      assert.ok(approach(c, gate, 60).drive(open) > 0)
+      assert.equal(approach(c, gate, 61).drive(open), 0)
+      assert.equal(approach(c, gate, 30, 1).drive(open), 0)
+    }
+  }
+})
+
+test('DRS stays shut after rain, braking, reverse re-crossings or a reset', () => {
+  const gate = zones.bahrain[0]
+  for (const [wet, gas] of [
+    [1, true],
+    [0, false],
+  ]) {
+    const { field, drive } = approach(track, gate, 30)
+    assert.ok(drive(gate[1]) > 0)
+    close(drive(65, wet, gas), 0)
+    close(drive(66), 0)
+    drive(gate[0] - 1)
+    drive(gate[0] + 1)
+    assert.equal(field.player.drs, 'off')
+  }
+  const { field, drive } = approach(track, gate, 30)
+  drive(60)
+  field.resetPlayer()
+  close(drive(61), 0)
+  drive(gate[0] - 1)
+  drive(gate[0] + 1)
+  close(drive(gate[1]), 0)
+})
+
+test('a rival following the player can also use DRS, including a same-tick crossing', () => {
+  const air = new Overtaking()
+  const cars = [rival(0, 4, 60), rival(0, 0, 60)]
+  for (let i = 0; i <= 60; i++) {
+    cars[0].d = track.length + i - 0.6
+    cars[1].d = track.length + i - 0.2
+    air.detect(track, cars, dt, i * dt)
+    const first = air.evaluate(track, cars, 0, dt, 0, true)
+    const second = air.evaluate(track, cars, 1, dt, 0, true)
+    if (i === 60) {
+      close(first, 5)
+      close(second, 0)
+    }
+  }
+})
+
+test('draft builds across the lap seam, fades outside the wake and has no effect on nitro limits', () => {
+  const race = new RaceControl()
+  race.begin(track, 'draft', 0, true, true)
+  const player = rival(track.length - 8, 0, 60)
+  const leader = rival(track.length + 7, 0, 60)
+  const air = race.field.overtaking
+  const run = () => air.evaluate(track, [leader, player], 1, dt, 0, true)
+  for (let i = 0; i < 60; i++) run()
+  assert.ok(race.snapshot().draft > 0.95)
+  leader.side = 5
+  for (let i = 0; i < 60; i++) run()
+  close(race.snapshot().draft, 0)
+  leader.side = 0
+  leader.pace = 0
+  close(run(), 0)
+  const cruise = cruiseSpeed(tunes[0].boost)
+  function drive(speed, gain, nitro) {
+    return new Handling().step(
+      dt,
+      tunes[0],
+      0,
+      { x: 0, z: -speed },
+      { turn: 0, throttle: true, brake: false, handbrake: false, nitro },
+      null,
+      undefined,
+      0,
+      1,
+      gain,
+    ).along
+  }
+  assert.ok(drive(cruise, 8, false) > drive(cruise, 0, false))
+  close(drive(cruise + 16, 8, true), cruise + 16)
+  race.resetCar()
+  close(race.snapshot().draft, 0)
+})
+
+test('photo finish ranks both drivers at the line instead of at the end of the physics tick', () => {
+  const race = new RaceControl()
+  race.begin(track, 'photo', 0, true, true)
+  for (let i = 1; i < 6; i++) race.update(i * 30, (i * track.length) / 3 + 0.01, 0, 0, 0)
+  race.update(180 - dt, 2 * track.length - 0.25, 0, 0, 0)
+  assert.equal(race.finishTime, null)
+  race.update(180, 2 * track.length + 0.75, 0, 0, 0)
+  close(race.finishTime, 180 - 0.75 * dt)
+  const other = [{ finish: 180 - 0.5 * dt }]
+  assert.equal(circuitResult(track, race.finishTime, 0, other).place, 1)
+  assert.equal(circuitResult(track, race.finishTime, 3, other).place, 2)
+})
 
 test('all rival fields clear two laps, pass slower traffic and stay in bounds', () => {
   for (const course of circuits) {
