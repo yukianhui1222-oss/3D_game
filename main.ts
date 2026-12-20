@@ -2230,6 +2230,11 @@ async function init() {
         const heading = course.yaw(eb.d)
         pose(vis.group, heading, heading, course.laneGrade(eb.d, eb.side))
         for (const wheel of vis.wheels) wheel.rotation.x -= (eb.pace * fixed) / 0.37
+        if ('rearLight' in vis && typeof vis.rearLight === 'function') {
+          const strobe = Math.floor((elapsed + k * 0.13) * 8) % 2 === 0
+          const showStrobe = (sky.wet > 0.2 || eb.pace < desired - 2) && strobe
+          vis.rearLight(showStrobe, sky.wet > 0.2 ? 1.2 : 0.95)
+        }
       })
     }
     physics.step()
@@ -2266,7 +2271,13 @@ async function init() {
     miles += speed * fixed
     pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, handling.roll, handling.pitch)
     fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed)
-    hero.red.color.setHex(brake ? 0xff8787 : 0xff144a)
+    // Authentic F1 ~4 Hz flashing rear strobe under braking, ERS harvest/lift, or rain
+    const strobeOn = Math.floor(elapsed * (brake ? 11 : 8)) % 2 === 0
+    const wantStrobe = brake || sky.wet > 0.2 || (!throttle && speed > 18) || fuel < cfg.capacity * 0.98
+    hero.red.color.setHex(brake ? (strobeOn ? 0xff4d6d : 0x5c0018) : wantStrobe && strobeOn ? 0xff144a : 0x2a000b)
+    if ('rearLight' in hero && typeof hero.rearLight === 'function') {
+      hero.rearLight(wantStrobe && strobeOn, brake ? 1.45 : sky.wet > 0.2 ? 1.15 : 0.85)
+    }
     for (const e of hero.exhaust) e.visible = boost
     hero.steerFront(handling.steer)
     hero.wheels.forEach((wheel, i) => {

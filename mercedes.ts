@@ -115,6 +115,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
 
   let paint: T.MeshStandardMaterial | null = null
   const red = new T.MeshBasicMaterial({ color: 0xff144a })
+  const rearMats: T.MeshStandardMaterial[] = []
 
   raw.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return
@@ -142,6 +143,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     if (/rear_light/i.test(mat.name) && 'emissive' in mat) {
       mat.emissive?.setHex(0xff144a)
       mat.emissiveIntensity = 2.0
+      rearMats.push(mat)
     }
   })
 
@@ -224,7 +226,8 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   }
 
   const driver = buildF1Driver(name, env)
-  const rearGlow = glow('#ff0738', 0.55, 0.3)
+  const rearGlow = glow('#ff0738', 0.58, 0.34)
+  rearGlow.name = 'F1_REAR_GLOW'
   rearGlow.position.set(0, 0.42, 2.55)
   const jet = glow('#6ecfff', 0.72, 0.58)
   jet.position.set(0, 0.52, 2.6)
@@ -262,6 +265,11 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       const target = drsBase + (open ? 0.32 : 0)
       drsFlap.rotation.x += (target - drsFlap.rotation.x) * (1 - Math.exp(-20 * dt))
     },
+    rearLight(on: boolean, brightness = 1) {
+      rearGlow.visible = on
+      rearGlow.scale.setScalar(0.55 + brightness * 0.28)
+      for (const m of rearMats) m.emissiveIntensity = on ? 3.2 * brightness : 0.12
+    },
   }
 }
 
@@ -273,10 +281,12 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
   const wheels: T.Object3D[] = []
   const frontPivots: T.Object3D[] = []
   let driverHead: T.Object3D | null = null
+  let rearGlow: T.Object3D | null = null
   group.traverse((obj) => {
     if (obj.name.startsWith('F1_SPIN_')) wheels.push(obj)
     else if (obj.name.startsWith('F1_STEER_')) frontPivots.push(obj)
     else if (obj.name === 'F1_DRIVER_HEAD') driverHead = obj
+    else if (obj.name === 'F1_REAR_GLOW') rearGlow = obj
   })
   return {
     group,
@@ -293,6 +303,12 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
       }
     },
     wing() {},
+    rearLight(on: boolean, brightness = 1) {
+      if (rearGlow) {
+        rearGlow.visible = on
+        rearGlow.scale.setScalar(0.55 + brightness * 0.28)
+      }
+    },
   }
 }
 
