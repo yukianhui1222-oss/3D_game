@@ -50,6 +50,7 @@ const dict: Record<Lang, Record<string, string>> = {
     raceFinished: 'RACE FINISHED',
     restartBtn: 'Restart',
     homeBtn: 'Main menu',
+    autoBrakeLabel: 'Auto brake',
   },
   zh: {
     openTour: '生涯',
@@ -100,6 +101,7 @@ const dict: Record<Lang, Record<string, string>> = {
     raceFinished: '比赛结束',
     restartBtn: '重新开始',
     homeBtn: '返回主菜单',
+    autoBrakeLabel: '自动刹车辅助',
   },
 }
 
@@ -156,6 +158,7 @@ export function applyLang(lang: Lang) {
   set('chequered', 'raceFinished')
   set('reset', 'restartBtn')
   set('home', 'homeBtn')
+  set('autoBrakeLabel', 'autoBrakeLabel')
   const eyebrow = document.querySelector('.pickerEyebrow')
   if (eyebrow) eyebrow.textContent = t(lang, 'pickerEyebrow')
   const stageLabels = document.querySelectorAll('.stageStats small')

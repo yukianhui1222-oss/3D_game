@@ -1021,6 +1021,20 @@ async function init() {
     applyLang(lang)
     menu()
   }
+  const autoBrakeEl = $('autoBrake') as HTMLInputElement
+  let autoBrakeEnabled = (() => {
+    try {
+      const raw = localStorage.getItem('nr.autoBrake')
+      return raw === null ? true : raw === '1'
+    } catch {
+      return true
+    }
+  })()
+  autoBrakeEl.checked = autoBrakeEnabled
+  autoBrakeEl.onchange = () => {
+    autoBrakeEnabled = autoBrakeEl.checked
+    set('autoBrake', Number(autoBrakeEnabled))
+  }
   const updateAiLabel = () => text('aiValue', String(aiCount))
   updateAiLabel()
   $('aiMinus').onclick = () => {
@@ -2122,14 +2136,28 @@ async function init() {
     if (course.id === 'suzuka') body.collider(0).setCollisionGroups(course.collisionGroups(progress.distance))
     const servicing = road && raceControl.service(fixed, progress.distance, road.offset, speed)
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
-    const brake = !servicing && key('brake')
-    const throttle = !servicing && key('throttle')
+    const manualBrake = !servicing && key('brake')
+    const manualThrottle = !servicing && key('throttle')
     const input = Number(key('right')) - Number(key('left'))
     const previousAngle = angle
-    // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
-    const nitro = key('nitro')
-    if (!nitro || fuel >= 15) waitingForRefill = false
     const velocity = body.linvel()
+    const curSpeed = Math.hypot(velocity.x, velocity.z)
+    let autoBraking = false
+    if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 24 && mode === 0) {
+      const decel = 27 * brakingFactor(sky.wet)
+      for (const look of [18, 34, 52, 74, 100]) {
+        const safe = course.pace(progress.distance + look, 0) * (isFormulaId(fleet[selected].id) ? 1.2 : 1.08) * Math.sqrt(gripFactor(sky.wet))
+        if (curSpeed > safe + 3 && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
+          autoBraking = true
+          break
+        }
+      }
+    }
+    const brake = manualBrake || autoBraking
+    const throttle = autoBraking ? false : manualThrottle
+    // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
+    const nitro = !autoBraking && key('nitro')
+    if (!nitro || fuel >= 15) waitingForRefill = false
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
     const boosted =
       launchBoost > 0 || (nitro && !waitingForRefill && fuel > 0 && forward > 3)
