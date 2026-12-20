@@ -4543,3 +4543,33 @@ body.filming #sound {
   background: #ff2244;
   color: #ffffff;
 }
+
+/* F1 25-18-15-12-10-8-6-4-2-1 Championship Points column on Finish Board */
+#overlay.hasBoard .fbHead {
+  grid-template-columns: 36px 1fr 48px 96px 54px !important;
+}
+#overlay.hasBoard .fbRow {
+  grid-template-columns: 36px 5px 1fr 48px 96px 54px !important;
+}
+#overlay.hasBoard .fbHead span:nth-child(4),
+#overlay.hasBoard .fbHead span:nth-child(5) {
+  text-align: right;
+}
+.fbPts {
+  text-align: right;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.92em;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.45);
+}
+.fbPts.scored {
+  color: #facc15;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.35);
+}
+.fbRow.you .fbPts.scored {
+  color: #33f5ff;
+  text-shadow: 0 0 10px rgba(51, 245, 255, 0.4);
+}
+.fmCard.gold strong {
+  color: #facc15 !important;
+}

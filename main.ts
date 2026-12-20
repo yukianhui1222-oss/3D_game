@@ -1999,10 +1999,7 @@ async function init() {
         const sec = (s % 60).toFixed(2).padStart(5, '0')
         return `${m}:${sec}`
       }
-      $('finishMetrics').innerHTML =
-        `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
-        `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
-        `<div class="fmCard"><small>${lang === 'zh' ? '漂移积分' : 'DRIFT PTS'}</small><strong>${chain.total}</strong></div>`
+      const f1PtsTable = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
       const pTagRaw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
       const pCode = pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
       const pTyre = fSnap.compound === 'soft' ? 'S' : fSnap.compound === 'wet' ? 'W' : 'M'
@@ -2032,7 +2029,18 @@ async function init() {
       board.sort((a, b) => b.d - a.d)
       const leadD = board[0]?.d ?? 0
       const pIdx = board.findIndex((r) => r.you)
-      const cap = 8
+      const earnedPts = f1PtsTable[pIdx] ?? 0
+      const totalSeasonPts = (() => {
+        const prev = get('f1Points')
+        const next = prev + earnedPts
+        set('f1Points', next)
+        return next
+      })()
+      $('finishMetrics').innerHTML =
+        `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
+        `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
+        `<div class="fmCard gold"><small>${lang === 'zh' ? `本场积分 · 总计 ${totalSeasonPts}` : `RACE PTS · TOTAL ${totalSeasonPts}`}</small><strong>+${earnedPts}</strong></div>`
+      const cap = 10
       const shown =
         board.length <= cap
           ? board.map((r, pos) => ({ ...r, pos }))
@@ -2046,8 +2054,9 @@ async function init() {
       $('finishRows').innerHTML = shown
         .map((r, i) => {
           const gap = r.pos === 0 ? (lang === 'zh' ? '冠军' : 'WINNER') : '+' + ((leadD - r.d) / avgSpd).toFixed(2) + 's'
+          const pts = f1PtsTable[r.pos] ?? 0
           const cls = `fbRow${r.you ? ' you' : ''}${r.pos < 3 ? ' p' + (r.pos + 1) : ''}`
-          return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span></div>`
+          return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span><span class="fbPts${pts ? ' scored' : ''}">${pts ? '+' + pts : '—'}</span></div>`
         })
         .join('')
     }
