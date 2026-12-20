@@ -100,6 +100,7 @@ function buildF1Driver(name: string, env: T.Texture) {
 
   head.add(shell, stripe, aeroLip, visor, chin)
   root.add(torso, shoulders, hans, head)
+  root.position.y = 0.095
   return { root, head }
 }
 
