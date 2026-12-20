@@ -3770,3 +3770,50 @@ footer kbd {
   justify-content: center !important;
   margin: 0 !important;
 }
+
+/* Kill legacy .results zoom on full-height finish blade & paint slash directly on #overlay */
+.results #overlay.hasBoard section {
+  zoom: 1 !important;
+}
+#overlay.hasBoard section::before,
+#overlay.hasBoard section::after {
+  display: none !important;
+}
+#overlay.hasBoard::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(92vw, 660px);
+  z-index: 0;
+  background: linear-gradient(115deg, rgba(10, 12, 28, 0.8), rgba(6, 8, 22, 0.56));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 92px) 100%, 0 100%);
+  backdrop-filter: blur(12px);
+  border-left: 5px solid #ffe047;
+  box-shadow: 24px 0 60px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+#overlay.hasBoard section {
+  position: relative !important;
+  z-index: 1 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  align-content: center !important;
+  justify-content: flex-start !important;
+  column-gap: 12px !important;
+  row-gap: 0 !important;
+  width: min(88vw, 560px) !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  padding: clamp(14px, 2.4vh, 36px) clamp(24px, 3vw, 48px) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+#overlay.hasBoard #again,
+#overlay.hasBoard #home {
+  height: clamp(42px, 5.4vh, 52px) !important;
+  padding: 0 24px !important;
+}
