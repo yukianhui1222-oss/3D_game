@@ -230,11 +230,12 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     const originWorld = new T.Vector3()
     wNode.getWorldPosition(originWorld)
 
-    if (!refBox.isEmpty() && centerWorld.distanceTo(originWorld) > 0.05) {
-      // Off-center pivot (e.g. MCL39/SF-26/R26/W17/RB22):
-      // align the spin axis with the wheel's baked camber angle so it spins with zero wobble.
+    if (!refBox.isEmpty()) {
+      // Dedicated steer -> camber -> spin pivot hierarchy around the exact wheel center.
+      // Works for BOTH off-center rigs (W17/RB22/MCL40/SF-26/R26/AMR26/MAC-26) AND
+      // direct GLTF_SceneRootNode children (Haas VF-26 / Williams FW48) so wheels steer & spin cleanly.
       const steerPivot = new T.Group()
-      steerPivot.name = `F1_STEER_${wi}`
+      steerPivot.name = front ? `F1_STEER_${wi}` : `F1_REAR_${wi}`
       steerPivot.position.copy(centerWorld)
       group.add(steerPivot)
       const camberPivot = new T.Group()
