@@ -89,7 +89,8 @@ export class RivalField {
       const line = clamp(bend * 4, -1, 1) * style.line
       let leader: Traffic | undefined,
         gap = 100,
-        threat = false
+        threat: Traffic | undefined,
+        threatGap = -100
       const clear = (target: number) =>
         traffic.every((other, j) => {
           if (other === car) return true
@@ -107,7 +108,10 @@ export class RivalField {
           leader = other
           gap = ahead
         }
-        if (ahead < -6 && ahead > -style.defend && other.pace > car.pace + 1) threat = true
+        if (ahead < -5.5 && ahead > -(style.defend + 16) && other.pace > car.pace + 0.55 && ahead > threatGap) {
+          threat = other
+          threatGap = ahead
+        }
       }
 
       plan.hold = Math.max(0, plan.hold - dt)
@@ -139,10 +143,18 @@ export class RivalField {
               break
             }
           }
-        } else if (threat && clear(line + Math.sign(bend) * 1.5)) {
-          plan.target = line + Math.sign(bend) * 1.5
-          plan.hold = 1
-          plan.decision = 'defend'
+        } else if (threat) {
+          const bendAhead = Math.sin(course.yaw(car.d + 72) - course.yaw(car.d + 22))
+          const coverCorner = Math.abs(bend) > 0.12 || Math.abs(bendAhead) > 0.18
+          const apexSign = Math.sign(Math.abs(bend) > 0.08 ? bend : bendAhead)
+          const blockLane = coverCorner
+            ? clamp(apexSign * 4.1, -6.5, 6.5)
+            : clamp(threat.side, -6.3, 6.3)
+          if (clear(blockLane)) {
+            plan.target = blockLane
+            plan.hold = 1.35
+            plan.decision = 'defend'
+          }
         }
       }
       if (leader) goal.pace = Math.min(goal.pace, Math.max(0, leader.pace + (gap - 6) * 1.6))

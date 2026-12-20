@@ -31,6 +31,7 @@ import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
+import { computeBotTactics, testF1Collision, type TrafficSnap } from './collision.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import {
@@ -838,7 +839,7 @@ async function init() {
     const b = physics.createRigidBody(R.RigidBodyDesc.kinematicPositionBased())
     physics.createCollider(R.ColliderDesc.ball(1.38).setFriction(0.01), b)
     b.setEnabled(false)
-    return { model, b, d: 0, side: 0, pace: 0, finish: 0 }
+    return { model, b, d: 0, side: 0, pace: 0, finish: 0, sideVel: 0, yawKick: 0 }
   })
   const rivals = bots.slice(0, 4)
   const sportModels = bots.map((bot) => bot.model)
@@ -908,7 +909,20 @@ async function init() {
     const m = pickAiF1(4 + k, f1Colors[4 + k])
     scene.add(m.group)
     m.group.visible = false
-    return { model: m, d: 0, side: 0, pace: 0, finish: 0, active: false }
+    return {
+      model: m,
+      d: 0,
+      side: 0,
+      pace: 0,
+      finish: 0,
+      active: false,
+      sideVel: 0,
+      targetSide: 0,
+      defendHold: 0,
+      defendCooldown: 0,
+      yawKick: 0,
+      tactic: 'line' as 'line' | 'defend' | 'attack' | 'avoid',
+    }
   })
   const rivalMeta = [...f1Models, ...extraBots.map((eb) => eb.model)].map((m, idx) =>
     assignDriver(m.group.name, idx),
@@ -1638,11 +1652,13 @@ async function init() {
         }
         const { model, b } = bot
         model.group.visible = mode === 0 ? i < wantAI : mode === 2 && i >= 4
-        b.setEnabled(false)
+        b.setEnabled(mode === 2 && i >= 4)
         const slot = i + 1
         bot.d = i < 4 ? slot * 8 : -22 - (i - 4) * 11
         bot.side = i < 4 ? (slot % 2 ? -3.8 : 3.8) : i % 2 ? -3.8 : 3.8
         bot.pace = bot.finish = 0
+        bot.sideVel = 0
+        bot.yawKick = 0
         if (i < 4 && raceControl.qualifying === false && raceControl.snapshot().gridPosition)
           raceControl.placeRival(bot, i)
         const p = course.point(bot.d, bot.side)
@@ -1665,6 +1681,12 @@ async function init() {
         eb.side = slot % 2 ? -3.8 : 3.8
         eb.pace = 0
         eb.finish = 0
+        eb.sideVel = 0
+        eb.targetSide = eb.side
+        eb.defendHold = 0
+        eb.defendCooldown = 0
+        eb.yawKick = 0
+        eb.tactic = 'line'
         const p = course.point(eb.d, eb.side)
         vis.group.visible = true
         vis.group.position.copy(p)
@@ -1935,8 +1957,10 @@ async function init() {
     if (course.id === 'suzuka') bot.b.collider(0).setCollisionGroups(course.collisionGroups(bot.d))
     bot.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
     bot.model.group.position.copy(p)
+    bot.yawKick *= Math.exp(-fixed * 5.2)
+    bot.sideVel *= Math.exp(-fixed * 6.0)
     const heading = course.yaw(bot.d)
-    pose(bot.model.group, heading, heading, course.laneGrade(bot.d, bot.side))
+    pose(bot.model.group, heading + bot.yawKick, heading, course.laneGrade(bot.d, bot.side))
     for (const wheel of bot.model.wheels) wheel.rotation.x -= (bot.pace * fixed) / 0.37
     if (police) {
       bot.model.red.color.setHex(Math.sin(elapsed * 14) > 0 ? 0xff1240 : 0x65001e)
@@ -2210,12 +2234,33 @@ async function init() {
     else {
       bots.forEach((_, i) => tickBot(i))
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
+      // Build full 20-car traffic snapshot so every AI sees the player and every rival.
+      const pRoad = inCity() ? null : course.near(p.x, p.z, progress.distance)
+      const trafficList: TrafficSnap[] = []
+      const trafficRefs: { kind: 'player' | 'bot' | 'extra'; idx: number }[] = []
+      trafficList.push({ d: progress.distance, side: pRoad?.offset ?? 0, pace: speed })
+      trafficRefs.push({ kind: 'player', idx: -1 })
+      for (let i = 0; i < Math.min(4, aiCount); i++) {
+        if (bots[i].model.group.visible) {
+          trafficList.push({ d: bots[i].d, side: bots[i].side, pace: bots[i].pace })
+          trafficRefs.push({ kind: 'bot', idx: i })
+        }
+      }
+      extraBots.forEach((eb, k) => {
+        if (eb.active) {
+          trafficList.push({ d: eb.d, side: eb.side, pace: eb.pace })
+          trafficRefs.push({ kind: 'extra', idx: k })
+        }
+      })
       extraBots.forEach((eb, k) => {
         if (!eb.active) return
         const grade = course.profile.grade(eb.d)
         const gravity = (9.81 * grade) / Math.hypot(1, grade)
         const paceMult = isF1Grid ? 1.2 + (k % 5) * 0.04 : 1.08 + (k % 5) * 0.032
-        const desired = course.pace(eb.d, k % 4) * paceMult * (event ? paceFor(round) : 1) - gravity * 1.5
+        let desired = course.pace(eb.d, k % 4) * paceMult * (event ? paceFor(round) : 1) - gravity * 1.5
+        const selfTIdx = trafficRefs.findIndex((r) => r.kind === 'extra' && r.idx === k)
+        const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, sky.wet)
+        if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
         eb.pace += clamp(
           desired * Math.sqrt(gripFactor(sky.wet)) - eb.pace,
           -((isF1Grid ? 33 : 23) * brakingFactor(sky.wet) + gravity) * fixed,
@@ -2226,7 +2271,7 @@ async function init() {
         const ep = course.point(eb.d, eb.side)
         vis.group.position.copy(ep)
         const heading = course.yaw(eb.d)
-        pose(vis.group, heading, heading, course.laneGrade(eb.d, eb.side))
+        pose(vis.group, heading + eb.yawKick + clamp(eb.sideVel * 0.025, -0.14, 0.14), heading, course.laneGrade(eb.d, eb.side))
         for (const wheel of vis.wheels) wheel.rotation.x -= (eb.pace * fixed) / 0.37
         if ('rearLight' in vis && typeof vis.rearLight === 'function') {
           const strobe = Math.floor((elapsed + k * 0.13) * 8) % 2 === 0
@@ -2234,8 +2279,179 @@ async function init() {
           vis.rearLight(showStrobe, sky.wet > 0.2 ? 1.2 : 0.95)
         }
       })
+      // Solid AI-to-AI physical separation so packs jostle wheel-to-wheel without ghosting.
+      if (mode === 0) {
+        const aiSolid: {
+          d: number
+          side: number
+          pace: number
+          sideVel: number
+          yawKick: number
+          setPos: (x: number, y: number, z: number, heading: number) => void
+        }[] = []
+        for (let i = 0; i < Math.min(4, aiCount); i++) {
+          const bot = bots[i]
+          if (!bot.model.group.visible) continue
+          aiSolid.push({
+            get d() { return bot.d },
+            set d(v) { bot.d = v },
+            get side() { return bot.side },
+            set side(v) { bot.side = v },
+            get pace() { return bot.pace },
+            set pace(v) { bot.pace = v },
+            get sideVel() { return bot.sideVel },
+            set sideVel(v) { bot.sideVel = v },
+            get yawKick() { return bot.yawKick },
+            set yawKick(v) { bot.yawKick = v },
+            setPos: (x, y, z, h) => {
+              bot.model.group.position.set(x, y, z)
+              pose(bot.model.group, h + bot.yawKick, h, course.laneGrade(bot.d, bot.side))
+            },
+          })
+        }
+        extraBots.forEach((eb, k) => {
+          if (!eb.active) return
+          const vis = isF1Grid ? eb.model : extraSportModels[k]
+          aiSolid.push({
+            get d() { return eb.d },
+            set d(v) { eb.d = v },
+            get side() { return eb.side },
+            set side(v) { eb.side = v },
+            get pace() { return eb.pace },
+            set pace(v) { eb.pace = v },
+            get sideVel() { return eb.sideVel },
+            set sideVel(v) { eb.sideVel = v },
+            get yawKick() { return eb.yawKick },
+            set yawKick(v) { eb.yawKick = v },
+            setPos: (x, y, z, h) => {
+              vis.group.position.set(x, y, z)
+              pose(vis.group, h + eb.yawKick + clamp(eb.sideVel * 0.025, -0.14, 0.14), h, course.laneGrade(eb.d, eb.side))
+            },
+          })
+        })
+        for (let i = 0; i < aiSolid.length; i++) {
+          for (let j = i + 1; j < aiSolid.length; j++) {
+            const a = aiSolid[i]
+            const b = aiSolid[j]
+            const gapD = course.delta(a.d, b.d)
+            const gapS = a.side - b.side
+            if (Math.abs(gapD) > 5.2 || Math.abs(gapS) > 2.25) continue
+            const overlapS = 2.2 - Math.abs(gapS)
+            const overlapD = 5.0 - Math.abs(gapD)
+            if (overlapS > 0 && overlapD > 0) {
+              if (overlapS < overlapD * 0.9) {
+                const sDir = Math.sign(gapS) || (i % 2 ? 1 : -1)
+                const push = overlapS * 0.52
+                a.side = clamp(a.side + sDir * push, -7.4, 7.4)
+                b.side = clamp(b.side - sDir * push, -7.4, 7.4)
+                a.sideVel += sDir * 2.2
+                b.sideVel -= sDir * 2.2
+                a.yawKick += sDir * 0.035
+                b.yawKick -= sDir * 0.035
+              } else {
+                const front = gapD >= 0 ? a : b
+                const back = gapD >= 0 ? b : a
+                const avg = (front.pace + back.pace) * 0.5
+                front.pace = Math.max(front.pace, avg + 0.6)
+                back.pace = Math.min(back.pace, avg - 0.8)
+                back.d -= overlapD * 0.45
+                front.d += overlapD * 0.25
+              }
+              const pa = course.point(a.d, a.side)
+              const pb = course.point(b.d, b.side)
+              a.setPos(pa.x, pa.y, pa.z, course.yaw(a.d))
+              b.setPos(pb.x, pb.y, pb.z, course.yaw(b.d))
+            }
+          }
+        }
+      }
     }
     physics.step()
+    // Solid oriented-box (SAT) F1 car-to-car collision between player and all 19 AI cars.
+    let carHitStrength = 0
+    let carHitNx = 0
+    let carHitNz = 0
+    if (!onlineRace && mode === 0) {
+      const pq = body.translation()
+      const pv = body.linvel()
+      let px = pq.x,
+        pz = pq.z,
+        pvx = pv.x,
+        pvz = pv.z
+      let collided = false
+      const isF1Grid = isFormulaId(fleet[selected].id)
+      const collideWithAI = (
+        ai: {
+          d: number
+          side: number
+          pace: number
+          sideVel: number
+          yawKick: number
+        },
+        visGroup: T.Group,
+      ) => {
+        const ax = visGroup.position.x
+        const az = visGroup.position.z
+        const ayaw = course.yaw(ai.d)
+        const aFx = Math.sin(ayaw),
+          aFz = Math.cos(ayaw)
+        const aRx = Math.cos(ayaw),
+          aRz = -Math.sin(ayaw)
+        const avx = aFx * ai.pace + aRx * ai.sideVel
+        const avz = aFz * ai.pace + aRz * ai.sideVel
+        const hit = testF1Collision(px, pz, angle, pvx, pvz, ax, az, ayaw, avx, avz)
+        if (!hit) return
+        collided = true
+        // Exact bilateral positional separation (60% player / 40% AI so player feels weighty mass).
+        const sepP = hit.depth * 0.58 + 0.015
+        const sepA = hit.depth * 0.42 + 0.015
+        px += hit.nx * sepP
+        pz += hit.nz * sepP
+        // Project AI separation onto track forward (d) and lateral (side).
+        const pushAx = -hit.nx * sepA
+        const pushAz = -hit.nz * sepA
+        ai.d += pushAx * aFx + pushAz * aFz
+        ai.side = clamp(ai.side + (pushAx * aRx + pushAz * aRz), -7.4, 7.4)
+        // Bilateral inelastic impulse + wheel-to-wheel tangential scrubbing.
+        const j = Math.max(hit.impulse, 0.8)
+        pvx += hit.nx * j
+        pvz += hit.nz * j
+        const impAx = -hit.nx * j * 0.88
+        const impAz = -hit.nz * j * 0.88
+        ai.pace = Math.max(0, ai.pace + (impAx * aFx + impAz * aFz))
+        ai.sideVel += (impAx * aRx + impAz * aRz) * 1.15
+        // Tangential friction & yaw kick from off-center rubbing.
+        const tx = -hit.nz,
+          tz = hit.nx
+        const relT = (pvx - avx) * tx + (pvz - avz) * tz
+        pvx -= tx * relT * 0.16
+        pvz -= tz * relT * 0.16
+        const sideSign = Math.sign(hit.nx * aRx + hit.nz * aRz) || 1
+        ai.yawKick = clamp(ai.yawKick - sideSign * clamp(hit.closing * 0.018, 0.025, 0.16), -0.28, 0.28)
+        angle += sideSign * clamp(hit.closing * 0.008, 0.004, 0.05)
+        // Update AI visual position immediately to avoid one-frame overlap.
+        const np = course.point(ai.d, ai.side)
+        visGroup.position.copy(np)
+        pose(visGroup, ayaw + ai.yawKick + clamp(ai.sideVel * 0.025, -0.14, 0.14), ayaw, course.laneGrade(ai.d, ai.side))
+        if (hit.closing > carHitStrength) {
+          carHitStrength = hit.closing
+          carHitNx = hit.nx
+          carHitNz = hit.nz
+        }
+      }
+      for (let i = 0; i < Math.min(4, aiCount); i++) {
+        if (bots[i].model.group.visible) collideWithAI(bots[i], bots[i].model.group)
+      }
+      extraBots.forEach((eb, k) => {
+        if (!eb.active) return
+        const vis = isF1Grid ? eb.model : extraSportModels[k]
+        collideWithAI(eb, vis.group)
+      })
+      if (collided) {
+        body.setTranslation({ x: px, y: 0, z: pz }, true)
+        body.setLinvel({ x: pvx, y: 0, z: pvz }, true)
+      }
+    }
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z, progress.distance)
     if ((n && Math.abs(n.offset) > 12) || !Number.isFinite(q.x + q.z)) {
@@ -2250,15 +2466,19 @@ async function init() {
     }
     speed = Math.hypot(body.linvel().x, body.linvel().z)
     peak = Math.max(peak, Math.round(speed * 3.6))
-    const impact = Math.hypot(along, side) - speed > 6
+    const impact = Math.hypot(along, side) - speed > 6 || carHitStrength > 4.2
     const score = chain.update(fixed, slip, impact)
     hero.group.position.set(q.x, n?.height ?? 0, q.z)
     if (impact && elapsed > impactUntil) {
       run.clean++
       impactUntil = elapsed + 0.28
       const after = body.linvel()
-      fx.impact(hero.group.position, motion.x - after.x, motion.z - after.z)
-      message(score < 0 ? 'CHAIN LOST' : 'IMPACT', [98, 56])
+      if (carHitStrength > 4.2) {
+        fx.impact(hero.group.position, -carHitNx * carHitStrength, -carHitNz * carHitStrength)
+      } else {
+        fx.impact(hero.group.position, motion.x - after.x, motion.z - after.z)
+      }
+      message(score < 0 ? 'CHAIN LOST' : carHitStrength > 4.2 ? 'CONTACT' : 'IMPACT', [98, 56])
     } else if (score > 0) {
       const best = get('drift')
       if (score > best) set('drift', score)
