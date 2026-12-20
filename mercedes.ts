@@ -142,6 +142,48 @@ function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steer
   return { root, head, updateArms }
 }
 
+const MAX_F1_TEX_DIM = 1024
+const resizedF1Images = new WeakMap<object, HTMLCanvasElement>()
+
+// Runtime-only texture cap: leaves original GLB files untouched (safe with EXT_meshopt_compression)
+// while shrinking 4K decoded RGBA bitmaps to 1024px (~79% lower Chrome RAM/GPU VRAM).
+function capF1Texture(tex: T.Texture | null | undefined) {
+  if (!tex) return
+  tex.anisotropy = 4
+  const img = tex.image as (ImageBitmap | HTMLImageElement | HTMLCanvasElement | undefined)
+  if (!img || typeof img !== 'object') return
+  const cached = resizedF1Images.get(img)
+  if (cached) {
+    tex.image = cached
+    tex.needsUpdate = true
+    return
+  }
+  const w = 'naturalWidth' in img && img.naturalWidth ? img.naturalWidth : img.width
+  const h = 'naturalHeight' in img && img.naturalHeight ? img.naturalHeight : img.height
+  if (!w || !h || Math.max(w, h) <= MAX_F1_TEX_DIM) return
+  try {
+    const scale = MAX_F1_TEX_DIM / Math.max(w, h)
+    const nw = Math.max(1, Math.round(w * scale))
+    const nh = Math.max(1, Math.round(h * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = nw
+    canvas.height = nh
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh)
+    resizedF1Images.set(img, canvas)
+    tex.image = canvas
+    tex.needsUpdate = true
+    if ('close' in img && typeof img.close === 'function') {
+      img.close()
+    }
+  } catch {
+    /* Non-fatal: keep original texture if browser disallows canvas draw */
+  }
+}
+
 export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene: raw } = await loader.loadAsync(url)
@@ -162,7 +204,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     mat.envMap = env
     mat.envMapIntensity = /glass|visor|mirror/i.test(mat.name) ? 1.25 : /paint/i.test(mat.name) ? 1.2 : 0.85
     for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) {
-      if (tex) tex.anisotropy = 8
+      capF1Texture(tex)
     }
     if (/decal|number/i.test(mat.name)) {
       // Fix exporters that left decal/number PNGs with alphaMode: OPAQUE (eliminates white/black box patches).
