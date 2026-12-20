@@ -3274,9 +3274,48 @@ async function init() {
   const preloadEl = $('filmPreload')
   const fpLights = Array.from(preloadEl.querySelectorAll('.fpLights i'))
   const fpFill = $('fpFill')
+  const fpStart = $('fpStart')
   let introStage: 'lights' | 'cars' = 'cars'
   let lightsTime = 0
   let lightsGoAt = -1
+  let lightsReady = false
+  const warmupShowcaseGPU = () => {
+    try {
+      const savedPos = camera.position.clone()
+      const savedQuat = camera.quaternion.clone()
+      const savedFov = camera.fov
+      // Frame the entire 7-car grid behind the opaque curtain so EVERY car's
+      // textures & shaders upload into GPU VRAM before Mercedes → Red Bull cuts.
+      camera.position.set(0, 24, 58)
+      camera.fov = 68
+      camera.lookAt(0, 0, 18)
+      camera.updateProjectionMatrix()
+      renderer.compile(scene, camera)
+      renderer.render(scene, camera)
+      camera.position.copy(savedPos)
+      camera.quaternion.copy(savedQuat)
+      camera.fov = savedFov
+      camera.updateProjectionMatrix()
+    } catch {
+      /* Non-fatal if browser defers compilation */
+    }
+  }
+  const launchShowcaseFromCurtain = () => {
+    if (state !== 'opening' || introStage !== 'lights') return
+    if (!lightsReady) return
+    warmupShowcaseGPU()
+    introStage = 'cars'
+    filmTime = 0
+    last = performance.now()
+    show('fpStart', false)
+    preloadEl.classList.remove('on')
+    // Unlock audio smoothly on first user click.
+    if (sound && audio) void audio.resume().catch(() => {})
+    setTimeout(() => {
+      if (introStage !== 'lights') show('filmPreload', false)
+    }, 560)
+  }
+  fpStart.onclick = launchShowcaseFromCurtain
   function beginFilm(kind: Film) {
     state = kind
     filmTime = 0
@@ -3300,6 +3339,8 @@ async function init() {
       introStage = 'lights'
       lightsTime = 0
       lightsGoAt = -1
+      lightsReady = false
+      show('fpStart', false)
       fpLights.forEach((el) => el.classList.remove('lit', 'go'))
       fpFill.style.transform = 'scaleX(0)'
       text('fpStatus', 'PREPARING 2026 GRID…')
@@ -3470,29 +3511,19 @@ async function init() {
             ? 'ALL 2026 CARS READY'
             : 'LOADING 2026 GRID  ·  ' + loadedTeams + ' / ' + totalTeams,
         )
-        const minLightsDone = lightsTime >= 3.25
+        const minLightsDone = lightsTime >= 3.0
         const readyToLaunch = (loadedTeams >= totalTeams && minLightsDone) || lightsTime >= 7.0
         if (readyToLaunch) {
           lightsGoAt = lightsTime
+          lightsReady = true
           fpLights.forEach((el) => {
             el.classList.remove('lit')
             el.classList.add('go')
           })
-          text('fpStatus', 'LIGHTS OUT')
-          // Pre-compile shaders for all loaded cars while the curtain is still opaque.
-          try {
-            renderer.compile(scene, camera)
-          } catch {
-            /* Non-fatal if browser defers compilation */
-          }
+          text('fpStatus', 'READY  ·  ALL 2026 CARS LOADED')
+          warmupShowcaseGPU()
+          show('fpStart', true)
         }
-      } else if (lightsTime - lightsGoAt >= 0.48) {
-        introStage = 'cars'
-        filmTime = 0
-        preloadEl.classList.remove('on')
-        setTimeout(() => {
-          if (introStage !== 'lights') show('filmPreload', false)
-        }, 560)
       }
       requestAnimationFrame(loop)
       return

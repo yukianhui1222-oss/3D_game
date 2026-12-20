@@ -4262,3 +4262,32 @@ body.filming #filmBarBot {
   transform: scaleX(0);
   transition: transform 0.2s linear;
 }
+#fpStart {
+  position: relative;
+  margin-top: 10px;
+  padding: 13px 40px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(14px, 1.45vw, 18px);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #050a14;
+  background: linear-gradient(90deg, #33f5ff, #00e0b8);
+  border: none;
+  border-radius: 0;
+  transform: skew(-10deg);
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 0 28px rgba(51, 245, 255, 0.45);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+#fpStart:hover {
+  transform: skew(-10deg) scale(1.05);
+  box-shadow: 0 0 40px rgba(51, 245, 255, 0.72);
+  filter: brightness(1.08);
+}
+#fpStart:active {
+  transform: skew(-10deg) scale(0.98);
+}
+#filmPreload.on {
+  pointer-events: auto;
+}
