@@ -110,17 +110,24 @@ menuBgm.loop = true
 menuBgm.volume = 0.45
 menuBgm.preload = 'auto'
 let menuBgmAvailable = true
+let menuBgmArmed = false
 menuBgm.onerror = () => {
   menuBgmAvailable = false
 }
 
 function syncMenuBgm() {
   const shouldPlay =
-    menuBgmAvailable && sound && !document.hidden && menuBgmState === 'menu' && state === 'menu'
+    menuBgmArmed &&
+    menuBgmAvailable &&
+    sound &&
+    !document.hidden &&
+    menuBgmState === 'menu' &&
+    state === 'menu'
   if (shouldPlay) {
     if (menuBgm.paused) void menuBgm.play().catch(() => {})
-  } else if (!menuBgm.paused) {
-    menuBgm.pause()
+  } else {
+    if (!menuBgm.paused) menuBgm.pause()
+    if (state === 'opening') menuBgm.currentTime = 0
   }
 }
 
@@ -3472,6 +3479,7 @@ async function init() {
     if (state === 'opening') {
       setOpeningPack(false)
       hero.wheels.forEach((wheel, i) => (wheel.rotation.x = wheelAngles[i]))
+      menuBgmArmed = true
       menu()
       if (realF1Pool.length > 1) shuffleAiF1Grid()
       document.body.classList.add('revealGarage')
@@ -3678,6 +3686,7 @@ async function init() {
     }
     requestAnimationFrame(loop)
   }
+  menuBgmArmed = !films
   menu()
   // Warm up shaders & GPU buffers before revealing the opening shot.
   if (films) beginFilm('opening')
