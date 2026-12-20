@@ -1120,7 +1120,6 @@ async function init() {
         // Only keep landmarks mathematically verified clear of the entire 5.451 km spline
         // (plus the overhead start/finish gantry arch spanning cleanly across X: -14..+14).
         const safeMats = new Set([
-          'sha_banner_startfinish_a',
           'sha_building_glasstunnel_a',
           'sha_banner_pitentrance_a',
           'sha_furniture_paddockmonument_a',
