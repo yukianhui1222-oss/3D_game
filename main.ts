@@ -3243,10 +3243,7 @@ async function init() {
         model: loaded,
         name: name.toUpperCase(),
         color: meta?.color ?? '#33f5ff',
-        tag:
-          slot === 0
-            ? 'P1 · POLE · ' + course.name.toUpperCase()
-            : 'P' + (slot + 1) + ' · 2026 GRID · ' + course.name.toUpperCase(),
+        tag: slot === 0 ? 'P1 · POLE' : 'P' + (slot + 1) + ' · 2026 GRID',
       })
     }
   }
@@ -3269,7 +3266,7 @@ async function init() {
       model: loadedF1Map.get(heroSpec.id) ?? null,
       name: heroSpec.name.toUpperCase(),
       color: heroTeam?.color ?? '#33f5ff',
-      tag: 'P1 · POLE · ' + course.name.toUpperCase(),
+      tag: 'P1 · POLE',
     })
     appendLoadedShowcaseCars()
   }
