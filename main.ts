@@ -3586,37 +3586,42 @@ async function init() {
   const showcaseSeen = new Set<number>()
   let lastShowcaseIdx = -1
   let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
+  const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
   const appendLoadedShowcaseCars = () => {
-    for (let i = 0; i < fleet.length; i++) {
-      const id = fleet[i].id
-      if (showcaseSeen.has(id)) continue
+    const ordered: { group: T.Group; model: LoadedF1; name: string; color: string; tag: string }[] = []
+    for (const id of showcaseOrder) {
+      const spec = fleet.find((f) => f.id === id)
       const loaded = loadedF1Map.get(id)
-      if (!loaded) continue
-      showcaseSeen.add(id)
-      const name = fleet[i].name
-      const meta = f1TeamMeta[name]
-      const slot = showcaseList.length
-      if (slot > 0) {
+      if (!spec || !loaded) continue
+      const meta = f1TeamMeta[spec.name]
+      const slot = ordered.length
+      if (slot === 0) {
+        const p = course.point(0)
+        loaded.group.position.copy(p)
+        const h = course.yaw(0)
+        pose(loaded.group, h, h, course.profile.grade(0))
+      } else {
         const d = -10 - (slot - 1) * 7.5
         const side = (slot - 1) % 2 === 0 ? -3.8 : 3.8
         const p = course.point(d, side)
         loaded.group.position.copy(p)
         const h = course.yaw(d)
         pose(loaded.group, h, h, course.laneGrade(d, side))
-        loaded.group.visible = true
       }
-      showcaseList.push({
+      loaded.group.visible = true
+      ordered.push({
         group: loaded.group,
         model: loaded,
-        name: name.toUpperCase(),
+        name: spec.name.toUpperCase(),
         color: meta?.color ?? '#33f5ff',
         tag: slot === 0 ? 'P1 · POLE' : 'P' + (slot + 1) + ' · 2026 GRID',
       })
     }
+    showcaseList = ordered
   }
   let refreshOpeningShowcase = appendLoadedShowcaseCars
   const buildShowcase = () => {
-    // Hide all AI clones so opening only renders the 7 unique real F1 models (zero stutter).
+    // Hide all AI clones so opening only renders the 10 unique real F1 models in exact added order.
     const slots = Math.min(19, f1Models.length + extraBots.length)
     for (let i = 0; i < slots; i++) {
       const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
@@ -3625,16 +3630,6 @@ async function init() {
     showcaseList = []
     showcaseSeen.clear()
     lastShowcaseIdx = -1
-    const heroSpec = fleet[selected]
-    const heroTeam = f1TeamMeta[heroSpec.name]
-    showcaseSeen.add(heroSpec.id)
-    showcaseList.push({
-      group: hero.group,
-      model: loadedF1Map.get(heroSpec.id) ?? null,
-      name: heroSpec.name.toUpperCase(),
-      color: heroTeam?.color ?? '#33f5ff',
-      tag: 'P1 · POLE',
-    })
     appendLoadedShowcaseCars()
   }
   refreshOpeningShowcase = appendLoadedShowcaseCars
@@ -3749,6 +3744,10 @@ async function init() {
     last = performance.now()
     if (state === 'opening') {
       setOpeningPack(false)
+      hero.group.position.copy(course.point(0))
+      const h0 = course.yaw(0)
+      pose(hero.group, h0, h0, course.profile.grade(0))
+      hero.group.visible = true
       hero.wheels.forEach((wheel, i) => (wheel.rotation.x = wheelAngles[i]))
       menuBgmArmed = true
       menu()
@@ -3773,12 +3772,8 @@ async function init() {
     progressBar.style.transform = 'scaleX(' + t / filmDuration(kind) + ')'
     filmCamera(camera, kind, t, mode)
     if (preview) {
-      // Keep hero posed smoothly on pole position during the append-only per-car showcase.
-      const point = course.point(0)
-      car.position.copy(point)
-      const heading = course.yaw(0)
-      pose(car, heading, heading, course.profile.grade(0))
-      // Fixed 2.2s per unique car — never jumps backward or repeats a team when new GLBs finish loading.
+      // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Alpine).
+      // Fixed 2.2s per unique car — never follows the selected garage car or repeats a team.
       const count = Math.max(1, showcaseList.length)
       const windowEnd = count * showcaseBeat
       const idx = Math.min(count - 1, Math.floor(t / showcaseBeat))
