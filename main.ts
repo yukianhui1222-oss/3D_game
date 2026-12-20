@@ -1745,7 +1745,7 @@ async function init() {
     }
     fuel = cfg.capacity
     waitingForRefill = false
-    clock = mode === 1 && !event ? 0 : -3
+    clock = mode === 1 && !event ? 0 : -6
     launchCharge = launchBoost = 0
     clearRadio()
     boost = false
@@ -2305,7 +2305,7 @@ async function init() {
   function step() {
     const before = Math.ceil(-clock)
     clock += fixed
-    if (before > 0 && Math.ceil(-clock) !== before && sound && audio)
+    if (before > 0 && before <= 3 && Math.ceil(-clock) !== before && sound && audio)
       chime(audio, [before === 1 ? 880 : 440])
     if (clock < 0) {
       if (key('throttle') && key('brake')) {
@@ -3145,7 +3145,18 @@ async function init() {
     }
     show('conditions', weather === 9 || sky.wet > 0.07 || sky.air.mist > 0.55)
     text('conditions', sky.condition + '  ·  ' + sky.surface)
-    text('notice', clock < 0 ? String(Math.ceil(-clock)) : clock < 0.8 && mode !== 1 ? 'GO!' : '')
+    text(
+      'notice',
+      clock < -3
+        ? lang === 'zh'
+          ? '准备发车'
+          : 'GET READY'
+        : clock < 0
+          ? String(Math.ceil(-clock))
+          : clock < 0.8 && mode !== 1
+            ? 'GO!'
+            : '',
+    )
     text('bonus', elapsed < feedbackUntil ? feedback : warning)
     $('flash').style.opacity = String(Math.max(0, (impactUntil - elapsed) / 0.28))
     show('combo', chain.points > 0)
