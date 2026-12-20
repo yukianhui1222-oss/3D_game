@@ -3456,9 +3456,10 @@ footer kbd {
   background: rgba(14, 16, 36, 0.55) !important;
 }
 
-/* Exact horizontal alignment for Qualifying Lap & AI Cars pills */
+/* Exact horizontal alignment for Qualifying Lap, AI Cars & Laps pills */
 #qualiToggle:not([hidden]),
-#aiControl:not([hidden]) {
+#aiControl:not([hidden]),
+#lapControl:not([hidden]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4408,23 +4409,16 @@ body.filming #sound {
 }
 
 /* Match #lapControl pill identically with #aiControl */
-#lapControl {
-  display: inline-flex;
-  align-items: center;
+#lapControl:not([hidden]) {
   gap: 8px;
-  padding: 6px 12px;
-  height: 44px;
-  box-sizing: border-box;
-  background: rgba(12, 18, 34, 0.72);
-  border: 1px solid rgba(51, 245, 255, 0.28);
-  border-radius: 10px;
+  border-radius: 999px;
+  border: 1px solid #9186c755;
+  background: #0a0b22b8;
   backdrop-filter: blur(8px);
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.88);
+  font: 700 13px Rajdhani, sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: #e6e3ff;
 }
 #lapControl[hidden] {
   display: none !important;
@@ -4432,9 +4426,11 @@ body.filming #sound {
 #lapControl button {
   width: 26px;
   height: 26px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
+  min-height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #54fff766;
+  background: #ffffff10;
   color: #fff;
   font-size: 16px;
   line-height: 1;
@@ -4444,17 +4440,17 @@ body.filming #sound {
   transition: background 0.16s ease, border-color 0.16s ease;
 }
 #lapControl button:hover:not(:disabled) {
-  background: rgba(51, 245, 255, 0.18);
-  border-color: rgba(51, 245, 255, 0.55);
+  background: #1a3448;
+  border-color: var(--aqua);
 }
 #lapControl button:disabled {
   opacity: 0.35;
   cursor: default;
 }
 #lapControl strong {
-  min-width: 24px;
+  min-width: 22px;
   text-align: center;
   font-family: 'Orbitron', sans-serif;
-  font-size: 15px;
-  color: #33f5ff;
+  font-size: 14px;
+  color: var(--aqua);
 }
