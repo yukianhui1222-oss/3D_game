@@ -4394,6 +4394,7 @@ body.filming #sound {
   text-shadow: 0 0 26px rgba(51, 245, 255, 0.65);
 }
 #menuTransition.active {
+  display: flex !important;
   opacity: 1;
   pointer-events: auto;
   animation: mtSweep 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
