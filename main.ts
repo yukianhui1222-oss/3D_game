@@ -1291,7 +1291,7 @@ async function init() {
     fuel = 100,
     boost = false,
     waitingForRefill = false,
-    view = 0
+    view = 2
   let elapsed = 0,
     clock = -3,
     launchCharge = 0,
