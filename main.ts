@@ -3309,6 +3309,7 @@ async function init() {
     filmTime = 0
     last = performance.now()
     show('fpStart', false)
+    show('skipFilm', true)
     preloadEl.classList.remove('on')
     // Unlock audio smoothly on first user click.
     if (sound && audio) void audio.resume().catch(() => {})
@@ -3346,10 +3347,12 @@ async function init() {
       fpLights.forEach((el) => el.classList.remove('lit', 'go'))
       fpFill.style.transform = 'scaleX(0)'
       text('fpStatus', 'PREPARING 2026 GRID…')
+      show('skipFilm', false)
       show('filmPreload', true)
       preloadEl.classList.add('on')
     } else {
       introStage = 'cars'
+      show('skipFilm', true)
       preloadEl.classList.remove('on')
       show('filmPreload', false)
       text(
