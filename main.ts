@@ -1010,8 +1010,8 @@ async function init() {
       }
     }
   }
-  // Defer background GLB decoding slightly so opening frame 1 renders cleanly at 60 FPS.
-  setTimeout(() => void hydrateF1Fleet(), 350)
+  // Load all remaining F1 cars immediately behind the zero-3D 5-lights preload curtain.
+  void hydrateF1Fleet()
   const extraSportModels = Array.from({ length: 15 }, (_, k) => {
     const rival = ([3, 4, 5] as const)[k % 3]
     const m = supercar(rival, paints[k % 5], env)
@@ -3271,6 +3271,12 @@ async function init() {
     appendLoadedShowcaseCars()
   }
   refreshOpeningShowcase = appendLoadedShowcaseCars
+  const preloadEl = $('filmPreload')
+  const fpLights = Array.from(preloadEl.querySelectorAll('.fpLights i'))
+  const fpFill = $('fpFill')
+  let introStage: 'lights' | 'cars' = 'cars'
+  let lightsTime = 0
+  let lightsGoAt = -1
   function beginFilm(kind: Film) {
     state = kind
     filmTime = 0
@@ -3291,7 +3297,18 @@ async function init() {
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
       buildShowcase()
+      introStage = 'lights'
+      lightsTime = 0
+      lightsGoAt = -1
+      fpLights.forEach((el) => el.classList.remove('lit', 'go'))
+      fpFill.style.transform = 'scaleX(0)'
+      text('fpStatus', 'PREPARING 2026 GRID…')
+      show('filmPreload', true)
+      preloadEl.classList.add('on')
     } else {
+      introStage = 'cars'
+      preloadEl.classList.remove('on')
+      show('filmPreload', false)
       text(
         'filmLabel',
         course.id === 'bay'
@@ -3311,6 +3328,9 @@ async function init() {
   function finishFilm() {
     if (state !== 'opening' && state !== 'grid') return
     document.body.classList.remove('filming')
+    introStage = 'cars'
+    preloadEl.classList.remove('on')
+    show('filmPreload', false)
     show('film', false)
     motor?.mute()
     last = performance.now()
@@ -3387,7 +3407,7 @@ async function init() {
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
       const total = openingDur()
-      const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0.28, 1.05)
+      const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0, 0.55)
       const fadeToLogo = T.MathUtils.smoothstep(t, windowEnd - 0.15, windowEnd + 0.4)
       const logoAlpha =
         T.MathUtils.smoothstep(t, windowEnd + 0.3, windowEnd + 0.75) *
@@ -3435,6 +3455,47 @@ async function init() {
     if (sound) {
       const customMenuPlaying = menuBgmState === 'menu' && menuBgmAvailable && !menuBgm.paused
       music?.(customMenuPlaying || state === 'paused' ? 0 : state === 'drive' ? 0.105 : 0.195)
+    }
+    if (state === 'opening' && introStage === 'lights') {
+      lightsTime += Math.min(dt, 0.05)
+      const totalTeams = fleet.length
+      const loadedTeams = Math.min(totalTeams, loadedF1Map.size)
+      const litCount = Math.min(5, Math.floor(lightsTime / 0.6))
+      fpFill.style.transform = 'scaleX(' + clamp(Math.max(loadedTeams / totalTeams, lightsTime / 5.5), 0, 1) + ')'
+      if (lightsGoAt < 0) {
+        fpLights.forEach((el, idx) => el.classList.toggle('lit', idx < litCount))
+        text(
+          'fpStatus',
+          loadedTeams >= totalTeams
+            ? 'ALL 2026 CARS READY'
+            : 'LOADING 2026 GRID  ·  ' + loadedTeams + ' / ' + totalTeams,
+        )
+        const minLightsDone = lightsTime >= 3.25
+        const readyToLaunch = (loadedTeams >= totalTeams && minLightsDone) || lightsTime >= 7.0
+        if (readyToLaunch) {
+          lightsGoAt = lightsTime
+          fpLights.forEach((el) => {
+            el.classList.remove('lit')
+            el.classList.add('go')
+          })
+          text('fpStatus', 'LIGHTS OUT')
+          // Pre-compile shaders for all loaded cars while the curtain is still opaque.
+          try {
+            renderer.compile(scene, camera)
+          } catch {
+            /* Non-fatal if browser defers compilation */
+          }
+        }
+      } else if (lightsTime - lightsGoAt >= 0.48) {
+        introStage = 'cars'
+        filmTime = 0
+        preloadEl.classList.remove('on')
+        setTimeout(() => {
+          if (introStage !== 'lights') show('filmPreload', false)
+        }, 560)
+      }
+      requestAnimationFrame(loop)
+      return
     }
     if (state === 'opening' || state === 'grid') {
       filmTime += Math.min(dt, state === 'opening' ? 0.05 : dt)
