@@ -3817,3 +3817,67 @@ footer kbd {
   height: clamp(42px, 5.4vh, 52px) !important;
   padding: 0 24px !important;
 }
+
+/* Frameless F1 25 cinematic finish layout (no box, bold fluid typography) */
+#overlay.hasBoard {
+  background: linear-gradient(90deg, rgba(4, 6, 18, 0.82), rgba(4, 6, 18, 0.42) 42%, transparent 74%) !important;
+  backdrop-filter: none !important;
+}
+#overlay.hasBoard::before,
+#overlay.hasBoard section::before,
+#overlay.hasBoard section::after {
+  display: none !important;
+}
+#overlay.hasBoard section {
+  width: min(90vw, clamp(520px, 42vw, 760px)) !important;
+  padding: clamp(16px, 2.8vh, 42px) clamp(20px, 3vw, 48px) !important;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
+}
+#overlay.hasBoard #tag {
+  font-size: clamp(12px, 1.4vh, 16px) !important;
+  letter-spacing: 0.18em !important;
+}
+#overlay.hasBoard #chequered {
+  font-size: clamp(14px, 1.8vh, 20px) !important;
+}
+#overlay.hasBoard #title {
+  font-size: clamp(54px, 10.5vh, 128px) !important;
+  line-height: 0.94 !important;
+}
+#overlay.hasBoard #totalTime {
+  font-size: clamp(26px, 3.6vh, 44px) !important;
+}
+#overlay.hasBoard .fmCard {
+  background: rgba(6, 9, 22, 0.34) !important;
+  backdrop-filter: blur(6px) !important;
+  padding: clamp(8px, 1.2vh, 14px) 16px !important;
+}
+#overlay.hasBoard .fmCard small {
+  font-size: clamp(10px, 1.15vh, 12.5px) !important;
+}
+#overlay.hasBoard .fmCard strong {
+  font-size: clamp(17px, 2.2vh, 25px) !important;
+}
+#overlay.hasBoard #finishBoard:not([hidden]) {
+  background: rgba(4, 6, 16, 0.3) !important;
+  backdrop-filter: blur(6px) !important;
+}
+#overlay.hasBoard .fbHead {
+  font-size: clamp(10px, 1.15vh, 12px) !important;
+}
+#overlay.hasBoard .fbRow {
+  font-size: clamp(12.5px, 1.75vh, 17px) !important;
+  padding: clamp(3px, 0.55vh, 7px) 12px !important;
+}
+#overlay.hasBoard .fbPos {
+  font-size: clamp(12px, 1.65vh, 16px) !important;
+}
+#overlay.hasBoard .fbGap {
+  font-size: clamp(11.5px, 1.55vh, 15px) !important;
+}
+#overlay.hasBoard #again,
+#overlay.hasBoard #home {
+  height: clamp(44px, 5.8vh, 58px) !important;
+  font-size: clamp(14px, 1.7vh, 18px) !important;
+  padding: 0 clamp(22px, 2.2vw, 34px) !important;
+}
