@@ -3539,7 +3539,6 @@ footer kbd {
 /* Scrollable 2026 24-GP calendar grid inside animated track picker */
 #picker {
   max-height: 92vh !important;
-  display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
 }
@@ -3570,4 +3569,43 @@ footer kbd {
 #picker #tracks button canvas.thumb {
   width: 62px !important;
   height: 48px !important;
+}
+
+/* Fix #picker closed state, top-layer modal centering, and Bay City card span */
+#picker:not([open]) {
+  display: none !important;
+}
+#picker[open] {
+  display: flex !important;
+  flex-direction: column !important;
+  position: fixed !important;
+  inset: 0 !important;
+  margin: auto !important;
+  height: fit-content !important;
+  max-height: 92vh !important;
+  overflow: hidden !important;
+}
+#picker #tracks button:first-child {
+  grid-column: auto !important;
+  min-height: 112px !important;
+}
+#picker #tracks button {
+  min-height: 112px !important;
+  height: auto !important;
+  justify-content: center !important;
+  gap: 5px !important;
+}
+#picker #tracks button b {
+  font-size: 13px !important;
+  line-height: 1.15 !important;
+}
+#picker #tracks button small {
+  font-size: 9.5px !important;
+  line-height: 1.15 !important;
+}
+#picker #tracks {
+  flex: 1 1 auto !important;
+  min-height: 132px !important;
+  max-height: clamp(180px, 32vh, 290px) !important;
+  align-content: start !important;
 }
