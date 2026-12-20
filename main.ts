@@ -2367,6 +2367,7 @@ async function init() {
     show('f1Dash', isF1Dash)
     const showTower = mode === 0 && !onlineRace && !raceControl.qualifying && aiCount > 0
     show('f1Tower', showTower)
+    let towerMaxRows = 12
     if (showTower) {
       const towerEl = $('f1Tower')
       const sr = $('stats').getBoundingClientRect()
@@ -2375,8 +2376,11 @@ async function init() {
       towerEl.style.top = (sr.bottom + 10) / z + 'px'
       const f1h = $('f1Hud')
       const bottomEdge = !f1h.hidden ? f1h.getBoundingClientRect().top : $('map').getBoundingClientRect().top
-      const maxH = Math.max(96, (bottomEdge - sr.bottom - 24) / z)
-      $('f1TowerRows').style.maxHeight = maxH + 'px'
+      const headH = towerEl.querySelector('.twHead')?.getBoundingClientRect().height || 28 * z
+      const rowH = towerEl.querySelector('.twRow')?.getBoundingClientRect().height || 26 * z
+      const availPx = Math.max(0, bottomEdge - sr.bottom - 10 - headH - 12)
+      towerMaxRows = Math.max(2, Math.min(12, Math.floor(availPx / Math.max(rowH, 18))))
+      $('f1TowerRows').style.maxHeight = (towerMaxRows * rowH) / z + 2 + 'px'
     }
     if (showTower && (elapsed >= towerAt || elapsed < towerAt - 0.5)) {
       towerAt = elapsed + 0.12
@@ -2423,7 +2427,7 @@ async function init() {
       const leaderD = rows[0]?.d ?? 0
       const refSpeed = Math.max(speed, 45)
       const yourIdx = rows.findIndex((r) => r.you)
-      const maxRows = 12
+      const maxRows = towerMaxRows
       const slice =
         rows.length <= maxRows
           ? rows.map((r, pos) => ({ ...r, pos }))
