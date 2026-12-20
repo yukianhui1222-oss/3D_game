@@ -4313,3 +4313,25 @@ body.filming #sound {
   border-color: rgba(51, 245, 255, 0.45) !important;
   color: #33f5ff !important;
 }
+
+/* Enlarge track picker card typography for crystal-clear readability */
+#picker #tracks button b {
+  font-size: clamp(17px, 1.3vw, 21px) !important;
+  font-weight: 800 !important;
+  line-height: 1.18 !important;
+  letter-spacing: 0.02em !important;
+  color: #ffffff !important;
+}
+#picker #tracks button small {
+  font-size: clamp(12px, 0.92vw, 14px) !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.08em !important;
+}
+#picker #tracks button {
+  padding: 10px 14px !important;
+  gap: 10px !important;
+}
+#picker #tracks button > span {
+  gap: 4px !important;
+}
