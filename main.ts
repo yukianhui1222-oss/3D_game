@@ -1936,22 +1936,31 @@ async function init() {
     if (!bot.model.group.visible) return
     const police = i >= 4
     if (police) {
+      const exiting = mode === 0 && progress.distance >= course.length * 0.5
       const gap = progress.distance - bot.d
       const grade = course.profile.grade(bot.d)
       const gravity = (9.81 * grade) / Math.hypot(1, grade)
-      const desired = clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
+      const desired = exiting
+        ? 18
+        : clamp(speed * 0.82 + gap * 0.64 + 1, -26, 81)
       bot.pace += clamp(
         desired * Math.sqrt(gripFactor(sky.wet)) - bot.pace,
         -(28 * brakingFactor(sky.wet) + gravity) * fixed,
         (24 - gravity) * fixed,
       )
       bot.d += bot.pace * fixed
-      const side = clamp(
-        course.near(hero.group.position.x, hero.group.position.z, progress.distance).offset + (i === 4 ? -2.1 : 2.1),
-        -9,
-        9,
-      )
-      bot.side += (side - bot.side) * fixed * 3
+      const playerOff = course.near(hero.group.position.x, hero.group.position.z, progress.distance).offset
+      const side = exiting
+        ? i === 4
+          ? -10.8
+          : 10.8
+        : clamp(playerOff + (i === 4 ? -3.6 : 3.6), -9, 9)
+      bot.side += (side - bot.side) * fixed * (exiting ? 2.8 : 2.6)
+      if (exiting && (Math.abs(bot.side) > 8.8 || progress.distance >= course.length * 0.56)) {
+        bot.model.group.visible = false
+        bot.b.setEnabled(false)
+        return
+      }
     }
     const p = course.point(bot.d, bot.side)
     if (course.id === 'suzuka') bot.b.collider(0).setCollisionGroups(course.collisionGroups(bot.d))
@@ -2402,41 +2411,61 @@ async function init() {
         const hit = testF1Collision(px, pz, angle, pvx, pvz, ax, az, ayaw, avx, avz)
         if (!hit) return
         collided = true
-        // Exact bilateral positional separation (60% player / 40% AI so player feels weighty mass).
-        const sepP = hit.depth * 0.58 + 0.015
-        const sepA = hit.depth * 0.42 + 0.015
-        px += hit.nx * sepP
-        pz += hit.nz * sepP
+        // Smooth glancing separation: bias slightly toward the track lateral axis
+        // so high-speed corner clips slide past instead of stopping dead like a wall.
+        const rawFwd = hit.nx * aFx + hit.nz * aFz
+        const rawLat = hit.nx * aRx + hit.nz * aRz
+        const latSign = Math.sign(rawLat) || Math.sign((px - ax) * aRx + (pz - az) * aRz) || 1
+        let nx = hit.nx
+        let nz = hit.nz
+        // If clipping a car predominantly side-on or near corner, deflect sideways.
+        if (Math.abs(rawFwd) > 0.45 && Math.abs(rawLat) < 0.72) {
+          nx = rawLat * 0.55 * aRx + latSign * 0.78 * aRx + rawFwd * 0.25 * aFx
+          nz = rawLat * 0.55 * aRz + latSign * 0.78 * aRz + rawFwd * 0.25 * aFz
+          const nLen = Math.hypot(nx, nz) || 1
+          nx /= nLen
+          nz /= nLen
+        }
+        // Bounded smooth positional separation (never teleports cars abruptly).
+        const maxSep = Math.min(hit.depth, 0.36)
+        const sepP = maxSep * 0.52
+        const sepA = maxSep * 0.48
+        px += nx * sepP
+        pz += nz * sepP
         // Project AI separation onto track forward (d) and lateral (side).
-        const pushAx = -hit.nx * sepA
-        const pushAz = -hit.nz * sepA
-        ai.d += pushAx * aFx + pushAz * aFz
+        const pushAx = -nx * sepA
+        const pushAz = -nz * sepA
+        ai.d += (pushAx * aFx + pushAz * aFz) * 0.65
         ai.side = clamp(ai.side + (pushAx * aRx + pushAz * aRz), -7.4, 7.4)
-        // Bilateral inelastic impulse + wheel-to-wheel tangential scrubbing.
-        const j = Math.max(hit.impulse, 0.8)
-        pvx += hit.nx * j
-        pvz += hit.nz * j
-        const impAx = -hit.nx * j * 0.88
-        const impAz = -hit.nz * j * 0.88
-        ai.pace = Math.max(0, ai.pace + (impAx * aFx + impAz * aFz))
-        ai.sideVel += (impAx * aRx + impAz * aRz) * 1.15
-        // Tangential friction & yaw kick from off-center rubbing.
-        const tx = -hit.nz,
-          tz = hit.nx
+        // Smooth momentum-preserving shunt (capped so you never stop dead from 300 km/h).
+        const jLat = clamp(Math.max(hit.impulse, 0.45) * 0.75, 0.35, 3.6)
+        const jFwd = clamp(hit.closing * 0.08, 0, 2.8)
+        const jFx = -(Math.sign(pvx * aFx + pvz * aFz - ai.pace) || 1) * jFwd
+        pvx += nx * jLat + aFx * jFx
+        pvz += nz * jLat + aFz * jFx
+        // Transfer forward energy to the car ahead when bumping from behind.
+        const impAx = -nx * jLat * 0.9 - aFx * jFx * 1.1
+        const impAz = -nz * jLat * 0.9 - aFz * jFx * 1.1
+        ai.pace = Math.max(0, ai.pace + clamp(impAx * aFx + impAz * aFz, -3.5, 4.8))
+        ai.sideVel += clamp((impAx * aRx + impAz * aRz) * 0.95, -4.5, 4.5)
+        // Very light wheel-to-wheel scrubbing (1.8% per frame max, never 16%!).
+        const tx = -nz,
+          tz = nx
         const relT = (pvx - avx) * tx + (pvz - avz) * tz
-        pvx -= tx * relT * 0.16
-        pvz -= tz * relT * 0.16
-        const sideSign = Math.sign(hit.nx * aRx + hit.nz * aRz) || 1
-        ai.yawKick = clamp(ai.yawKick - sideSign * clamp(hit.closing * 0.018, 0.025, 0.16), -0.28, 0.28)
-        angle += sideSign * clamp(hit.closing * 0.008, 0.004, 0.05)
+        const scrub = clamp(relT * 0.018, -0.55, 0.55)
+        pvx -= tx * scrub
+        pvz -= tz * scrub
+        // Subtle chassis yaw deflection (keeps car controllable after side contact).
+        ai.yawKick = clamp(ai.yawKick - latSign * clamp(hit.closing * 0.008, 0.012, 0.085), -0.18, 0.18)
+        angle += latSign * clamp(hit.closing * 0.002, 0.001, 0.014)
         // Update AI visual position immediately to avoid one-frame overlap.
         const np = course.point(ai.d, ai.side)
         visGroup.position.copy(np)
         pose(visGroup, ayaw + ai.yawKick + clamp(ai.sideVel * 0.025, -0.14, 0.14), ayaw, course.laneGrade(ai.d, ai.side))
         if (hit.closing > carHitStrength) {
           carHitStrength = hit.closing
-          carHitNx = hit.nx
-          carHitNz = hit.nz
+          carHitNx = nx
+          carHitNz = nz
         }
       }
       for (let i = 0; i < Math.min(4, aiCount); i++) {

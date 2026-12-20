@@ -98,8 +98,9 @@ export function testF1Collision(
   const rvx = avx - bvx
   const rvz = avz - bvz
   const closing = -(rvx * bestNx + rvz * bestNz)
-  const restitution = 0.24
-  const impulse = closing > 0 ? (1 + restitution) * closing * 0.5 : 0
+  // Soft realistic F1 carbon/rubber restitution so contacts deflect smoothly instead of stopping dead.
+  const restitution = 0.08
+  const impulse = closing > 0 ? Math.min((1 + restitution) * closing * 0.28, 5.5) : 0
 
   return {
     hit: true,
