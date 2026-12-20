@@ -18,6 +18,7 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Aston Martin AMR26': { helmet: 0x00594f, suit: 0x004a42, stripe: 0xcedc00, visor: 0x12b886 },
   'Cadillac MAC-26': { helmet: 0xd8dde8, suit: 0x151922, stripe: 0xd4af37, visor: 0x2b3a55 },
   'Haas VF-26': { helmet: 0xf4f5f8, suit: 0x181a1f, stripe: 0xe10600, visor: 0x2b3446 },
+  'Williams FW48': { helmet: 0x0b2a7d, suit: 0x0e2a66, stripe: 0x00a3ff, visor: 0xff6b00 },
 }
 
 function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steerHalfW = 0.125) {
@@ -514,6 +515,24 @@ export function loadVF26(env: T.Texture) {
   return loadF1Glb(
     './vf26.glb',
     'Haas VF-26',
+    {
+      steer: 'STEER_HR_211',
+      drs: [],
+      wheels: [
+        ['WHEEL_LF_60', 'WHEEL_LF_60', true, 0],
+        ['WHEEL_RF_45', 'WHEEL_RF_45', true, 0],
+        ['WHEEL_LR_117', 'WHEEL_LR_117', false, 0],
+        ['WHEEL_RR_96', 'WHEEL_RR_96', false, 0],
+      ],
+    },
+    env,
+  )
+}
+
+export function loadFW48(env: T.Texture) {
+  return loadF1Glb(
+    './fw48.glb',
+    'Williams FW48',
     {
       steer: 'STEER_HR_211',
       drs: [],

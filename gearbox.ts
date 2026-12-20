@@ -88,6 +88,13 @@ export const engines = {
     tone: [0.09, 0.14, 1, 0.08, 0.04, 0.51, 0.03, 0.02, 0.41, 0, 0.01, 0.16],
     filter: 4200,
   },
+  14: {
+    idle: 3700,
+    red: 12800,
+    cylinders: 6,
+    tone: [0.09, 0.14, 1, 0.08, 0.04, 0.5, 0.03, 0.02, 0.42, 0, 0.01, 0.16],
+    filter: 4200,
+  },
 } satisfies Record<
   Spec['id'],
   { idle: number; red: number; cylinders: number; tone: number[]; filter: number }
@@ -122,7 +129,8 @@ export class Gearbox {
       this.engine === engines[10] ||
       this.engine === engines[11] ||
       this.engine === engines[12] ||
-      this.engine === engines[13]
+      this.engine === engines[13] ||
+      this.engine === engines[14]
     )
   }
   manual = false

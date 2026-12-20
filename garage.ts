@@ -135,6 +135,17 @@ export const fleet = [
     boost: 1.23,
   },
   {
+    id: 14,
+    name: 'Williams FW48',
+    role: 'F1 · V6 Turbo',
+    key: 'fw48Paint',
+    paint: 1,
+    acc: 1.22,
+    grip: 1.26,
+    turn: 1.13,
+    boost: 1.23,
+  },
+  {
     id: 1,
     name: 'NR  /  Street R',
     role: 'Street',
@@ -147,9 +158,17 @@ export const fleet = [
   },
 ] as const
 export type Spec = (typeof fleet)[number]
-export type SuperId = Exclude<Spec['id'], 1 | 2 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13>
+export type SuperId = Exclude<Spec['id'], 1 | 2 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14>
 export const isFormulaId = (id: Spec['id']) =>
-  id === 6 || id === 7 || id === 8 || id === 9 || id === 10 || id === 11 || id === 12 || id === 13
+  id === 6 ||
+  id === 7 ||
+  id === 8 ||
+  id === 9 ||
+  id === 10 ||
+  id === 11 ||
+  id === 12 ||
+  id === 13 ||
+  id === 14
 export function setup(model: Spec, tune: number) {
   const t = tunes[tune]
   const f1 = isFormulaId(model.id)
