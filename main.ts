@@ -943,6 +943,63 @@ async function init() {
       tactic: 'line' as 'line' | 'defend' | 'attack' | 'avoid',
     }
   })
+  // Lightweight pooled tyre-smoke sprites for pre-race AI grid burnouts.
+  const burnoutTex = (() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const pen = c.getContext('2d')!
+    const grad = pen.createRadialGradient(32, 32, 4, 32, 32, 30)
+    grad.addColorStop(0, 'rgba(240,244,255,0.62)')
+    grad.addColorStop(0.55, 'rgba(215,222,238,0.28)')
+    grad.addColorStop(1, 'rgba(200,210,228,0)')
+    pen.fillStyle = grad
+    pen.fillRect(0, 0, 64, 64)
+    return new T.CanvasTexture(c)
+  })()
+  const burnoutPuffs = Array.from({ length: 56 }, () => {
+    const sp = new T.Sprite(
+      new T.SpriteMaterial({ map: burnoutTex, transparent: true, opacity: 0, depthWrite: false }),
+    )
+    sp.visible = false
+    scene.add(sp)
+    return { sp, life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0, size: 1 }
+  })
+  let burnoutIdx = 0
+  let burnoutSpawn = 0
+  const emitAiSmoke = (x: number, y: number, z: number, heading: number, sideOff: number) => {
+    const p = burnoutPuffs[burnoutIdx]
+    burnoutIdx = (burnoutIdx + 1) % burnoutPuffs.length
+    const rx = Math.cos(heading)
+    const rz = -Math.sin(heading)
+    const fx = Math.sin(heading)
+    const fz = -Math.cos(heading)
+    // Spawn directly behind the left/right rear tyres.
+    p.sp.position.set(x + rx * sideOff - fx * 1.65, y + 0.34, z + rz * sideOff - fz * 1.65)
+    p.vx = (Math.random() - 0.5) * 1.2 - fx * (1.2 + Math.random() * 1.2)
+    p.vy = 0.75 + Math.random() * 0.9
+    p.vz = (Math.random() - 0.5) * 1.2 - fz * (1.2 + Math.random() * 1.2)
+    p.size = 0.75 + Math.random() * 0.45
+    p.life = 0
+    p.maxLife = 0.65 + Math.random() * 0.45
+    p.sp.scale.setScalar(p.size)
+    p.sp.visible = true
+  }
+  const tickAiSmoke = (dt: number) => {
+    for (const p of burnoutPuffs) {
+      if (!p.sp.visible) continue
+      p.life += dt
+      if (p.life >= p.maxLife) {
+        p.sp.visible = false
+        continue
+      }
+      const k = p.life / p.maxLife
+      p.sp.position.x += p.vx * dt
+      p.sp.position.y += p.vy * dt
+      p.sp.position.z += p.vz * dt
+      p.sp.scale.setScalar(p.size * (1 + k * 2.1))
+      p.sp.material.opacity = (1 - k) * 0.55
+    }
+  }
   const rivalMeta = [...f1Models, ...extraBots.map((eb) => eb.model)].map((m, idx) =>
     assignDriver(m.group.name, idx),
   )
@@ -2325,8 +2382,43 @@ async function init() {
         hero.red.color.setHex(0xff144a)
         if (launchCharge < 0.05) warning = ''
       }
+      // Pre-race AI grid burnouts: rear tyres spin, rear strobes flash, white smoke rises!
+      if (mode === 0 && !onlineRace) {
+        const isF1Grid = isFormulaId(fleet[selected].id)
+        const doEmit = (burnoutSpawn -= fixed) <= 0
+        if (doEmit) burnoutSpawn = 0.075
+        const burnCar = (
+          vis: { group: T.Group; wheels: T.Object3D[]; rearLight?: (on: boolean, brightness?: number) => void },
+          idx: number,
+        ) => {
+          const rev = 0.45 + 0.55 * Math.max(0, Math.sin(clock * 2.8 + idx * 1.45))
+          for (let wi = 2; wi < vis.wheels.length; wi++) {
+            vis.wheels[wi].rotation.x -= fixed * (16 + 24 * rev)
+          }
+          if (typeof vis.rearLight === 'function') {
+            vis.rearLight(Math.floor((clock + idx * 0.17) * 9) % 2 === 0, 1.1)
+          }
+          if (doEmit && rev > 0.52) {
+            const pos = vis.group.position
+            const distSq = pos.distanceToSquared(hero.group.position)
+            if (distSq < 3600) {
+              emitAiSmoke(pos.x, pos.y, pos.z, vis.group.rotation.y, idx % 2 ? -0.82 : 0.82)
+            }
+          }
+        }
+        for (let i = 0; i < Math.min(4, aiCount); i++) {
+          if (bots[i].model.group.visible) burnCar(bots[i].model, i)
+        }
+        extraBots.forEach((eb, k) => {
+          if (!eb.active) return
+          const vis = isF1Grid ? eb.model : extraSportModels[k]
+          burnCar(vis, 4 + k)
+        })
+        tickAiSmoke(fixed)
+      }
       return
     }
+    tickAiSmoke(fixed)
     if (before > 0 && clock >= 0) {
       if (launchCharge >= 0.4) {
         launchBoost = 1.65 * launchCharge
