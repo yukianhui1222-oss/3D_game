@@ -2889,7 +2889,10 @@ async function init() {
       const fmtS = (v: number | null) => (v === null ? '—' : v.toFixed(2))
       const splits = snap.sectorTimes.map((v, i) => v ?? snap.lastSectors[i])
       const gridTag = snap.gridPosition && clock < 0 ? '  ·  P' + snap.gridPosition : ''
-      text('f1Phase', (snap.phase === 'qualifying' ? 'QUALIFYING' : 'LAP ' + snap.lap) + gridTag)
+      text(
+        'f1Phase',
+        (snap.phase === 'qualifying' ? 'QUALIFYING' : 'LAP ' + snap.lap + ' / ' + lapCount) + gridTag,
+      )
       text('f1LapTime', time(snap.lapTime))
       show('f1Invalid', !snap.valid)
       text('f1S1', fmtS(splits[0]))
@@ -2907,7 +2910,8 @@ async function init() {
         $('f1Drs').classList.toggle('open', snap.drs === 'open')
         if (snap.drs === 'open') radioSpeak('drs', lang, sound, audio, 12000)
       }
-      if (snap.lap === lapCount && snap.phase === 'race') radioSpeak('finalLap', lang, sound, audio, 60000)
+      if (lapCount > 1 && snap.lap === lapCount && snap.phase === 'race')
+        radioSpeak('finalLap', lang, sound, audio, 60000)
       show('f1Draft', true)
       $('f1Draft').style.visibility = hasDraft ? 'visible' : 'hidden'
       if (hasDraft) text('f1Draft', 'DRAFT ' + Math.round(snap.draft * 100) + '%')
@@ -3430,7 +3434,8 @@ async function init() {
       show('fpStart', false)
       fpLights.forEach((el) => el.classList.remove('lit', 'go'))
       fpFill.style.transform = 'scaleX(0)'
-      text('fpStatus', 'PREPARING 2026 GRID…')
+      text('fpStatus', lang === 'zh' ? '正在准备 2026 车阵…' : 'PREPARING 2026 GRID…')
+      text('fpStart', lang === 'zh' ? '点击开始' : 'CLICK TO START')
       show('skipFilm', false)
       show('filmPreload', true)
       preloadEl.classList.add('on')
@@ -3603,8 +3608,13 @@ async function init() {
         text(
           'fpStatus',
           loadedTeams >= totalTeams
-            ? 'ALL 2026 CARS READY'
-            : 'LOADING 2026 GRID  ·  ' + loadedTeams + ' / ' + totalTeams,
+            ? lang === 'zh'
+              ? '全部 2026 赛车已就绪'
+              : 'ALL 2026 CARS READY'
+            : (lang === 'zh' ? '正在加载 2026 车阵  ·  ' : 'LOADING 2026 GRID  ·  ') +
+              loadedTeams +
+              ' / ' +
+              totalTeams,
         )
         const minLightsDone = lightsTime >= 3.0
         const readyToLaunch = (loadedTeams >= totalTeams && minLightsDone) || lightsTime >= 7.0
@@ -3615,7 +3625,8 @@ async function init() {
             el.classList.remove('lit')
             el.classList.add('go')
           })
-          text('fpStatus', 'READY  ·  ALL 2026 CARS LOADED')
+          text('fpStatus', lang === 'zh' ? '准备就绪  ·  全部 2026 赛车已加载' : 'READY  ·  ALL 2026 CARS LOADED')
+          text('fpStart', lang === 'zh' ? '点击开始' : 'CLICK TO START')
           warmupShowcaseGPU()
           show('fpStart', true)
         }
