@@ -114,6 +114,53 @@ export function testF1Collision(
   }
 }
 
+const f1PaceCache = new Map<string, { spacing: number; count: number; limits: Float32Array }>()
+
+/**
+ * Compute a realistic 2026 Formula 1 speed & late-braking profile along any circuit:
+ * ~3.0G lateral cornering grip, ~3.9G carbon-ceramic braking, 340–365 km/h straights.
+ * Cached per circuit so per-frame lookup is O(1).
+ */
+export function f1Pace(course: Circuit, d: number, driverRank: number): number {
+  const len = course.length
+  let entry = f1PaceCache.get(course.id)
+  if (!entry) {
+    const spacing = 4
+    const count = Math.max(40, Math.round(len / spacing))
+    const step = len / count
+    const angles = new Float32Array(count)
+    for (let i = 0; i < count; i++) angles[i] = course.yaw(i * step)
+    const reach = Math.max(2, Math.round(11 / step))
+    const limits = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      const a0 = angles[(i + count - reach) % count]
+      const a1 = angles[(i + reach) % count]
+      const da = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)))
+      const curve = da / (2 * reach * step)
+      // Real F1 lateral grip: hairpins ~30 m/s (108 km/h), sweepers ~76 m/s (274 km/h), straights ~98 m/s (353 km/h).
+      limits[i] = clamp(Math.sqrt(31 / Math.max(0.001, curve)), 28, 98)
+    }
+    // Backwards late-braking propagation (38 m/s² carbon brakes).
+    for (let j = count * 2 - 1; j >= 0; j--) {
+      const i = j % count
+      const next = limits[(i + 1) % count]
+      limits[i] = Math.min(limits[i], Math.sqrt(next * next + 2 * 38 * step))
+    }
+    // Smooth 3-sample corner exit blend so AI rolls onto throttle early and naturally.
+    const smooth = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      smooth[i] = (limits[(i + count - 1) % count] + limits[i] * 2 + limits[(i + 1) % count]) * 0.25
+    }
+    entry = { spacing: step, count, limits: smooth }
+    f1PaceCache.set(course.id, entry)
+  }
+  const wrapped = ((d % len) + len) % len
+  const idx = Math.floor(wrapped / entry.spacing) % entry.count
+  // Realistic F1 field spread (top runners 1.00x, midfield ~0.95x, backmarkers ~0.90x).
+  const skill = 1.0 - clamp(driverRank, 0, 18) * 0.0055
+  return entry.limits[idx] * skill
+}
+
 export type TacticalBot = {
   d: number
   side: number

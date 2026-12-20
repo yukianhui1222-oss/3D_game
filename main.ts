@@ -32,7 +32,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
-import { computeBotTactics, testF1Collision, type TrafficSnap } from './collision.ts'
+import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import {
@@ -2317,6 +2317,36 @@ async function init() {
     else {
       bots.forEach((_, i) => tickBot(i))
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
+      // Upgrade top-4 F1 rivals to the real 2026 F1 cornering/braking/exit profile
+      // (race.ts uses legacy 1.4G Corolla limits which made them crawl out of every corner).
+      if (isF1Grid && mode === 0 && !raceControl.qualifying) {
+        const wetGrip = Math.sqrt(gripFactor(sky.wet))
+        const wetBrake = brakingFactor(sky.wet)
+        for (let i = 0; i < Math.min(4, aiCount); i++) {
+          const bot = bots[i]
+          if (!bot.model.group.visible) continue
+          const grade = course.profile.grade(bot.d)
+          const gravity = (9.81 * grade) / Math.hypot(1, grade)
+          const targetF1 = (f1Pace(course, bot.d, i) - gravity * 1.4) * wetGrip
+          // Don't accelerate into a car immediately ahead.
+          let blockedAhead = false
+          for (let j = 0; j < Math.min(4, aiCount); j++) {
+            if (j === i || !bots[j].model.group.visible) continue
+            const g = course.delta(bots[j].d, bot.d)
+            if (g > 0 && g < 10 && Math.abs(bots[j].side - bot.side) < 3.0) {
+              blockedAhead = true
+              break
+            }
+          }
+          if (!blockedAhead) {
+            bot.pace += clamp(
+              targetF1 - bot.pace,
+              -(42 * wetBrake + gravity) * fixed,
+              (42 - gravity) * fixed,
+            )
+          }
+        }
+      }
       // Build full 20-car traffic snapshot so every AI sees the player and every rival.
       const pRoad = inCity() ? null : course.near(p.x, p.z, progress.distance)
       const trafficList: TrafficSnap[] = []
@@ -2339,20 +2369,17 @@ async function init() {
         if (!eb.active) return
         const grade = course.profile.grade(eb.d)
         const gravity = (9.81 * grade) / Math.hypot(1, grade)
-        const paceMult = isF1Grid ? 1.28 + (k % 5) * 0.045 : 1.12 + (k % 5) * 0.032
-        const bendNow = Math.abs(Math.sin(course.yaw(eb.d + 16) - course.yaw(eb.d)))
-        const bendNext = Math.abs(Math.sin(course.yaw(eb.d + 46) - course.yaw(eb.d + 16)))
-        const exitingCorner = bendNext < bendNow * 0.85 || bendNext < 0.14
-        let desired =
-          course.pace(eb.d, k % 4) * paceMult * (exitingCorner && isF1Grid ? 1.09 : 1) * (event ? paceFor(round) : 1) -
-          gravity * 1.5
+        const wetGrip = Math.sqrt(gripFactor(sky.wet))
+        let desired = isF1Grid
+          ? (f1Pace(course, eb.d, 4 + k) - gravity * 1.4) * (event ? paceFor(round) : 1)
+          : course.pace(eb.d, k % 4) * (1.12 + (k % 5) * 0.032) * (event ? paceFor(round) : 1) - gravity * 1.5
         const selfTIdx = trafficRefs.findIndex((r) => r.kind === 'extra' && r.idx === k)
         const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, sky.wet)
         if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
         eb.pace += clamp(
-          desired * Math.sqrt(gripFactor(sky.wet)) - eb.pace,
-          -((isF1Grid ? 42 : 26) * brakingFactor(sky.wet) + gravity) * fixed,
-          ((isF1Grid ? (exitingCorner ? 42 : 34) : 22) - gravity) * fixed,
+          desired * wetGrip - eb.pace,
+          -((isF1Grid ? 44 : 26) * brakingFactor(sky.wet) + gravity) * fixed,
+          ((isF1Grid ? 44 : 22) - gravity) * fixed,
         )
         eb.d += eb.pace * fixed
         const vis = isF1Grid ? eb.model : extraSportModels[k]
