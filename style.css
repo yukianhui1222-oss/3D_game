@@ -3727,3 +3727,46 @@ footer kbd {
   }
   #picker[open] #stageDesc { display: none !important; }
 }
+
+/* Fix finish blade layer & side-by-side buttons on large screens */
+#overlay.hasBoard section {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  align-content: center !important;
+  justify-content: flex-start !important;
+  column-gap: 12px !important;
+}
+#overlay.hasBoard section::before {
+  z-index: 0 !important;
+}
+#overlay.hasBoard section > * {
+  position: relative;
+  z-index: 1;
+}
+#overlay.hasBoard #tag,
+#overlay.hasBoard #chequered,
+#overlay.hasBoard #title,
+#overlay.hasBoard #finishTime,
+#overlay.hasBoard #finishMetrics,
+#overlay.hasBoard #finishBoard,
+#overlay.hasBoard #receipt {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+#overlay.hasBoard #finishTeam:not([hidden]) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin-right: 100% !important;
+}
+#overlay.hasBoard #again,
+#overlay.hasBoard #home {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+}
