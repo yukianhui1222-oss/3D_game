@@ -3928,13 +3928,14 @@ footer kbd {
   padding: 0 clamp(26px, 2.8vw, 42px) !important;
 }
 
-/* Translucent glass F1 bottom-center dashboard so cockpit & steering wheel show through */
+/* Completely transparent frameless F1 bottom-center dashboard (real steering wheel 100% visible) */
 #f1Dash:not([hidden]) {
-  background: linear-gradient(180deg, rgba(8, 10, 24, 0.38), rgba(10, 12, 28, 0.24)) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  backdrop-filter: blur(6px) !important;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28) !important;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
+  background: transparent !important;
+  border: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 4px rgba(0, 0, 0, 0.9);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
 }
 
 /* Larger, clearer PAUSED menu UI */
