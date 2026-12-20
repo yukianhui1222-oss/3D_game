@@ -2319,11 +2319,39 @@ async function init() {
   function drawLensRain(rain: number, kmh: number) {
     const w = lensCanvas.width,
       h = lensCanvas.height
-    if (rain < 0.06 || state !== 'drive') {
+    const drsFast = state === 'drive' && isFormulaId(fleet[selected].id) && (kmh > 265 || raceControl.snapshot().drs === 'open')
+    if ((rain < 0.06 && !drsFast) || state !== 'drive') {
       lensCtx.clearRect(0, 0, w, h)
       return
     }
     lensCtx.clearRect(0, 0, w, h)
+    // High-speed radial DRS / slipstream wind streaks along screen edges
+    if (drsFast) {
+      const drsOpen = raceControl.snapshot().drs === 'open'
+      const intensity = Math.min(1, (kmh - 260) / 110 + (drsOpen ? 0.35 : 0))
+      const lineCount = Math.round(12 + intensity * 16)
+      const cx = w * 0.5
+      const cy = h * 0.48
+      lensCtx.save()
+      lensCtx.lineCap = 'round'
+      const tick = performance.now() * 0.008
+      for (let i = 0; i < lineCount; i++) {
+        const ang = (i / lineCount) * Math.PI * 2 + Math.sin(i * 7.3) * 0.14
+        const phase = ((tick + i * 0.37) % 1)
+        const r0 = (0.34 + phase * 0.18) * Math.min(w, h) * 0.9
+        const r1 = r0 + (45 + intensity * 95) * (0.6 + phase * 0.6)
+        lensCtx.strokeStyle = drsOpen
+          ? `rgba(62, 255, 158, ${(0.18 + phase * 0.22) * intensity})`
+          : `rgba(210, 240, 255, ${(0.14 + phase * 0.18) * intensity})`
+        lensCtx.lineWidth = 1.4 + intensity * 1.4
+        lensCtx.beginPath()
+        lensCtx.moveTo(cx + Math.cos(ang) * r0 * 1.45, cy + Math.sin(ang) * r0)
+        lensCtx.lineTo(cx + Math.cos(ang) * r1 * 1.45, cy + Math.sin(ang) * r1)
+        lensCtx.stroke()
+      }
+      lensCtx.restore()
+    }
+    if (rain < 0.06) return
     const count = Math.min(rainDrops.length, Math.round(rain * rainDrops.length))
     const drift = 0.002 + (kmh / 350) * 0.012
     for (let i = 0; i < count; i++) {

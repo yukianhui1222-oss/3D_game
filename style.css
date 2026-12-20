@@ -3528,3 +3528,46 @@ footer kbd {
     display: none !important;
   }
 }
+
+/* Pure F1 Grand Prix menu focus (hide non-F1 city modes) */
+#prev,
+#next,
+#ticks {
+  display: none !important;
+}
+
+/* Scrollable 2026 24-GP calendar grid inside animated track picker */
+#picker {
+  max-height: 92vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+#picker #tracks {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)) !important;
+  gap: 9px !important;
+  max-height: clamp(160px, 28vh, 250px) !important;
+  overflow-y: auto !important;
+  padding: 4px 6px 6px 2px !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(51, 245, 255, 0.45) rgba(255, 255, 255, 0.05);
+}
+#picker #tracks::-webkit-scrollbar {
+  width: 6px;
+}
+#picker #tracks::-webkit-scrollbar-thumb {
+  background: rgba(51, 245, 255, 0.45);
+  border-radius: 6px;
+}
+#picker #tracks::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+}
+#picker #tracks button {
+  padding: 9px 8px !important;
+}
+#picker #tracks button canvas.thumb {
+  width: 62px !important;
+  height: 48px !important;
+}
