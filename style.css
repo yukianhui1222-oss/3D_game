@@ -3976,3 +3976,54 @@ footer kbd {
   height: clamp(44px, 5.6vh, 54px) !important;
   font-size: clamp(15px, 1.8vh, 18px) !important;
 }
+
+/* Bigger, crisper typography for F1 timing tower & lap/pit HUD */
+#f1Tower:not([hidden]) {
+  width: 288px !important;
+}
+#f1Tower .twHead {
+  font-size: 12px !important;
+  padding: 7px 12px !important;
+}
+.twRow {
+  grid-template-columns: 32px 4.5px 1fr 22px 74px !important;
+  font-size: 16px !important;
+  padding: 5px 12px 5px 10px !important;
+  gap: 8px !important;
+}
+.twRow .twPos {
+  font-size: 15px !important;
+}
+.twRow .twBar {
+  width: 4px !important;
+  height: 18px !important;
+}
+.twRow .twGap {
+  font-size: 14.5px !important;
+}
+.twTyre {
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 11px !important;
+}
+#f1Hud {
+  width: clamp(304px, 21vw, 388px) !important;
+  padding: 15px 18px !important;
+}
+#f1Hud .f1Top,
+#f1Phase {
+  font-size: 15px !important;
+}
+#f1LapTime {
+  font-size: 24px !important;
+}
+#f1Hud .f1Sectors,
+#f1Hud .f1Meta,
+#f1Hud .f1Sectors span,
+#f1Hud .f1Meta span {
+  font-size: 14.5px !important;
+}
+#f1Hud .f1Pit button {
+  font-size: 13.5px !important;
+  padding: 7px 14px !important;
+}
