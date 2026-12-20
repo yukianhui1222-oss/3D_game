@@ -226,7 +226,7 @@ test('racing lines stay on track, smoothly cross the lap seam and anticipate cor
     const { path, step, at, speeds } = planLine(c)
     let last = c.near(path.at(-1).x, path.at(-1).z).offset
     for (const [i, p] of path.entries()) {
-      const offset = c.near(p.x, p.z).offset
+      const offset = c.near(p.x, p.z, i * step).offset
       assert.ok(Math.abs(offset) < 6.6 && Math.abs(offset - last) < step * 0.36, c.name + ' at ' + i)
       assert.ok(Math.abs(p.y - c.profile.height(i * step)) < 0.01)
       assert.ok(speeds[i] >= 16 && speeds[i] <= 112)

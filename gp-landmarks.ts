@@ -1,8 +1,9 @@
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import type { Box } from './venues.ts'
+import { settings, buildLocation, waterfront } from './calendar-venues.ts'
 
-type Site = {
+export type Site = {
   course: Circuit
   group: T.Group
   ground: (x: number, z: number) => number
@@ -22,6 +23,7 @@ const white = 0xf3f1de,
   ink = 0x1c2837
 // Overlapping basins inside the circuit. Negative values are water.
 export function shore(id: string, x: number, z: number) {
+  if (settings[id]) return waterfront(id, x, z)
   if (id !== 'melbourne') return Infinity
   return (
     Math.min(
@@ -40,7 +42,8 @@ export function shapeLandscape(group: T.Group, course: Circuit) {
   const mesh = group.children.at(-1) as T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>
   const position = mesh.geometry.getAttribute('position')
   const grass =
-    id === 'spielberg' ? 0x58804b : id === 'austin' ? 0x96854d : id === 'interlagos' ? 0x538649 : 0x498461
+    settings[id]?.grass ?? (id === 'spielberg' ? 0x58804b : id === 'austin' ? 0x96854d : id === 'interlagos' ? 0x538649 : 0x498461)
+  const lake = settings[id]?.water
   mesh.material.color.setHex(0xffffff)
   mesh.material.vertexColors = true
   const colors = new Float32Array(position.count * 3),
@@ -49,7 +52,11 @@ export function shapeLandscape(group: T.Group, course: Circuit) {
     const x = position.getX(i),
       z = position.getZ(i)
     const margin = shore(id, x, z)
-    if (margin < 19) {
+    if (lake && margin < 18) {
+      const y = lake[4]
+      const bank = T.MathUtils.lerp(y - 3, y + 1.1, T.MathUtils.smoothstep(margin, -10, 1))
+      position.setY(i, T.MathUtils.lerp(bank, position.getY(i), T.MathUtils.smoothstep(margin, 10, 18)))
+    } else if (margin < 19) {
       // Raise a continuous bank above the water before blending back to terrain.
       // The edge of each water tile stays buried even on the low side of the park.
       const bank = T.MathUtils.lerp(-2.8, 0.52, T.MathUtils.smoothstep(margin, -8, 4))
@@ -61,6 +68,7 @@ export function shapeLandscape(group: T.Group, course: Circuit) {
     tint.toArray(colors, i * 3)
   }
   mesh.geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+  if (lake) mesh.geometry.computeVertexNormals()
   if (id === 'melbourne') {
     mesh.geometry.computeVertexNormals()
     // Clip the water to the basins, including where the surrounding road is below lake level.
@@ -298,7 +306,8 @@ export function landmarks(site: Site) {
     }
   }
   if (park) lakeside(site)
-  const crossings = alpine
+  if (settings[id]) buildLocation(site, skyline, bridge)
+  const crossings = settings[id] ? [] : alpine
     ? [900, 3440]
     : texas
       ? [1980, 3150]
@@ -393,7 +402,7 @@ export function landmarks(site: Site) {
   }
   const trees: [T.Matrix4, number][] = [],
     dummy = new T.Object3D()
-  for (let i = 0; i < course.length * (alpine ? 0.64 : 0.35); i++) {
+  for (let i = 0; i < course.length * (settings[id]?.trees ?? (alpine ? 0.64 : 0.35)); i++) {
     const d = random() * course.length,
       s = random() > 0.5 ? 1 : -1
     if (
@@ -406,7 +415,7 @@ export function landmarks(site: Site) {
     if (!free(x, z, 5) || shore(id, x, z) < 15 || near(x, z).distance < 24) continue
     if (texas && x > -466 && x < -257 && z > -45 && z < 72) continue
     const y = ground(x, z),
-      h = (texas ? 4 : alpine ? 11 : 8) + random() * (texas ? 6 : 13)
+      h = (texas ? 4 : alpine ? 11 : 8) + random() * (texas ? 6 : settings[id] ? 7 : 13)
     box(V(x, y + 0.27 * h, z), 0.53, 0.7 * h, 0.53, 0x57453a, 0, lit)
     const tint = (
       alpine
@@ -431,6 +440,7 @@ export function landmarks(site: Site) {
       trees.push([dummy.matrix.clone(), tint])
     }
   }
+  if (!trees.length) return
   const grove = new T.InstancedMesh(
     alpine ? new T.ConeGeometry(1, 1, 7) : new T.IcosahedronGeometry(1, 0),
     new T.MeshLambertMaterial({ flatShading: true }),

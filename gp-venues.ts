@@ -2,6 +2,8 @@ import * as T from 'three'
 import type { Circuit } from './race.ts'
 import type { venue } from './venues.ts'
 import { terrain } from './terrain.ts'
+import { calendar } from './calendar.ts'
+import { settings } from './calendar-venues.ts'
 import { zones } from './overtaking.ts'
 import { landmarks, shore, shapeLandscape } from './gp-landmarks.ts'
 
@@ -19,6 +21,14 @@ type Location = {
 }
 
 export const gpLocations: Record<string, Location> = {
+  ...Object.fromEntries(
+    calendar.map(({ id, colors }) => {
+      const { stands, wall, kerb, stripe, apron, verge, sign } = settings[id]
+      const accent = parseInt(colors[0].slice(1), 16)
+      const shirts = [accent, parseInt(colors[1].slice(1), 16), wall[0], 0xf6eded, 0x172c41]
+      return [id, { stands, wall, kerb, stripe, apron, verge, sign, accent, shirts }]
+    }),
+  ),
   spielberg: {
     kerb: '#d82a32',
     stripe: '#faf7eb',
@@ -111,11 +121,23 @@ export const gpLocations: Record<string, Location> = {
   },
 }
 
+export function venueGround(course: Circuit, group: T.Group) {
+  if (course.id !== 'suzuka') return terrain(course, group)
+  // At the crossover pin the terrain below the lower road and let the bridge
+  // span the cutting. Trees and the visible ground use the same height field.
+  const under = course.point(2340)
+  const samples = course.samples.map(p => {
+    const r = Math.hypot(p.x - under.x, p.z - under.z)
+    return r >= 85 ? p : p.clone().setY(Math.min(p.y, 6.65 + 18 * T.MathUtils.smoothstep(r, 47, 85)))
+  })
+  return terrain({ ...course, samples }, group)
+}
+
 export function buildGrandPrix(...[course, group, box, random, canvas]: Parameters<typeof venue>) {
   const { point, yaw, near, id } = course
   const style = gpLocations[id]
   const { accent, shirts } = style
-  const ground = terrain(course, group)
+  const ground = venueGround(course, group)
   shapeLandscape(group, course)
   const white = 0xf3f4ef,
     steel = 0x687584,

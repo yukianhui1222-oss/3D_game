@@ -2,6 +2,8 @@ import { elevation } from './elevation.ts'
 import { CatmullRomCurve3, Vector3, Vector2 } from 'three'
 import { monza, silverstone, spa, bahrain } from './gp-lines.ts'
 import { spielberg, interlagos, melbourne, austin } from './gp-expansion.ts'
+import { calendarLines } from './calendar-lines.ts'
+import { calendar } from './calendar.ts'
 export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 
 const curve = new CatmullRomCurve3(
@@ -177,15 +179,49 @@ function circuit(
     const curvature = Math.sin(yaw(d + 1) - yaw(d - 1)) / 2
     return slope / Math.max(0.55, 1 - offset * curvature)
   }
-  function near(x: number, z: number) {
+  // Pre-index the neighbouring cells too, so the common driving query needs
+  // only one lookup. Beyond a cell's width fall back to the full circuit.
+  const cellSize = 32
+  const buckets = new Map<number, number[]>()
+  const cell = (x: number, z: number) => Math.floor(x / cellSize) + 65536 * Math.floor(z / cellSize)
+  samples.forEach((p, i) => {
+    const key = cell(p.x, p.z)
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const k = key + dx + dz * 65536
+        const bucket = buckets.get(k)
+        if (bucket) bucket.push(i)
+        else buckets.set(k, [i])
+      }
+    }
+  })
+  // Both Suzuka decks share XZ. A progress hint selects the correct road for
+  // a moving car, while scenery queries still see the closest of either deck.
+  function near(x: number, z: number, progress?: number) {
     let min = Infinity,
       idx = 0
-    for (let i = 0; i < count; i++) {
-      const p = samples[i],
-        sq = (p.x - x) ** 2 + (p.z - z) ** 2
-      if (sq < min) {
-        min = sq
-        idx = i
+    const hint = id === 'suzuka' && progress !== undefined ? wrap(progress) : -1
+    const local = Math.abs(hint - 2340) < 110 || Math.abs(hint - 4711) < 110
+    const nearby = !local && buckets.get(cell(x, z))
+    if (nearby) {
+      for (const i of nearby) {
+        const p = samples[i], sq = (p.x - x) ** 2 + (p.z - z) ** 2
+        if (sq < min) {
+          min = sq
+          idx = i
+        }
+      }
+    }
+    if (min >= cellSize ** 2) {
+      const first = local ? Math.floor((hint - 80) / spacing) : 0
+      const end = local ? Math.ceil((hint + 80) / spacing) : count
+      min = Infinity
+      for (let i = first; i < end; i++) {
+        const p = samples[i], sq = (p.x - x) ** 2 + (p.z - z) ** 2
+        if (sq < min) {
+          min = sq
+          idx = i
+        }
       }
     }
     let angle = angles[idx],
@@ -212,8 +248,18 @@ function circuit(
       distance: Math.sqrt(min),
     }
   }
+  // Static barriers away from the bridge accept both layers. Dynamic cars
+  // change layer well before the approach so there is no gap at the join.
+  function collisionGroups(d: number, barrier = false) {
+    if (id !== 'suzuka') return 0x00030003
+    const at = wrap(d)
+    const range = barrier ? 65 : 100
+    const mask = Math.abs(at - 4711) < range ? 2 : Math.abs(at - 2340) < range ? 1 : 3
+    return (mask << 16) | mask
+  }
   return {
     id,
+    collisionGroups,
     name,
     style,
     description,
@@ -298,6 +344,9 @@ export const circuits = [
     'Brake uphill at Turn 1 and link the fast Texas esses.',
     ['#ff525f', '#47abff'],
     grandPrix(austin, 5513, 30, 27, 0, 185),
+  ),
+  ...calendar.map(({ id, name, region, description, colors, length, radius, widen, start }) =>
+    circuit(id, name, region, description, colors, grandPrix(calendarLines[id], length, radius, widen, start, 160)),
   ),
 ]
 export type Circuit = (typeof circuits)[number]

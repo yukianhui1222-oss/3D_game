@@ -1,4 +1,5 @@
 import { clamp, type Circuit } from './race.ts'
+import { calendar } from './calendar.ts'
 
 export type Traffic = { d: number; side: number; pace: number }
 type Zone = readonly [detection: number, opening: number, closing: number]
@@ -6,6 +7,7 @@ type Zone = readonly [detection: number, opening: number, closing: number]
 // Arcade zones measured on our splines, in metres from the second-lap line.
 // Leave room for braking before the next turn, including for a boosted car.
 export const zones: Record<string, readonly Zone[]> = {
+  ...Object.fromEntries(calendar.map(c => [c.id, c.drs])),
   bay: [[5, 30, 95]],
   spielberg: [
     [8, 55, 176],

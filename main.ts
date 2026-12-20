@@ -293,9 +293,9 @@ async function init() {
   physics.timestep = fixed
   function createWalls() {
     const barrier = physics.createRigidBody(R.RigidBodyDesc.fixed())
-    for (const p of world.wallPositions)
+    for (const { p, groups } of world.wallPositions)
       physics.createCollider(
-        R.ColliderDesc.ball(1.17).setTranslation(p.x, 0, p.z).setRestitution(0.05),
+        R.ColliderDesc.ball(1.17).setTranslation(p.x, 0, p.z).setRestitution(0.05).setCollisionGroups(groups),
         barrier,
       )
     const blocks = physics.createRigidBody(R.RigidBodyDesc.fixed())
@@ -1056,6 +1056,8 @@ async function init() {
     progress.course = course
     world = buildWorld(scene, course)
     walls = createWalls()
+    for (const car of [body, ...bots.map(bot => bot.b), ...Array.from(remoteModels.values(), rv => rv.b)])
+      car.collider(0).setCollisionGroups(course.collisionGroups(0))
   }
   const picker = $('picker') as HTMLDialogElement
   const picks = circuits.map((c, i) => {
@@ -1485,7 +1487,7 @@ async function init() {
     group.rotateX(pitch)
   }
   function surface(x: number, z: number) {
-    return inCity() || course.id === 'bay' ? 0 : course.near(x, z).height
+    return inCity() || course.id === 'bay' ? 0 : course.near(x, z, progress.distance).height
   }
   function place(d: number) {
     const p = course.point(d)
@@ -1903,13 +1905,14 @@ async function init() {
       )
       bot.d += bot.pace * fixed
       const side = clamp(
-        course.near(hero.group.position.x, hero.group.position.z).offset + (i === 4 ? -2.1 : 2.1),
+        course.near(hero.group.position.x, hero.group.position.z, progress.distance).offset + (i === 4 ? -2.1 : 2.1),
         -9,
         9,
       )
       bot.side += (side - bot.side) * fixed * 3
     }
     const p = course.point(bot.d, bot.side)
+    if (course.id === 'suzuka') bot.b.collider(0).setCollisionGroups(course.collisionGroups(bot.d))
     bot.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
     bot.model.group.position.copy(p)
     const heading = course.yaw(bot.d)
@@ -1954,7 +1957,8 @@ async function init() {
       rv.b.setEnabled(true)
       rv.b.setNextKinematicTranslation({ x: r.x, y: 0, z: r.z })
       rv.model.group.position.set(r.x, r.y, r.z)
-      const road = inCity() ? null : course.near(r.x, r.z)
+      if (course.id === 'suzuka') rv.b.collider(0).setCollisionGroups(course.collisionGroups(r.d))
+      const road = inCity() ? null : course.near(r.x, r.z, r.d)
       pose(rv.model.group, r.yaw, road?.angle ?? r.yaw, road?.grade ?? 0)
       rv.model.steerFront?.(r.steer)
       rv.model.red.color.setHex(r.brake ? 0xff8787 : 0xff144a)
@@ -2106,7 +2110,8 @@ async function init() {
     elapsed += fixed
     if (sky.advance(fixed) && sound) motor?.thunder()
     const p = body.translation(),
-      road = inCity() ? null : course.near(p.x, p.z)
+      road = inCity() ? null : course.near(p.x, p.z, progress.distance)
+    if (course.id === 'suzuka') body.collider(0).setCollisionGroups(course.collisionGroups(progress.distance))
     const servicing = road && raceControl.service(fixed, progress.distance, road.offset, speed)
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     const brake = !servicing && key('brake')
@@ -2190,7 +2195,7 @@ async function init() {
     }
     physics.step()
     const q = body.translation(),
-      n = inCity() ? null : course.near(q.x, q.z)
+      n = inCity() ? null : course.near(q.x, q.z, progress.distance)
     if ((n && Math.abs(n.offset) > 12) || !Number.isFinite(q.x + q.z)) {
       reset()
       return

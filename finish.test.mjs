@@ -95,7 +95,7 @@ for (const c of circuits) {
         const p = position.clone().project(camera)
         assert.ok(p.z > 0 && p.z < 1 && Math.abs(p.x) < 0.6 && Math.abs(p.y) < 0.6)
         assert.ok(aspect < 1 ? p.y > 0.25 : p.x > 0.25)
-        const road = c.near(camera.position.x, camera.position.z)
+        const road = c.near(camera.position.x, camera.position.z, lap.distance)
         assert.ok(Math.abs(road.offset) < 10 && camera.position.y > road.height)
       }
     }

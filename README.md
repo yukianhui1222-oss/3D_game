@@ -1,6 +1,6 @@
 # Neon Rush — Midnight Circuit
 
-A single-player 3D arcade racer with five circuits and a free-roam city. The original arcade cars, towers, road markings and the sky are generated in the browser with Three.js. Rapier handles collisions at a fixed 60 Hz.
+A single-player 3D arcade racer with 25 circuits and a free-roam city. The original arcade cars, towers, road markings and the sky are generated in the browser with Three.js. Rapier handles collisions at a fixed 60 Hz.
 
 ## Play
 
@@ -78,9 +78,25 @@ Choose **Circuit race** or **Hot pursuit**, then open **Track** before pressing 
 | Interlagos | 4.309 km | Downhill Senna S, tight infield and a climbing finish |
 | Albert Park | 5.278 km | Fast lakeside bends and a technical final sector |
 | [Circuit of the Americas](https://www.formula1.com/en/information/united-states-circuit-of-the-americas-austin.5RpZ6us0a3FoaoRxTMpbxI) | 5.513 km | Uphill first corner, fast esses and long back straight |
+| Shanghai | 5.451 km | Unwind the long opening spiral and set up the back straight. |
+| Suzuka | 5.807 km | Link the Esses, duck under the bridge and sweep through 130R. |
+| Jeddah Corniche | 6.174 km | Skim the seawall and brake late at the final hairpin. |
+| Miami | 5.412 km | Thread the stadium chicane before the back straight. |
+| Gilles Villeneuve | 4.361 km | Chase the island hairpin and stay clear of the final wall. |
+| Monaco | 3.337 km | Climb to Casino Square and dive through the harbour tunnel. |
+| Barcelona-Catalunya | 4.657 km | Carry speed around Turn 3 and through the fast final curve. |
+| Hungaroring | 4.381 km | Stay in rhythm through the hillside switchbacks. |
+| Zandvoort | 4.259 km | Ride the dune crests and commit to the last sweeper. |
+| Madring | 5.414 km | Find the right line through La Monumental and the exhibition halls. |
+| Baku City | 6.003 km | Clear the castle section and go flat out along the boulevard. |
+| Marina Bay | 4.927 km | Cross the river and sprint past the illuminated bay. |
+| Hermanos Rodríguez | 4.304 km | Top out on the main straight and enter the stadium. |
+| Las Vegas Strip | 6.201 km | Race past the Sphere into the long, neon-lit Strip. |
+| Lusail | 5.419 km | Keep momentum through the triple right under the floodlights. |
+| Yas Marina | 5.281 km | Use both straights before winding around the marina hotel. |
 | Bay City | 1.816 km | Original waterfront circuit with a mix of turns |
 
-The eight Grand Prix tracks are unofficial arcade adaptations. Monza is the initial selection. The layouts use [circuit coordinates by Tomislav Bacinger](https://github.com/bacinger/f1-circuits) under the [MIT license](circuits-LICENSE.txt). The game widens tight corners and scales each lap to the published length. Hand-shaped height curves use [F1's elevation ranges](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc) and the [Eau Rouge and Raidillon climb](https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs) as references. Heights between landmarks, widths and scenery are approximate. Grade affects speed, vehicle orientation and the chase camera. Collisions stay planar and Bay City stays flat. The numbered boards mark approaches to slow corners. Each circuit has its own records.
+The 24 Grand Prix tracks are unofficial arcade adaptations of the [original 2026 calendar](https://corp.formula1.com/formula-1-and-fia-announce-2026-calendar/). Monza is the initial selection. The layouts use [circuit coordinates by Tomislav Bacinger](https://github.com/bacinger/f1-circuits) under the [MIT license](circuits-LICENSE.txt). The game widens tight corners and scales each lap to the published length. Hand-shaped height curves use [F1's elevation ranges](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc) and the [Eau Rouge and Raidillon climb](https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs) as references. Heights between landmarks, widths and scenery are approximate. Grade affects speed, vehicle orientation and the chase camera. Suzuka uses separate collision layers for the overpass and the road below it. Bay City stays flat. The numbered boards mark approaches to slow corners. Each circuit has its own records.
 
 ## Garage
 
@@ -145,6 +161,10 @@ The venues use original procedural models, with approximate placement and propor
 - Interlagos has a scoring pylon, green and yellow kerbs, spectator bridges and São Paulo towers.
 - Albert Park has a sculpted shoreline, sailboats, catch fences and a city skyline.
 - Austin has a red observation tower, a concert stage and campers along the back straight.
+
+- Shanghai features a glass bridge over the starting straight. Suzuka has a ferris wheel and a two-level crossing.
+- Street courses include the Monaco tunnel, Baku castle walls, a waterfront skyline at Marina Bay and the illuminated sphere in Las Vegas.
+- The remaining venues use local colours, stands, landmarks and trackside details. Tight sections are opened up to fit the arcade cars and barriers.
 
 ## Build and test
 

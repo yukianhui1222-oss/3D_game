@@ -1,3 +1,4 @@
+import { calendar } from './calendar.ts'
 // Distances along our simplified racing lines and heights relative to the grid (metres).
 // The lap ranges and key climbs follow Formula 1's "Highs and lows" (see README).
 // Intermediate heights are authored approximations, with level pit boxes.
@@ -176,6 +177,11 @@ const turns: Record<string, [number, string][]> = {
     [4015, 'Turn 13'],
     [4780, 'Turn 14'],
   ],
+}
+
+for (const track of calendar) {
+  profiles[track.id] = track.profile
+  turns[track.id] = track.turns
 }
 
 export function elevation(id: string, length: number) {

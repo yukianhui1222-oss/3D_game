@@ -468,7 +468,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         depthWrite: false,
         opacity: 0.65,
       })
-  const wallPositions: T.Vector3[] = []
+  const wallPositions: { p: T.Vector3; groups: number }[] = []
   const turns = [-1, 1].map(
     (s) =>
       new T.MeshBasicMaterial({
@@ -505,7 +505,11 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       if (bay && i % 5 === 0) box(at(3.8, 0.008), 0.105, 0.01, 3.6, 0xb9b7db, ang)
       const p = at(12.45, 0.42)
       const pitch = Math.atan(course.laneGrade(d, 12.45 * s))
-      wallPositions.push(p)
+      wallPositions.push({ p, groups: course.collisionGroups(d, true) })
+      if (
+        (id === 'suzuka' && Math.abs(d - 2340) < 46) ||
+        (id === 'monaco' && d > 1490 && d < 1920)
+      ) continue
       if (bay) {
         box(p, 0.65, 0.84, (length / count) * 1.34, 0x18132d, ang, plain, pitch)
         box(at(12.45, 0.86), 0.73, 0.095, (length / count) * 1.34, color, ang, plain, pitch)
@@ -664,6 +668,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     ),
     morning = new T.Color(0xb7ceef),
     night = new T.Color(0x141631)
+  const crossing = id === 'suzuka' ? course.point(4711) : null
   function environment(w: Weather, body: T.Group, clock = 0, ignition?: Ignition) {
     signals?.(clock)
     const { day: light, night: dark, rain: amount, mist, storm } = w.air
@@ -674,7 +679,8 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     u.cloud.value = Math.min(1, amount * 1.65 + mist)
     u.flash.value = w.flash
     u.age.value = w.time
-    const road = !bay && w.wet > 0.01 ? near(p.x, p.z) : null
+    const hint = crossing && p.distanceToSquared(crossing) < 75 ** 2 ? (p.y > 15 ? 4711 : 2340) : undefined
+    const road = !bay && w.wet > 0.01 ? near(p.x, p.z, hint) : null
     pavement.update(w, body, road?.angle ?? 0, road?.grade ?? 0, ignition)
     ambient.intensity = 1.85 + light * 1.7 - dark * 0.36
     fog.color.copy(dusk).lerp(morning, light).lerp(night, dark)

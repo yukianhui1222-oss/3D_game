@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Codex / full calendar** — appended the remaining 16 venues from the original 2026 schedule at indices 9–24, preserving earlier IDs. The existing track selector consumes the same data. Shared racing and world hooks use a lap-distance hint for deck selection and separate colliders at Suzuka. No new controls or UI fields.
+
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
 
 - **Codex / GP expansion** — appended Spielberg, Interlagos, Albert Park and Austin to `circuits` at indices 5–8. The existing picker, network track index and records use the same contract. Shared `world.ts` routes these IDs to `gp-venues.ts` and `gp-landmarks.ts` with the existing countdown callback. No UI or CSS changes required. Use the same build on all multiplayer clients.

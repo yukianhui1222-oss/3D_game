@@ -13,7 +13,7 @@ for (const course of circuits) {
     for (let d = 0; d < length; d += 1.3)
       for (const side of [-11, 0, 11]) {
         const { x, z } = point(d, side),
-          n = near(x, z)
+          n = near(x, z, d)
         assert.ok(Math.abs(delta(n.d, d)) < 0.25)
         assert.ok(Math.abs(n.offset - side) < 0.08)
       }
@@ -26,7 +26,7 @@ for (const course of circuits) {
     for (let tick = 1; tick <= finishTick; tick++) {
       const d = (tick * speed) / hz
       const p = point(d, 5 * Math.sin(d / 55))
-      r.update(near(p.x, p.z).d)
+      r.update(near(p.x, p.z, r.distance).d)
       assert.ok(Math.abs(r.distance - d) < 0.25)
       assert.equal(r.finished, tick === finishTick)
     }
@@ -55,6 +55,9 @@ test('GP layouts have a clear starting grid, distinct turns and braking zones', 
   const lengths = {
     monza: 5793, silverstone: 5891, spa: 7004, bahrain: 5412,
     spielberg: 4318, interlagos: 4309, melbourne: 5278, austin: 5513,
+    shanghai: 5451, suzuka: 5807, jeddah: 6174, miami: 5412, montreal: 4361, monaco: 3337,
+    barcelona: 4657, hungaroring: 4381, zandvoort: 4259, madrid: 5414, baku: 6003, singapore: 4927,
+    mexico: 4304, vegas: 6201, lusail: 5419, yas: 5281,
   }
   for (const c of circuits.slice(1)) {
     assert.equal(c.length, lengths[c.id])
@@ -85,7 +88,7 @@ test('GP layouts have a clear starting grid, distinct turns and braking zones', 
       longest = Math.max(longest, ++straight)
     }
     assert.ok(topPace > 70, c.name)
-    assert.ok(longest >= 450 && changes >= 10, c.name)
+    assert.ok(longest >= (c.id === 'monaco' ? 350 : 450) && changes >= 10, c.name)
   }
 })
 import { Relay, route, extension, relayTime, DriftChain, crosses } from './challenges.ts'
@@ -195,24 +198,27 @@ test('a rail does not snap the heading, and nitro release keeps momentum', () =>
 })
 
 import { Group } from 'three'
-import { terrain } from './terrain.ts'
+import { venueGround } from './gp-venues.ts'
 
 const relief = {
   monza: 12.8, silverstone: 11.3, spa: 102.2, bahrain: 16.9,
   spielberg: 63.3, interlagos: 43, melbourne: 2.6, austin: 30.9,
+  shanghai: 7.4, suzuka: 40.4, jeddah: 5, miami: 8, montreal: 5.2, monaco: 42, barcelona: 29.6,
+  hungaroring: 34.7, zandvoort: 19, madrid: 22, baku: 26.8, singapore: 5.3, mexico: 2.8,
+  vegas: 10, lusail: 6, yas: 10.7,
 }
 for (const c of circuits.slice(1)) {
   test(c.name + ' elevation joins across laps and keeps terrain below both shoulders', () => {
     const { profile, length } = c
     assert.ok(Math.abs(profile.high - profile.low - relief[c.id]) < 1e-6)
     assert.equal(profile.grade(0), 0)
-    const floor = terrain(c, new Group())
+    const floor = venueGround(c, new Group())
     for (let d = -40; d < length; d += 4) {
       assert.ok(Math.abs(profile.height(d + length) - profile.height(d)) < 1e-6)
       assert.ok(Math.abs(profile.grade(d)) < 0.155)
       for (const side of [-13, 0, 13]) {
         const p = c.point(d, side),
-          r = c.near(p.x, p.z)
+          r = c.near(p.x, p.z, d)
         assert.ok(p.y > floor(p.x, p.z), 'terrain at ' + d)
         assert.ok(Math.abs(p.y - r.height) < 0.04, 'road at ' + d)
         assert.ok(Number.isFinite(r.grade))
@@ -247,7 +253,27 @@ import { venue } from './venues.ts'
 import { gpLocations, buildGrandPrix } from './gp-venues.ts'
 import { shore } from './gp-landmarks.ts'
 import { Texture, Vector3, Euler } from 'three'
+test('Suzuka crossing keeps each car on its own deck and ignores the other barriers', () => {
+  const c = circuits.find(c => c.id === 'suzuka')
+  const collides = (a, b) => Boolean((a >>> 16) & b) && Boolean((b >>> 16) & a)
+  for (const [here, other] of [[2340, 4711], [4711, 2340]]) {
+    const p = c.point(here)
+    const otherRoad = c.near(p.x, p.z, other)
+    assert.ok(otherRoad.distance < 2 && Math.abs(otherRoad.height - p.y) > 9)
+    for (let d = here - 110; d <= here + 110; d++) {
+      const car = c.collisionGroups(d)
+      assert.ok(collides(car, c.collisionGroups(d + 2, true)))
+      assert.ok(collides(car, c.collisionGroups(d - 2)))
+      if (Math.abs(here - d) <= 40) {
+        assert.ok(!collides(car, c.collisionGroups(other, true)))
+        assert.ok(!collides(car, c.collisionGroups(other)))
+      }
+    }
+  }
+})
 test('new GP venues retain existing track IDs and keep water clear of the racing surface', () => {
+  assert.equal(circuits.length, 25)
+  assert.equal(new Set(circuits.map(c => c.id)).size, 25)
   assert.deepEqual(circuits.slice(0, 5).map(c => c.id), ['bay', 'bahrain', 'silverstone', 'monza', 'spa'])
   for (const c of circuits.slice(5)) {
     assert.ok(gpLocations[c.id])
@@ -267,7 +293,7 @@ for (const c of circuits.slice(1)) {
       () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
       () => new Texture(),
     )
-    const lamps = g.children.filter((o) => o.geometry.type === 'CircleGeometry')
+    const lamps = g.children.filter((o) => o.geometry.type === 'CircleGeometry' && o.geometry.parameters.radius === 0.45)
     assert.equal(lamps.length, 10)
     for (const [clock, lit] of [
       [-3, 2],
@@ -288,10 +314,16 @@ for (const c of circuits.slice(1)) {
         for (const z of [-d / 2, 0, d / 2]) {
           const v = new Vector3(x, -h / 2, z).applyEuler(orientation).add(p)
           const road = c.near(v.x, v.z)
-          assert.ok(
-            road.distance > 11 || v.y > road.height + 5.95,
-            'clearance at ' + road.d + ' near ' + p.toArray(),
-          )
+          const crossing = c.id === 'suzuka' && Math.abs(road.d - 4711) < 75
+          if (crossing && v.y + h < road.height) {
+            const lower = c.near(v.x, v.z, 2340)
+            assert.ok(lower.distance > 11 || v.y > lower.height + 5.95, 'blocked underpass')
+          } else {
+            assert.ok(
+              road.distance > 11 || v.y > road.height + 5.95,
+              'clearance at ' + road.d + ' near ' + p.toArray(),
+            )
+          }
         }
     }
   })
