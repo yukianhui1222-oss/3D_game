@@ -1010,7 +1010,8 @@ async function init() {
       }
     }
   }
-  void hydrateF1Fleet()
+  // Defer background GLB decoding slightly so opening frame 1 renders cleanly at 60 FPS.
+  setTimeout(() => void hydrateF1Fleet(), 350)
   const extraSportModels = Array.from({ length: 15 }, (_, k) => {
     const rival = ([3, 4, 5] as const)[k % 3]
     const m = supercar(rival, paints[k % 5], env)
@@ -3389,7 +3390,7 @@ async function init() {
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
       const total = openingDur()
-      const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0, 0.9)
+      const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0.28, 1.05)
       const fadeToLogo = T.MathUtils.smoothstep(t, windowEnd - 0.15, windowEnd + 0.4)
       const logoAlpha =
         T.MathUtils.smoothstep(t, windowEnd + 0.3, windowEnd + 0.75) *
@@ -3483,8 +3484,14 @@ async function init() {
     requestAnimationFrame(loop)
   }
   menu()
-  document.body.classList.remove('loading')
+  // Warm up shaders & GPU buffers before revealing the opening shot.
   if (films) beginFilm('opening')
+  try {
+    renderer.compile(scene, camera)
+  } catch {
+    /* Non-fatal if browser defers compilation */
+  }
+  document.body.classList.remove('loading')
   last = performance.now()
   requestAnimationFrame(loop)
 }
