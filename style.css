@@ -3785,7 +3785,7 @@ footer kbd {
   top: 0;
   bottom: 0;
   left: 0;
-  width: min(92vw, 660px);
+  width: min(92vw, clamp(580px, 44vw, 860px));
   z-index: 0;
   background: linear-gradient(115deg, rgba(10, 12, 28, 0.8), rgba(6, 8, 22, 0.56));
   clip-path: polygon(0 0, 100% 0, calc(100% - 92px) 100%, 0 100%);
@@ -3805,7 +3805,7 @@ footer kbd {
   justify-content: flex-start !important;
   column-gap: 12px !important;
   row-gap: 0 !important;
-  width: min(88vw, 560px) !important;
+  width: min(88vw, clamp(500px, 38vw, 720px)) !important;
   height: 100vh !important;
   max-height: 100vh !important;
   padding: clamp(14px, 2.4vh, 36px) clamp(24px, 3vw, 48px) !important;
