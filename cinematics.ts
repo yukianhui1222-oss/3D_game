@@ -51,23 +51,28 @@ export function filmCamera(camera: PerspectiveCamera, film: Film, t: number, mod
   let fov = 45
   if (film === 'opening') {
     if (t < 1.26) {
-      pos.set(0.65 - 0.76 * t, 0.48 + 0.16 * t, -2 - (2.66 + 0.4 * t) * portrait)
-      aim.set(0, 0.68, -1.86)
-      fov = 38
+      // Cut 1: tight low front-wing hero sweep framing the pole car & full 20-car pack behind it.
+      pos.set(0.88 - 1.05 * t, 0.42 + 0.14 * t, -2.05 - (2.85 + 0.42 * t) * portrait)
+      aim.set(0, 0.66, -1.65)
+      fov = 34 + 4 * ease(t, 0, 1.26)
     } else if (t < 2.05) {
+      // Cut 2: ultra-low front-left tyre & suspension skim tracking back toward the sidepods.
       const u = t - 1.26
-      pos.set(-2.53, 0.32 + u * 0.42, -2.38 + u * 1.74)
-      aim.set(-0.94, 0.44, -1.36)
+      pos.set(-2.45 + u * 0.12, 0.28 + u * 0.34, -2.42 + u * 1.95)
+      aim.set(-0.88, 0.45, -1.15)
+      fov = 40 + 8 * ease(t, 1.26, 2.05)
     } else if (t < 3.05) {
+      // Cut 3: wide sweeping rear-3/4 formation shot revealing the entire 2026 F1 grid behind you.
       const u = t - 2.05
-      pos.set(-1.75 + u * 1.52, 1.41 - u * 1.03, 4.24)
-      aim.set(-0.63 + u * 0.55, 1.04 - u * 0.59, 2)
-      fov = 38
+      pos.set(-2.85 + u * 2.15, 1.58 - u * 1.02, 5.4 + u * 1.1)
+      aim.set(0, 0.72, 1.6)
+      fov = 38 + 8 * ease(t, 2.05, 3.05)
     } else {
+      // Cut 4: dramatic trackside low-angle launch flyby with dynamic FOV punch.
       const d = opening(t).travel
-      pos.set(2.74 + (portrait - 1) * 2.6, 0.46, -9.5)
-      aim.set(0, 0.66, -d)
-      fov = 42 + 26 * ease(t, 3.27, 4.16)
+      pos.set(2.85 + (portrait - 1) * 2.6, 0.42, -9.8)
+      aim.set(0, 0.64, -d)
+      fov = 38 + 30 * ease(t, 3.18, 4.18)
     }
   } else if (t < 2.85) {
     // Stay above the centre of the straight, clear of the pit buildings.

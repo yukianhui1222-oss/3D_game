@@ -4042,3 +4042,103 @@ footer kbd {
   min-height: 22px;
   line-height: 1;
 }
+
+/* ── Cinematic 2.39:1 Opening Letterbox & F1 Broadcast Lower-Third ── */
+.filmBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: clamp(44px, 9.2vh, 92px);
+  background: #03050a;
+  z-index: 2;
+  pointer-events: none;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#filmBarTop {
+  top: 0;
+  transform: translateY(-100%);
+  border-bottom: 1px solid rgba(51, 245, 255, 0.14);
+}
+#filmBarBot {
+  bottom: 0;
+  transform: translateY(100%);
+  border-top: 1px solid rgba(51, 245, 255, 0.14);
+}
+body.filming #filmBarTop,
+body.filming #filmBarBot {
+  transform: translateY(0);
+}
+#filmBroadcast {
+  position: fixed;
+  left: clamp(24px, 5vw, 68px);
+  bottom: clamp(68px, 14vh, 134px);
+  z-index: 4;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: skew(-10deg) translateX(-28px);
+  will-change: opacity, transform;
+}
+#filmBroadcast .fbBar {
+  width: 6px;
+  background: #00d2be;
+  box-shadow: 0 0 18px currentColor;
+  flex-shrink: 0;
+}
+#filmBroadcast .fbBody {
+  padding: 12px 26px 12px 18px;
+  background: linear-gradient(90deg, rgba(6, 10, 20, 0.86) 0%, rgba(6, 10, 20, 0.52) 72%, rgba(6, 10, 20, 0) 100%);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+#filmBroadcast .fbKicker {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(11px, 1.05vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: rgba(255, 255, 255, 0.72);
+  text-transform: uppercase;
+  transform: skew(10deg);
+  margin-bottom: 2px;
+}
+#filmBroadcast #fbCarName {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(22px, 3vw, 38px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
+  line-height: 1.08;
+  transform: skew(10deg);
+}
+#filmBroadcast .fbMeta {
+  margin-top: 5px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(12px, 1.15vw, 14px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #33f5ff;
+  text-transform: uppercase;
+  transform: skew(10deg);
+}
+#filmLogo .filmLogoSub {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(12px, 1.4vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+#skipFilm {
+  z-index: 6 !important;
+  bottom: clamp(16px, 2.8vh, 32px) !important;
+}
+#filmProgress {
+  z-index: 6 !important;
+}

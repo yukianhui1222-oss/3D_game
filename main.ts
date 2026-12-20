@@ -3195,9 +3195,26 @@ async function init() {
   const shotCamera = new T.PerspectiveCamera()
   const fade = $('filmFade'),
     logo = $('filmLogo'),
-    caption = $('filmCaption')
+    caption = $('filmCaption'),
+    broadcast = $('filmBroadcast')
   const progressBar = $('filmProgress')
   const wheelAngles: number[] = []
+  const setOpeningPack = (visible: boolean) => {
+    const slots = Math.min(10, f1Models.length + extraBots.length)
+    for (let i = 0; i < slots; i++) {
+      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+      if (!m) continue
+      m.group.visible = visible
+      if (visible) {
+        const d = -10 - i * 6.5
+        const side = i % 2 === 0 ? -3.8 : 3.8
+        const p = course.point(d, side)
+        m.group.position.copy(p)
+        const h = course.yaw(d)
+        pose(m.group, h, h, course.laneGrade(d, side))
+      }
+    }
+  }
   function beginFilm(kind: Film) {
     state = kind
     filmTime = 0
@@ -3209,12 +3226,21 @@ async function init() {
     show('film', true)
     show('filmLogo', kind === 'opening')
     show('filmCaption', kind === 'grid')
+    show('filmBroadcast', kind === 'opening')
     fade.style.opacity = kind === 'opening' ? '1' : '0'
-    caption.style.opacity = logo.style.opacity = '0'
+    caption.style.opacity = logo.style.opacity = broadcast.style.opacity = '0'
     progressBar.style.transform = 'scaleX(0)'
     if (kind === 'opening') {
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
+      const carName = fleet[selected].name
+      const team = f1TeamMeta[carName]
+      text('fbCarName', carName.toUpperCase())
+      text('fbMeta', 'POLE POSITION  ·  ' + course.name.toUpperCase() + '  ·  20-CAR GRID')
+      const bar = $('fbTeamBar')
+      bar.style.background = team?.color ?? '#33f5ff'
+      bar.style.color = team?.color ?? '#33f5ff'
+      setOpeningPack(true)
     } else {
       text(
         'filmLabel',
@@ -3239,6 +3265,7 @@ async function init() {
     motor?.mute()
     last = performance.now()
     if (state === 'opening') {
+      setOpeningPack(false)
       hero.wheels.forEach((wheel, i) => (wheel.rotation.x = wheelAngles[i]))
       menu()
       document.body.classList.add('revealGarage')
@@ -3268,6 +3295,30 @@ async function init() {
           wheelAngles[i] - preview.travel / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
       })
       for (const jet of hero.exhaust) jet.visible = t > 2.3 && t < 2.46
+      // Authentic F1 flashing rear rain/ERS strobe on hero + grid pack during opening revs.
+      const strobe = Math.floor(t * 10) % 2 === 0
+      if ('rearLight' in hero && typeof hero.rearLight === 'function') {
+        hero.rearLight(strobe && t > 0.3, 1.35)
+      }
+      for (let i = 0; i < 10; i++) {
+        const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+        if (m && 'rearLight' in m && typeof m.rearLight === 'function') {
+          m.rearLight(Math.floor((t + i * 0.11) * 9) % 2 === 0, 1.1)
+        }
+      }
+      // Subtle cinema handheld / engine-rev camera shake + launch flyby punch.
+      const flybyProx = t > 3.0 ? Math.exp(-Math.abs(preview.travel - 9.8) * 0.16) : 0
+      const shake = (preview.rev * 0.014 + flybyProx * 0.085) * (t < 4.55 ? 1 : 0)
+      if (shake > 0.001) {
+        camera.position.x += Math.sin(t * 53.7) * shake
+        camera.position.y += Math.cos(t * 67.3) * shake * 0.65
+      }
+      // Animate slanted F1 2026 broadcast lower-third.
+      const bcIn = T.MathUtils.smoothstep(t, 0.35, 0.8)
+      const bcOut = 1 - T.MathUtils.smoothstep(t, 3.85, 4.35)
+      const bc = bcIn * bcOut
+      broadcast.style.opacity = String(bc)
+      broadcast.style.transform = 'skew(-10deg) translateX(' + ((1 - bcIn) * -32 + (1 - bcOut) * 18) + 'px)'
       fade.style.opacity = String(preview.fade)
       logo.style.opacity = String(preview.logo)
       logo.style.transform = 'skew(-11deg) scale(' + (1.06 - preview.logo * 0.06) + ')'
