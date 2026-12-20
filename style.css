@@ -4482,3 +4482,64 @@ body.filming #sound {
 #paints {
   display: none !important;
 }
+
+/* ── FIA Race Control Banner (Track Limits / Black & White Flag / Jump Start +5s) ── */
+#fiaBanner {
+  position: fixed;
+  top: clamp(92px, 14vh, 138px);
+  left: 50%;
+  transform: translateX(-50%) skew(-10deg);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px 8px 10px;
+  border-radius: 6px;
+  background: rgba(10, 12, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  font-family: 'Rajdhani', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+#fiaBanner[hidden] {
+  display: none !important;
+}
+#fiaBanner .fiaTag {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  background: #facc15;
+  color: #090b12;
+  transform: skew(10deg);
+}
+#fiaBanner strong {
+  font-size: clamp(14px, 1.25vw, 18px);
+  font-weight: 800;
+  color: #ffffff;
+  transform: skew(10deg);
+  white-space: nowrap;
+}
+#fiaBanner.bw {
+  border-color: rgba(255, 255, 255, 0.72);
+}
+#fiaBanner.bw .fiaTag {
+  background: linear-gradient(135deg, #ffffff 50%, #11131a 50%);
+  color: #ffffff;
+  text-shadow: 0 0 4px #000;
+  border: 1px solid #fff;
+}
+#fiaBanner.pen {
+  background: rgba(64, 8, 18, 0.9);
+  border-color: rgba(255, 64, 88, 0.8);
+  box-shadow: 0 0 28px rgba(255, 34, 68, 0.45);
+}
+#fiaBanner.pen .fiaTag {
+  background: #ff2244;
+  color: #ffffff;
+}

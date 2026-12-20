@@ -1527,6 +1527,18 @@ async function init() {
   let sessionBestSectors: (number | null)[] = [null, null, null]
   let lastSeenSectors: (number | null)[] = [null, null, null]
   let sectorColorState: ('' | 'sec-purple' | 'sec-green' | 'sec-yellow')[] = ['', '', '']
+  let trackLimitCount = 0
+  let trackLimitCool = 0
+  let jumpStartFlag = false
+  let fiaBannerUntil = 0
+  const showFiaBanner = (kind: 'warn' | 'bw' | 'pen', tagText: string, msgText: string, dur = 2.8) => {
+    const el = $('fiaBanner')
+    el.className = kind
+    text('fiaTag', tagText)
+    text('fiaMsg', msgText)
+    show('fiaBanner', true)
+    fiaBannerUntil = performance.now() + dur * 1000
+  }
   const ribbons = celebration(scene)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let lastView = -1
@@ -1788,6 +1800,11 @@ async function init() {
     pbSectors = [null, null, null]
     lastSeenSectors = [null, null, null]
     sectorColorState = ['', '', '']
+    trackLimitCount = 0
+    trackLimitCool = 0
+    jumpStartFlag = false
+    fiaBannerUntil = 0
+    show('fiaBanner', false)
     // Seed realistic overall fastest sector benchmark from the circuit's F1 pace curve.
     {
       let totalEst = 0
@@ -2381,6 +2398,27 @@ async function init() {
         launchCharge = Math.max(0, launchCharge - fixed * 0.35)
         hero.red.color.setHex(0xff144a)
         if (launchCharge < 0.05) warning = ''
+        // Real Jump Start rule: hitting throttle ALONE (without brake) during 3-2-1 lights creeps forward & adds +5s penalty!
+        if (
+          mode === 0 &&
+          !onlineRace &&
+          clock >= -3 &&
+          clock < -0.15 &&
+          key('throttle') &&
+          !key('brake') &&
+          !jumpStartFlag
+        ) {
+          jumpStartFlag = true
+          penalty += 5
+          body.setLinvel({ x: Math.sin(angle) * 7.5, y: 0, z: -Math.cos(angle) * 7.5 }, true)
+          showFiaBanner(
+            'pen',
+            '+5S',
+            lang === 'zh' ? '抢跑犯规 · 罚时 +5 秒' : 'JUMP START · +5s PENALTY',
+            3.6,
+          )
+          if (sound && audio) chime(audio, [220, 165])
+        }
       }
       // Pre-race AI grid burnouts: rear tyres spin, rear strobes flash, white smoke rises!
       if (mode === 0 && !onlineRace) {
@@ -2720,6 +2758,55 @@ async function init() {
       start()
       accumulator = fixed // The outer loop consumes this step after the grid reset.
       return
+    }
+    // FIA Track Limits rule (mode 0 solo): 3 warnings (3rd = Black & White flag), then +5s penalty each cut.
+    if (trackLimitCool > 0) trackLimitCool = Math.max(0, trackLimitCool - fixed)
+    if (
+      mode === 0 &&
+      !onlineRace &&
+      n &&
+      Math.abs(n.offset) > 8.6 &&
+      speed > 18 &&
+      trackLimitCool <= 0 &&
+      raceControl.snapshot().pitState === 'none'
+    ) {
+      trackLimitCool = 2.8
+      trackLimitCount++
+      if (trackLimitCount <= 2) {
+        showFiaBanner(
+          'warn',
+          trackLimitCount + '/3',
+          lang === 'zh'
+            ? '超出赛道边界 · 警告 ' + trackLimitCount + '/3'
+            : 'TRACK LIMITS · WARNING ' + trackLimitCount + '/3',
+          2.6,
+        )
+      } else if (trackLimitCount === 3) {
+        showFiaBanner(
+          'bw',
+          lang === 'zh' ? '黑白旗' : 'B/W FLAG',
+          lang === 'zh'
+            ? '赛道限制最终警告 (3/3)'
+            : 'BLACK & WHITE FLAG · FINAL WARNING (3/3)',
+          3.2,
+        )
+        if (sound && audio) chime(audio, [330, 260])
+      } else {
+        penalty += 5
+        showFiaBanner(
+          'pen',
+          '+5S',
+          lang === 'zh'
+            ? '超出赛道边界 · 罚时 +5 秒'
+            : 'TRACK LIMITS · +5s PENALTY',
+          3.4,
+        )
+        if (sound && audio) chime(audio, [220, 165])
+      }
+    }
+    if (fiaBannerUntil && performance.now() > fiaBannerUntil) {
+      fiaBannerUntil = 0
+      show('fiaBanner', false)
     }
     speed = Math.hypot(body.linvel().x, body.linvel().z)
     peak = Math.max(peak, Math.round(speed * 3.6))
