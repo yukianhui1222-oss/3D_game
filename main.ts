@@ -1004,7 +1004,10 @@ async function init() {
           if (selected === fleetIdx) hero = model
         }
       }
-      if (added && state === 'menu') shuffleAiF1Grid()
+      if (added && (state === 'menu' || state === 'opening')) {
+        shuffleAiF1Grid()
+        if (state === 'opening') refreshOpeningShowcase()
+      }
     }
   }
   void hydrateF1Fleet()
@@ -3200,23 +3203,63 @@ async function init() {
   const progressBar = $('filmProgress')
   const wheelAngles: number[] = []
   const setOpeningPack = (visible: boolean) => {
-    const slots = Math.min(10, f1Models.length + extraBots.length)
+    const slots = Math.min(19, f1Models.length + extraBots.length)
     for (let i = 0; i < slots; i++) {
       const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
       if (!m) continue
       m.group.visible = visible
-      if (visible) {
-        const d = -10 - i * 6.5
-        const side = i % 2 === 0 ? -3.8 : 3.8
+    }
+  }
+  let lastShowcaseIdx = -1
+  let showcaseList: { group: T.Group; name: string; color: string; tag: string }[] = []
+  let refreshOpeningShowcase = () => {}
+  const buildShowcase = () => {
+    const heroName = fleet[selected].name
+    const heroTeam = f1TeamMeta[heroName]
+    const list: { group: T.Group; name: string; color: string; tag: string }[] = [
+      {
+        group: hero.group,
+        name: heroName.toUpperCase(),
+        color: heroTeam?.color ?? '#33f5ff',
+        tag: 'P1 · POLE · ' + course.name.toUpperCase(),
+      },
+    ]
+    const seen = new Set<string>([heroName])
+    // Guarantee every distinct loaded 2026 F1 team appears once in the showcase.
+    const slots = Math.min(19, f1Models.length + extraBots.length)
+    for (let i = 0; i < slots && list.length < 7; i++) {
+      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+      if (!m) continue
+      const n = m.group.name || ''
+      if (!n || seen.has(n)) continue
+      seen.add(n)
+      const meta = f1TeamMeta[n]
+      list.push({
+        group: m.group,
+        name: n.toUpperCase(),
+        color: meta?.color ?? '#33f5ff',
+        tag: 'P' + (list.length + 1) + ' · 2026 GRID · ' + course.name.toUpperCase(),
+      })
+    }
+    // Position only the distinct showcased rival cars neatly in the staggered grid behind P1.
+    for (let i = 0; i < slots; i++) {
+      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+      if (!m) continue
+      const showIdx = list.findIndex((item) => item.group === m.group)
+      m.group.visible = showIdx > 0
+      if (showIdx > 0) {
+        const d = -10 - (showIdx - 1) * 7.5
+        const side = (showIdx - 1) % 2 === 0 ? -3.8 : 3.8
         const p = course.point(d, side)
         m.group.position.copy(p)
         const h = course.yaw(d)
         pose(m.group, h, h, course.laneGrade(d, side))
       }
     }
+    showcaseList = list
+    lastShowcaseIdx = -1
   }
-  let lastShowcaseIdx = -1
-  let showcaseList: { group: T.Group; name: string; color: string; tag: string }[] = []
+  refreshOpeningShowcase = buildShowcase
   function beginFilm(kind: Film) {
     state = kind
     filmTime = 0
@@ -3236,48 +3279,7 @@ async function init() {
     if (kind === 'opening') {
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
-      setOpeningPack(true)
-      const heroName = fleet[selected].name
-      const heroTeam = f1TeamMeta[heroName]
-      showcaseList = [
-        {
-          group: hero.group,
-          name: heroName.toUpperCase(),
-          color: heroTeam?.color ?? '#33f5ff',
-          tag: 'P1 · POLE · ' + course.name.toUpperCase(),
-        },
-      ]
-      const seen = new Set<string>([heroName])
-      const slots = Math.min(10, f1Models.length + extraBots.length)
-      for (let i = 0; i < slots && showcaseList.length < 7; i++) {
-        const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-        if (!m) continue
-        const n = m.group.name || 'F1 CAR'
-        if (seen.has(n)) continue
-        seen.add(n)
-        const meta = f1TeamMeta[n]
-        showcaseList.push({
-          group: m.group,
-          name: n.toUpperCase(),
-          color: meta?.color ?? '#33f5ff',
-          tag: 'P' + (showcaseList.length + 1) + ' · 2026 GRID · ' + course.name.toUpperCase(),
-        })
-      }
-      // Fallback if only one livery loaded yet: include first 6 grid cars.
-      if (showcaseList.length < 2) {
-        for (let i = 0; i < Math.min(6, slots); i++) {
-          const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-          if (!m) continue
-          const n = m.group.name || fleet[selected].name
-          const meta = f1TeamMeta[n]
-          showcaseList.push({
-            group: m.group,
-            name: n.toUpperCase(),
-            color: meta?.color ?? '#33f5ff',
-            tag: 'P' + (showcaseList.length + 1) + ' · 2026 GRID',
-          })
-        }
-      }
+      buildShowcase()
     } else {
       text(
         'filmLabel',
