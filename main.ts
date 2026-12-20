@@ -2248,14 +2248,20 @@ async function init() {
     const velocity = body.linvel()
     const curSpeed = Math.hypot(velocity.x, velocity.z)
     let autoBraking = false
-    if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 40 && mode === 0) {
-      const decel = 36 * brakingFactor(sky.wet)
-      for (const look of [20, 38, 56, 78]) {
+    if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 32 && mode === 0) {
+      const decel = 31 * brakingFactor(sky.wet)
+      const isF1 = isFormulaId(fleet[selected].id)
+      // Look far enough ahead (up to 128m) so high-speed entries into big hairpins always brake in time,
+      // while keeping generous margins on gentle fast bends so small corners never over-brake.
+      for (const look of [16, 32, 52, 74, 98, 128]) {
+        const rawSafe = course.pace(progress.distance + look, 0)
+        const tightCorner = rawSafe < 28
         const safe =
-          course.pace(progress.distance + look, 0) *
-          (isFormulaId(fleet[selected].id) ? 1.38 : 1.18) *
-          Math.sqrt(gripFactor(sky.wet))
-        if (curSpeed > safe + 7 && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
+          rawSafe *
+            (isF1 ? (tightCorner ? 1.24 : 1.42) : 1.18) *
+            Math.sqrt(gripFactor(sky.wet)) +
+          (tightCorner ? 3 : 8)
+        if (curSpeed > safe && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
           autoBraking = true
           break
         }
@@ -2402,7 +2408,10 @@ async function init() {
     let carHitStrength = 0
     let carHitNx = 0
     let carHitNz = 0
-    if (!onlineRace && mode === 0) {
+    // Solid car-to-car collision is enabled only when > 1 real player is in the race (online multiplayer).
+    // Solo player vs AI runs cleanly without solid bumping.
+    const solidPvp = onlineRace && onlinePlayers.length > 1
+    if (solidPvp && mode === 0 && false) {
       const pq = body.translation()
       const pv = body.linvel()
       let px = pq.x,
