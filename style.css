@@ -3472,3 +3472,59 @@ footer kbd {
 #qualiToggle input {
   margin: 0;
 }
+
+/* Zero-scroll responsive fit for full-height F1 finish blade on short screens */
+#overlay.hasBoard {
+  height: 100vh !important;
+  overflow: hidden !important;
+}
+#overlay.hasBoard section {
+  height: 100vh !important;
+  max-height: 100vh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: clamp(12px, 2.2vh, 34px) 92px clamp(12px, 2.2vh, 34px) clamp(22px, 3.2vw, 48px) !important;
+  gap: 0 !important;
+}
+#overlay.hasBoard #chequered {
+  margin: clamp(4px, 0.8vh, 10px) 0 !important;
+  padding: 4px 10px !important;
+  align-self: flex-start !important;
+}
+#overlay.hasBoard #title {
+  font-size: clamp(40px, 7.6vh, 86px) !important;
+  line-height: 0.96 !important;
+  margin: 0 0 clamp(6px, 1vh, 12px) !important;
+  padding-bottom: clamp(6px, 1vh, 14px) !important;
+}
+#overlay.hasBoard #finishTime {
+  margin: clamp(2px, 0.6vh, 8px) 0 !important;
+}
+#overlay.hasBoard #finishTeam:not([hidden]) {
+  align-self: flex-start !important;
+  margin: 2px 0 clamp(6px, 1vh, 12px) !important;
+}
+#overlay.hasBoard #finishMetrics:not([hidden]) {
+  margin: clamp(4px, 0.8vh, 10px) 0 clamp(6px, 1.2vh, 14px) !important;
+}
+#overlay.hasBoard .fmCard {
+  padding: clamp(6px, 0.9vh, 11px) 12px !important;
+}
+#overlay.hasBoard #finishBoard:not([hidden]) {
+  margin: 0 0 clamp(8px, 1.4vh, 16px) !important;
+  padding: 4px 4px !important;
+}
+#overlay.hasBoard .fbRow {
+  padding: clamp(2px, 0.45vh, 5px) 10px !important;
+  font-size: clamp(11px, 1.6vh, 13px) !important;
+}
+#overlay.hasBoard #again,
+#overlay.hasBoard #home {
+  margin-top: 0 !important;
+  padding: clamp(8px, 1.2vh, 13px) 22px !important;
+}
+@media (max-height: 680px) {
+  #overlay.hasBoard .fbRow:nth-child(n + 7):not(.you) {
+    display: none !important;
+  }
+}
