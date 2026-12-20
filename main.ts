@@ -1792,7 +1792,25 @@ async function init() {
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
       if (isF1Grid && realF1Pool.length > 1) shuffleAiF1Grid()
       const wantAI = mode === 0 && !raceControl.qualifying ? aiCount : 0
-      // Player always starts cleanly inside Grid Box 0 (d=0, side=+3.8) so progress counter stays at 0.
+      const hasQualiGrid =
+        mode === 0 && raceControl.qualifying === false && Boolean(raceControl.snapshot().gridPosition)
+      // Randomize starting grid order across all P1..P20 slots when not using qualifying order.
+      // Player stays anchored at d = 0 (progress counter clean), while AI cars are shuffled ahead (+d) & behind (-d).
+      const totalCars = 1 + wantAI
+      const playerGridPos = hasQualiGrid
+        ? (raceControl.snapshot().gridPosition ?? 1) - 1
+        : Math.floor(Math.random() * totalCars)
+      const aiSlots: number[] = []
+      for (let s = 0; s < totalCars; s++) if (s !== playerGridPos) aiSlots.push(s)
+      if (!hasQualiGrid) {
+        for (let i = aiSlots.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[aiSlots[i], aiSlots[j]] = [aiSlots[j], aiSlots[i]]
+        }
+      }
+      const gridSideFor = (relSlot: number) =>
+        (Math.abs(relSlot) % 2 ? -3.8 : 3.8)
+      // Player sits cleanly inside Grid Box 0 (d=0, side=+3.8) so progress counter starts at 0.
       if (mode === 0 && !inCity()) {
         const gp = course.point(0, 3.8)
         body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
@@ -1808,14 +1826,19 @@ async function init() {
         // Safety/escort cars (i >= 4) are completely disabled in F1 Grand Prix mode (mode === 0).
         model.group.visible = mode === 0 ? i < 4 && i < wantAI : mode === 2 && i >= 4
         b.setEnabled(mode === 2 && i >= 4)
-        const slot = i + 1
-        bot.d = i < 4 ? slot * 8 : -22 - (i - 4) * 11
-        bot.side = i < 4 ? (slot % 2 ? -3.8 : 3.8) : i % 2 ? -3.8 : 3.8
+        if (mode === 0 && i < 4 && i < wantAI && !hasQualiGrid) {
+          const relSlot = playerGridPos - (aiSlots[i] ?? i + 1)
+          bot.d = relSlot * 8
+          bot.side = gridSideFor(relSlot)
+        } else {
+          const slot = i + 1
+          bot.d = i < 4 ? slot * 8 : -22 - (i - 4) * 11
+          bot.side = i < 4 ? (slot % 2 ? -3.8 : 3.8) : i % 2 ? -3.8 : 3.8
+        }
         bot.pace = bot.finish = 0
         bot.sideVel = 0
         bot.yawKick = 0
-        if (i < 4 && raceControl.qualifying === false && raceControl.snapshot().gridPosition)
-          raceControl.placeRival(bot, i)
+        if (i < 4 && hasQualiGrid) raceControl.placeRival(bot, i)
         const p = course.point(bot.d, bot.side)
         model.group.position.copy(p)
         const heading = course.yaw(bot.d)
@@ -1831,9 +1854,9 @@ async function init() {
         eb.model.group.visible = false
         if (!active) return
         const vis = isF1Grid ? eb.model : extraSportModels[k]
-        const slot = k + 5
-        eb.d = slot * 8
-        eb.side = slot % 2 ? -3.8 : 3.8
+        const relSlot = hasQualiGrid ? k + 5 : playerGridPos - (aiSlots[k + 4] ?? k + 5)
+        eb.d = relSlot * 8
+        eb.side = gridSideFor(relSlot)
         eb.pace = 0
         eb.finish = 0
         eb.sideVel = 0
