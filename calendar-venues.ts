@@ -432,10 +432,12 @@ export function buildLocation(
   if (id === 'shanghai') {
     // Elevated hospitality wings and a row of circular parasol roofs.
     for (const z of [94, -105]) {
-      for (const s of [-1, 1]) box(v(s * 27, 17, z), 4, 20, 9, steel, 0, lit)
-      box(v(0, 23, z), 64, 7, 14, 0x285b71, 0, lit)
-      for (const y of [19, 27]) box(v(0, y, z), 69, 1, 17, snow, 0, lit)
-      for (let i = -8; i <= 8; i++) box(v(i * 3.9, 23, z + 7), 0.28, 7, 0.33, steel, 0, lit)
+      // Grounded outer support towers placed cleanly behind the grandstand & pit building
+      // (never floating inside the seats or clipping through the pit canopy).
+      for (const s of [-1, 1]) box(v(s * 46, 13.5, z), 6, 27, 11, steel, 0, lit)
+      box(v(0, 23, z), 96, 7, 14, 0x285b71, 0, lit)
+      for (const y of [19, 27]) box(v(0, y, z), 100, 1, 17, snow, 0, lit)
+      for (let i = -12; i <= 12; i++) box(v(i * 3.9, 23, z + 7), 0.28, 7, 0.33, steel, 0, lit)
     }
     for (let k = 0; k < 9; k++) {
       const p = point(4640 + (k - 4) * 24, -59)
