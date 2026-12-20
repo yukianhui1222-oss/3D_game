@@ -28,6 +28,7 @@ import { racingLine } from './line.ts'
 import { carEffects } from './particles.ts'
 import { controls } from './controls.ts'
 import * as T from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
@@ -1095,9 +1096,53 @@ async function init() {
     pen.fillStyle = 'white'
     pen.fillRect(x - 13, z - 6, 26, 12)
   }
+  let shanghaiGroup: T.Group | null = null
+  let shanghaiLoading = false
+  const syncShanghaiLandmarks = () => {
+    if (shanghaiGroup) {
+      shanghaiGroup.visible = course.id === 'shanghai'
+      return
+    }
+    if (course.id !== 'shanghai' || shanghaiLoading) return
+    shanghaiLoading = true
+    new GLTFLoader().load(
+      './shanghai-landmarks.glb',
+      (gltf) => {
+        const root = new T.Group()
+        root.name = 'ShanghaiRealLandmarks'
+        const raw = gltf.scene
+        // Raw GLB is Z-down; rotate +90° X so (x,y,z) -> (x,-z,y) and towers point +Y upward.
+        raw.rotation.x = Math.PI / 2
+        // Center start/finish banner raw(-107.3, 381.0, 3.4) onto (0, 0, 0) flush with asphalt.
+        raw.position.set(107.3, 3.4, -381.0)
+        // Align main straight vector from raw(-379.2, 98.8) onto game -Z straight.
+        root.rotation.y = Math.PI / 2 + Math.atan2(98.8, -379.2)
+        raw.traverse((obj) => {
+          if (obj instanceof T.Mesh) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+            for (const m of mats) {
+              if (m && 'side' in m) m.side = T.DoubleSide
+            }
+          }
+        })
+        root.add(raw)
+        root.visible = course.id === 'shanghai'
+        scene.add(root)
+        shanghaiGroup = root
+      },
+      undefined,
+      (err) => {
+        shanghaiLoading = false
+        console.warn('Shanghai landmarks failed to load', err)
+      },
+    )
+  }
   function loadCourse() {
     const next = circuits[inCity() ? 0 : choice]
-    if (next === course) return
+    if (next === course) {
+      syncShanghaiLandmarks()
+      return
+    }
     physics.removeRigidBody(walls.barrier)
     physics.removeRigidBody(walls.blocks)
     world.dispose()
@@ -1105,6 +1150,7 @@ async function init() {
     progress.course = course
     world = buildWorld(scene, course)
     walls = createWalls()
+    syncShanghaiLandmarks()
     for (const car of [body, ...bots.map(bot => bot.b), ...Array.from(remoteModels.values(), rv => rv.b)])
       car.collider(0).setCollisionGroups(course.collisionGroups(0))
   }
