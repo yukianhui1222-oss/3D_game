@@ -162,14 +162,14 @@ export function computeBotTactics(
   bot.defendCooldown = Math.max(0, bot.defendCooldown - dt)
   bot.yawKick *= Math.exp(-dt * 5.2)
 
-  // Check if a lane offset is clear of side-by-side cars.
+  // Check if a target lane is safely clear of other cars (generous F1 racing room).
   const isLaneClear = (lane: number) => {
     for (let i = 0; i < allTraffic.length; i++) {
       if (i === selfTrafficIndex) continue
       const o = allTraffic[i]
       const ahead = course.delta(o.d, bot.d)
-      if (ahead < -6.5 || ahead > 14) continue
-      if (Math.abs(lane - o.side) < 2.65) return false
+      if (ahead < -9.5 || ahead > 20) continue
+      if (Math.abs(lane - o.side) < 3.35) return false
     }
     return true
   }
@@ -178,19 +178,27 @@ export function computeBotTactics(
   let leaderGap = 100
   let threat: TrafficSnap | null = null
   let threatGap = -100
+  let blockedLeft = false
+  let blockedRight = false
 
   for (let i = 0; i < allTraffic.length; i++) {
     if (i === selfTrafficIndex) continue
     const o = allTraffic[i]
     const gap = course.delta(o.d, bot.d)
-    // Car ahead blocking our line.
-    if (gap > 0 && gap < leaderGap && gap < 22 && Math.abs(o.side - bot.side) < 2.75) {
+    // Detect side-by-side cars so we ALWAYS leave racing room and never turn into them.
+    if (Math.abs(gap) < 8.5) {
+      const ds = o.side - bot.side
+      if (ds > -4.6 && ds < -0.1) blockedLeft = true
+      if (ds >= 0.1 && ds < 4.6) blockedRight = true
+    }
+    // Car ahead in our lane (look 34m ahead for smooth early planning).
+    if (gap > 0 && gap < leaderGap && gap < 34 && Math.abs(o.side - bot.side) < 3.1) {
       leader = o
       leaderGap = gap
     }
-    // Faster car behind preparing an overtake (within 32m).
+    // Faster car clearly behind preparing an overtake (never defend if already alongside!).
     const closing = o.pace - bot.pace
-    if (gap < -4.2 && gap > -32 && closing > 0.6 && gap > threatGap) {
+    if (gap < -8.5 && gap > -30 && closing > 0.8 && gap > threatGap) {
       threat = o
       threatGap = gap
     }
@@ -200,11 +208,19 @@ export function computeBotTactics(
   let speedCap = Infinity
   let tactic: TacticalBot['tactic'] = 'line'
 
-  if (leader && leaderGap < 18) {
-    // Attempt overtake to the clearer side.
+  if (blockedLeft || blockedRight) {
+    // Hold steady line side-by-side; nudge slightly away only if cramped.
+    target = bot.side + (blockedLeft && !blockedRight ? 0.8 : blockedRight && !blockedLeft ? -0.8 : 0)
+    target = clamp(target, -6.9, 6.9)
+    tactic = 'avoid'
+    if (leader && leaderGap < 11) {
+      speedCap = Math.max(0, leader.pace + (leaderGap - 7.5) * 1.6)
+    }
+  } else if (leader && leaderGap < 28) {
+    // Smoothly pull out early to overtake the slower car ahead.
     const preferLeft = leader.side > 0 ? -1 : 1
-    const first = clamp(leader.side + preferLeft * 3.7, -6.9, 6.9)
-    const second = clamp(leader.side - preferLeft * 3.7, -6.9, 6.9)
+    const first = clamp(leader.side + preferLeft * 4.0, -6.9, 6.9)
+    const second = clamp(leader.side - preferLeft * 4.0, -6.9, 6.9)
     if (isLaneClear(first)) {
       target = first
       tactic = 'attack'
@@ -213,25 +229,24 @@ export function computeBotTactics(
       tactic = 'attack'
     } else {
       tactic = 'avoid'
-      speedCap = Math.max(0, leader.pace + (leaderGap - 5.4) * 2.1)
+      // Smoothly match the leader's speed keeping a clean ~8.5m nose-to-tail gap.
+      speedCap = Math.max(0, leader.pace + (leaderGap - 8.5) * 1.45)
     }
   } else if (threat && (bot.defendHold > 0 || bot.defendCooldown <= 0)) {
-    // Defensive blocking tactic:
-    // If a corner is coming up, claim the inside apex line; on straights, mirror
-    // the attacking car's lateral offset to break the tow / block the passing lane.
+    // Clean FIA-style one-move defense when the car behind is still clearly behind us.
     const coverCorner = Math.abs(bend) > 0.14 || Math.abs(bendAhead) > 0.18
     const desiredBlock = coverCorner
-      ? clamp(apexSign * 4.2, -6.5, 6.5)
-      : clamp(threat.side, -6.4, 6.4)
+      ? clamp(apexSign * 3.8, -6.4, 6.4)
+      : clamp(threat.side, -6.2, 6.2)
     if (isLaneClear(desiredBlock)) {
       target = desiredBlock
       tactic = 'defend'
       if (bot.defendHold <= 0) {
-        bot.defendHold = 1.65
-        bot.defendCooldown = 2.8
+        bot.defendHold = 1.4
+        bot.defendCooldown = 3.2
       }
     }
-  } else if (bot.defendHold > 0) {
+  } else if (bot.defendHold > 0 && isLaneClear(bot.targetSide)) {
     target = bot.targetSide
     tactic = 'defend'
   }
@@ -239,11 +254,11 @@ export function computeBotTactics(
   bot.targetSide = target
   bot.tactic = tactic
 
-  // Smooth steering response toward target lane (realistic F1 lateral grip limit).
+  // Calm, smooth F1 lateral steering (no twitchy snapping or side-chopping).
   const grip = clamp(1 - wet * 0.28, 0.65, 1)
-  const maxLatSpeed = (tactic === 'defend' ? 5.6 : tactic === 'attack' ? 5.8 : 4.2) * grip
-  const desiredLatVel = clamp((target - bot.side) * 3.4, -maxLatSpeed, maxLatSpeed)
-  bot.sideVel += (desiredLatVel - bot.sideVel) * Math.min(1, dt * (tactic === 'defend' ? 8.5 : 6.5))
+  const maxLatSpeed = (tactic === 'defend' ? 4.4 : tactic === 'attack' ? 4.6 : 3.6) * grip
+  const desiredLatVel = clamp((target - bot.side) * 2.8, -maxLatSpeed, maxLatSpeed)
+  bot.sideVel += (desiredLatVel - bot.sideVel) * Math.min(1, dt * 6.0)
   bot.side = clamp(bot.side + bot.sideVel * dt, -7.2, 7.2)
 
   return speedCap

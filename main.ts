@@ -2417,27 +2417,24 @@ async function init() {
             const b = aiSolid[j]
             const gapD = course.delta(a.d, b.d)
             const gapS = a.side - b.side
-            if (Math.abs(gapD) > 5.2 || Math.abs(gapS) > 2.25) continue
-            const overlapS = 2.2 - Math.abs(gapS)
-            const overlapD = 5.0 - Math.abs(gapD)
+            if (Math.abs(gapD) > 6.2 || Math.abs(gapS) > 2.65) continue
+            const overlapS = 2.55 - Math.abs(gapS)
+            const overlapD = 6.0 - Math.abs(gapD)
             if (overlapS > 0 && overlapD > 0) {
-              if (overlapS < overlapD * 0.9) {
+              if (Math.abs(gapS) >= 1.35 || overlapS < overlapD * 0.6) {
+                // Smooth wheel-to-wheel spacing without pinball sideVel/yawKick bouncing.
                 const sDir = Math.sign(gapS) || (i % 2 ? 1 : -1)
-                const push = overlapS * 0.52
-                a.side = clamp(a.side + sDir * push, -7.4, 7.4)
-                b.side = clamp(b.side - sDir * push, -7.4, 7.4)
-                a.sideVel += sDir * 2.2
-                b.sideVel -= sDir * 2.2
-                a.yawKick += sDir * 0.035
-                b.yawKick -= sDir * 0.035
+                const push = Math.min(overlapS * 0.38, 0.16)
+                a.side = clamp(a.side + sDir * push, -7.3, 7.3)
+                b.side = clamp(b.side - sDir * push, -7.3, 7.3)
+                a.sideVel *= 0.65
+                b.sideVel *= 0.65
               } else {
+                // Smooth nose-to-tail speed matching (never slams/launches either AI car).
                 const front = gapD >= 0 ? a : b
                 const back = gapD >= 0 ? b : a
-                const avg = (front.pace + back.pace) * 0.5
-                front.pace = Math.max(front.pace, avg + 0.6)
-                back.pace = Math.min(back.pace, avg - 0.8)
-                back.d -= overlapD * 0.45
-                front.d += overlapD * 0.25
+                back.pace = Math.min(back.pace, Math.max(0, front.pace - 0.35))
+                back.d -= Math.min(overlapD * 0.35, 0.25)
               }
               const pa = course.point(a.d, a.side)
               const pb = course.point(b.d, b.side)
