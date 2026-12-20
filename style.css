@@ -3936,3 +3936,42 @@ footer kbd {
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28) !important;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
 }
+
+/* Larger, clearer PAUSED menu UI */
+#overlay:not(.hasBoard):not(.withMap) section {
+  width: min(92vw, 560px) !important;
+  padding: 28px 34px !important;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
+}
+#overlay:not(.hasBoard):not(.withMap) #tag {
+  font-size: clamp(13px, 1.5vh, 17px) !important;
+  letter-spacing: 0.2em !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #title {
+  font-size: clamp(44px, 7.2vh, 72px) !important;
+  margin: 8px 0 12px !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #detail {
+  font-size: clamp(16px, 2vh, 21px) !important;
+  line-height: 1.55 !important;
+  margin: 0 0 16px !important;
+  color: #edf2ff !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #pauseKeys {
+  width: 100% !important;
+  font-size: clamp(13px, 1.55vh, 16px) !important;
+  padding: 12px 16px !important;
+  margin: 0 0 16px !important;
+  line-height: 1.4 !important;
+  background: rgba(12, 14, 34, 0.68) !important;
+  border: 1px solid rgba(130, 150, 220, 0.35) !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #again {
+  height: clamp(54px, 7vh, 68px) !important;
+  font-size: clamp(18px, 2.2vh, 24px) !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #reset,
+#overlay:not(.hasBoard):not(.withMap) #home {
+  height: clamp(44px, 5.6vh, 54px) !important;
+  font-size: clamp(15px, 1.8vh, 18px) !important;
+}

@@ -99,10 +99,10 @@ function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steer
   const upVec = new T.Vector3(0, 1, 0)
   const updateArms = (turn: number) => {
     wheelPivot.rotation.z = -turn * 0.58
-    root.updateMatrixWorld(true)
-    const rootInv = root.matrixWorld.clone().invert()
+    wheelPivot.updateMatrix()
     for (let i = 0; i < 2; i++) {
-      gripTargets[i].getWorldPosition(tmpHand).applyMatrix4(rootInv)
+      // Pure local-space transform (zero matrixWorld lag, zero clipping through the nose at 380 km/h!)
+      tmpHand.copy(gripTargets[i].position).applyMatrix4(wheelPivot.matrix)
       const { mesh, shoulder } = arms[i]
       tmpDir.subVectors(tmpHand, shoulder)
       const len = tmpDir.length()
@@ -274,7 +274,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   const steerPos = sr
     ? new T.Vector3(
         0,
-        -sr[1] * scale - groundY,
+        -sr[1] * scale - groundY - 0.055,
         -sr[0] * scale - center.z,
       )
     : undefined
