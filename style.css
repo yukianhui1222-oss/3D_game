@@ -3927,3 +3927,12 @@ footer kbd {
   font-size: clamp(16px, 2vh, 22px) !important;
   padding: 0 clamp(26px, 2.8vw, 42px) !important;
 }
+
+/* Translucent glass F1 bottom-center dashboard so cockpit & steering wheel show through */
+#f1Dash:not([hidden]) {
+  background: linear-gradient(180deg, rgba(8, 10, 24, 0.38), rgba(10, 12, 28, 0.24)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  backdrop-filter: blur(6px) !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28) !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
+}
