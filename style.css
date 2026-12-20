@@ -4335,3 +4335,70 @@ body.filming #sound {
 #picker #tracks button > span {
   gap: 4px !important;
 }
+
+/* ── Sleek slanted F1 broadcast transition when returning to Main Menu ── */
+#menuTransition {
+  position: fixed;
+  inset: -4vh -14vw;
+  z-index: 9999;
+  background: linear-gradient(120deg, #040710 0%, #091326 52%, #050811 100%);
+  transform: skew(-14deg) translateX(-115%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+#menuTransition .mtStreak {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 8px;
+  background: linear-gradient(180deg, #ff2244 0%, #33f5ff 100%);
+  box-shadow: 0 0 28px rgba(51, 245, 255, 0.78), 0 0 54px rgba(255, 34, 68, 0.45);
+}
+#menuTransition .mtBrand {
+  transform: skew(14deg);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+#menuTransition .mtBrand small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(12px, 1.3vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 6px;
+}
+#menuTransition .mtBrand strong {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(32px, 5vw, 68px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  text-shadow: 0 0 32px rgba(51, 245, 255, 0.32);
+}
+#menuTransition .mtBrand strong em {
+  font-style: normal;
+  color: #33f5ff;
+  text-shadow: 0 0 26px rgba(51, 245, 255, 0.65);
+}
+#menuTransition.active {
+  opacity: 1;
+  pointer-events: auto;
+  animation: mtSweep 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#menuTransition.active .mtBrand {
+  opacity: 1;
+}
+@keyframes mtSweep {
+  0% { transform: skew(-14deg) translateX(-115%); }
+  38% { transform: skew(-14deg) translateX(0%); }
+  62% { transform: skew(-14deg) translateX(0%); }
+  100% { transform: skew(-14deg) translateX(115%); }
+}

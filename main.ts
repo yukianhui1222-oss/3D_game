@@ -1471,7 +1471,9 @@ async function init() {
   }
   const recordKey = () =>
     ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
-  function menu() {
+  let menuTransBusy = false
+  const menuTransEl = $('menuTransition')
+  function applyMenu() {
     raceControl.clear()
     onlineRace = false
     leaveResults()
@@ -1554,6 +1556,27 @@ async function init() {
     $('tune').title = 'Switch handling: Street, Drift, Turbo'
     camera.fov = 46
     camera.updateProjectionMatrix()
+  }
+  function menu() {
+    const fromRace =
+      state === 'drive' || state === 'paused' || state === 'over' || state === 'finished'
+    if (!fromRace) {
+      applyMenu()
+      return
+    }
+    if (menuTransBusy) return
+    menuTransBusy = true
+    menuTransEl.classList.remove('active')
+    void menuTransEl.offsetWidth
+    menuTransEl.classList.add('active')
+    // Swap scene & UI cleanly while the diagonal curtain covers the screen.
+    setTimeout(() => {
+      applyMenu()
+    }, 360)
+    setTimeout(() => {
+      menuTransEl.classList.remove('active')
+      menuTransBusy = false
+    }, 960)
   }
   paints.forEach((color, i) => {
     const btn = document.createElement('button')
