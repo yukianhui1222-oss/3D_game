@@ -137,14 +137,14 @@ export function f1Pace(course: Circuit, d: number, driverRank: number): number {
       const a1 = angles[(i + reach) % count]
       const da = Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)))
       const curve = da / (2 * reach * step)
-      // Real F1 lateral grip: hairpins ~30 m/s (108 km/h), sweepers ~76 m/s (274 km/h), straights ~98 m/s (353 km/h).
-      limits[i] = clamp(Math.sqrt(31 / Math.max(0.001, curve)), 28, 98)
+      // Balanced competitive 2026 F1 cornering grip: hairpins ~25 m/s (90 km/h), sweepers ~65 m/s (234 km/h), straights ~84 m/s (302 km/h).
+      limits[i] = clamp(Math.sqrt(22.5 / Math.max(0.001, curve)), 24, 84)
     }
-    // Backwards late-braking propagation (38 m/s² carbon brakes).
+    // Backwards braking propagation (28 m/s² carbon brakes).
     for (let j = count * 2 - 1; j >= 0; j--) {
       const i = j % count
       const next = limits[(i + 1) % count]
-      limits[i] = Math.min(limits[i], Math.sqrt(next * next + 2 * 38 * step))
+      limits[i] = Math.min(limits[i], Math.sqrt(next * next + 2 * 28 * step))
     }
     // Smooth 3-sample corner exit blend so AI rolls onto throttle early and naturally.
     const smooth = new Float32Array(count)
@@ -156,8 +156,8 @@ export function f1Pace(course: Circuit, d: number, driverRank: number): number {
   }
   const wrapped = ((d % len) + len) % len
   const idx = Math.floor(wrapped / entry.spacing) % entry.count
-  // Realistic F1 field spread (top runners 1.00x, midfield ~0.95x, backmarkers ~0.90x).
-  const skill = 1.0 - clamp(driverRank, 0, 18) * 0.0055
+  // Competitive field spread (leaders 0.96x, midfield ~0.91x, backmarkers ~0.86x).
+  const skill = 0.96 - clamp(driverRank, 0, 18) * 0.0055
   return entry.limits[idx] * skill
 }
 

@@ -2341,8 +2341,8 @@ async function init() {
           if (!blockedAhead) {
             bot.pace += clamp(
               targetF1 - bot.pace,
-              -(42 * wetBrake + gravity) * fixed,
-              (42 - gravity) * fixed,
+              -(32 * wetBrake + gravity) * fixed,
+              (31 - gravity) * fixed,
             )
           }
         }
@@ -2378,8 +2378,8 @@ async function init() {
         if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
         eb.pace += clamp(
           desired * wetGrip - eb.pace,
-          -((isF1Grid ? 44 : 26) * brakingFactor(sky.wet) + gravity) * fixed,
-          ((isF1Grid ? 44 : 22) - gravity) * fixed,
+          -((isF1Grid ? 32 : 26) * brakingFactor(sky.wet) + gravity) * fixed,
+          ((isF1Grid ? 31 : 22) - gravity) * fixed,
         )
         eb.d += eb.pace * fixed
         const vis = isF1Grid ? eb.model : extraSportModels[k]
