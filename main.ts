@@ -1077,6 +1077,36 @@ async function init() {
     updateAiLabel()
     menu()
   }
+  let lapCount = (() => {
+    try {
+      const raw = localStorage.getItem('nr.laps')
+      if (raw === null) return 2
+      const n = Number(raw)
+      return Number.isFinite(n) ? clamp(Math.round(n), 1, 20) : 2
+    } catch {
+      return 2
+    }
+  })()
+  const syncLapConfig = () => {
+    progress.laps = lapCount
+    raceControl.setLaps(lapCount)
+    text('lapValue', String(lapCount))
+    ;($('lapMinus') as HTMLButtonElement).disabled = lapCount <= 1
+    ;($('lapPlus') as HTMLButtonElement).disabled = lapCount >= 20
+  }
+  syncLapConfig()
+  $('lapMinus').onclick = () => {
+    lapCount = Math.max(1, lapCount - 1)
+    set('laps', lapCount)
+    syncLapConfig()
+    menu()
+  }
+  $('lapPlus').onclick = () => {
+    lapCount = Math.min(20, lapCount + 1)
+    set('laps', lapCount)
+    syncLapConfig()
+    menu()
+  }
   const map = $('map') as HTMLCanvasElement,
     ctx = map.getContext('2d')!
   const outlines = circuits.map((c) => {
@@ -1482,6 +1512,8 @@ async function init() {
     show('selectTrack', !inCity())
     show('qualiToggle', mode === 0)
     show('aiControl', mode === 0)
+    show('lapControl', mode === 0)
+    text('lapLabel', lang === 'zh' ? '圈数' : 'Laps')
     text('trackName', course.name)
     text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(3) + ' KM')
     text('location', course.name.toUpperCase())
@@ -1541,7 +1573,7 @@ async function init() {
     text(
       'sub',
       [
-        '2 LAPS · ' + aiCount + ' RIVALS',
+        lapCount + (lapCount === 1 ? ' LAP · ' : ' LAPS · ') + aiCount + ' RIVALS',
         'CITY · 8 SPEED TRAPS',
         '2 PATROLS · SURVIVE 60s',
         '8 GATES · BEAT THE CLOCK',
@@ -1958,7 +1990,7 @@ async function init() {
       dialog(
         'PAUSED',
         [
-          'Two laps · Reset adds 3s',
+          lapCount + (lapCount === 1 ? ' lap' : ' laps') + ' · Reset adds 3s',
           event?.[1] === 'drift'
             ? 'Straighten for 1.35s to bank a chain.'
             : 'Gold marks unvisited traps. Pink marks your car.',
@@ -2312,6 +2344,7 @@ async function init() {
         sky.wet,
         event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.34 : 1.18,
         throttle && !brake && !key('drift') && aligned > 0.96,
+        lapCount,
       )
     }
     const pop = box.tick(fixed, forward, throttle, boosted, handling.wheelspin)
@@ -2874,13 +2907,13 @@ async function init() {
         $('f1Drs').classList.toggle('open', snap.drs === 'open')
         if (snap.drs === 'open') radioSpeak('drs', lang, sound, audio, 12000)
       }
-      if (snap.lap === 2 && snap.phase === 'race') radioSpeak('finalLap', lang, sound, audio, 60000)
+      if (snap.lap === lapCount && snap.phase === 'race') radioSpeak('finalLap', lang, sound, audio, 60000)
       show('f1Draft', true)
       $('f1Draft').style.visibility = hasDraft ? 'visible' : 'hidden'
       if (hasDraft) text('f1Draft', 'DRAFT ' + Math.round(snap.draft * 100) + '%')
       const pitBusy = snap.pitState !== 'none'
-      show('pitSoft', !pitBusy && snap.phase === 'race' && snap.lap === 1)
-      show('pitWet', !pitBusy && snap.phase === 'race' && snap.lap === 1)
+      show('pitSoft', !pitBusy && snap.phase === 'race' && snap.lap < lapCount)
+      show('pitWet', !pitBusy && snap.phase === 'race' && snap.lap < lapCount)
       show('pitCancel', snap.pitState === 'requested' || snap.pitState === 'entry')
       show('f1PitState', pitBusy)
       text(
@@ -2970,7 +3003,9 @@ async function init() {
           (onlineRace ? onlinePlayers.length : 1 + aiCount) +
           '    LAP  ' +
           progress.lap +
-          ' / 2\n' +
+          ' / ' +
+          lapCount +
+          '\n' +
           time(elapsed + penalty)
         : mode === 1
           ? 'FREE DRIVE\n' + (miles / 1000).toFixed(2) + ' KM'

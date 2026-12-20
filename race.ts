@@ -353,8 +353,10 @@ export type Circuit = (typeof circuits)[number]
 
 export class Progress {
   course: Circuit
-  constructor(course = circuits[0]) {
+  laps = 2
+  constructor(course = circuits[0], laps = 2) {
     this.course = course
+    this.laps = clamp(Math.round(laps), 1, 20)
   }
   distance = 0
   high = 0
@@ -365,10 +367,10 @@ export class Progress {
     this.high = Math.max(this.high, this.distance)
   }
   get lap() {
-    return clamp(1 + Math.floor(this.high / this.course.length), 1, 2)
+    return clamp(1 + Math.floor(this.high / this.course.length), 1, this.laps)
   }
   get finished() {
-    return this.high >= 2 * this.course.length
+    return this.high >= this.laps * this.course.length
   }
   get checkpoint() {
     return Math.floor(this.high / 75) * 75

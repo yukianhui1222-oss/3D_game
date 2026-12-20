@@ -66,6 +66,7 @@ export class RivalField {
     wet: number,
     scale: number,
     accelerating = false,
+    totalLaps = 2,
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
@@ -188,8 +189,8 @@ export class RivalField {
     rivals.forEach((car, i) => {
       Object.assign(car, next[i])
       car.d += car.pace * dt
-      if (!car.finish && car.d >= course.length * 2)
-        car.finish = elapsed - (car.d - course.length * 2) / Math.max(car.pace, 1)
+      if (!car.finish && car.d >= course.length * totalLaps)
+        car.finish = elapsed - (car.d - course.length * totalLaps) / Math.max(car.pace, 1)
     })
     return gain
   }

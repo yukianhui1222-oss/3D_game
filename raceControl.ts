@@ -55,6 +55,7 @@ export class RaceControl {
   private key = ''
   private length = 0
   private lap = 1
+  private totalLaps = 2
   private startTime = 0
   private splitTime = 0
   private sector = 0
@@ -73,8 +74,14 @@ export class RaceControl {
   get qualifying() {
     return this.phase === 'qualifying'
   }
+  setLaps(n: number) {
+    this.totalLaps = clamp(Math.round(n), 1, 20)
+  }
+  get laps() {
+    return this.totalLaps
+  }
   get finishTime() {
-    return this.phase === 'finished' && this.lap === 2 ? this.previous[0] : null
+    return this.phase === 'finished' && this.lap === this.totalLaps ? this.previous[0] : null
   }
   requestQualifying(enabled: boolean) {
     this.qualify = enabled
@@ -235,7 +242,7 @@ export class RaceControl {
     }
     this.cancelPit()
     this.pit = 'none'
-    if (this.lap === 2) {
+    if (this.lap >= this.totalLaps) {
       this.previous = end
       this.phase = 'finished'
       return false

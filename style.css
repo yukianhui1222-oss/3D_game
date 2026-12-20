@@ -4406,3 +4406,55 @@ body.filming #sound {
   62% { transform: skew(-14deg) translateX(0%); }
   100% { transform: skew(-14deg) translateX(115%); }
 }
+
+/* Match #lapControl pill identically with #aiControl */
+#lapControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  height: 44px;
+  box-sizing: border-box;
+  background: rgba(12, 18, 34, 0.72);
+  border: 1px solid rgba(51, 245, 255, 0.28);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#lapControl[hidden] {
+  display: none !important;
+}
+#lapControl button {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+#lapControl button:hover:not(:disabled) {
+  background: rgba(51, 245, 255, 0.18);
+  border-color: rgba(51, 245, 255, 0.55);
+}
+#lapControl button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+#lapControl strong {
+  min-width: 24px;
+  text-align: center;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px;
+  color: #33f5ff;
+}
