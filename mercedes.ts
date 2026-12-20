@@ -67,16 +67,76 @@ function buildF1Driver(name: string, env: T.Texture) {
   hans.rotation.set(Math.PI / 2 - 0.18, 0, Math.PI * 0.92)
   hans.position.set(0, 0.545, 0.145)
 
-  // Gloved forearms reaching forward toward the steering wheel
+  // Animated F1 steering wheel + gloved hands gripping the wheel rim
+  const wheelPivot = new T.Group()
+  wheelPivot.name = 'F1_STEER_WHEEL'
+  wheelPivot.position.set(0, 0.455, -0.185)
+  wheelPivot.rotation.x = -0.28
+
+  const rimMat = new T.MeshStandardMaterial({ color: 0x16191f, roughness: 0.45, metalness: 0.35 })
+  const lcdMat = new T.MeshStandardMaterial({
+    color: pal.visor,
+    emissive: pal.stripe,
+    emissiveIntensity: 0.55,
+    roughness: 0.2,
+    metalness: 0.6,
+  })
+  const plate = new T.Mesh(new T.BoxGeometry(0.22, 0.11, 0.022), rimMat)
+  const lcd = new T.Mesh(new T.BoxGeometry(0.11, 0.048, 0.026), lcdMat)
+  lcd.position.set(0, 0.015, 0)
   for (const s of [-1, 1]) {
-    const arm = new T.Mesh(new T.CapsuleGeometry(0.045, 0.34, 6, 10), suitMat)
-    arm.position.set(s * 0.14, 0.46, -0.02)
-    arm.rotation.set(Math.PI / 2 - 0.15, 0, s * 0.18)
-    const glove = new T.Mesh(new T.SphereGeometry(0.048, 10, 8), stripeMat)
-    glove.scale.set(0.95, 0.85, 1.2)
-    glove.position.set(s * 0.105, 0.44, -0.19)
-    root.add(arm, glove)
+    const grip = new T.Mesh(new T.CapsuleGeometry(0.02, 0.095, 5, 8), rimMat)
+    grip.position.set(s * 0.118, 0, 0.008)
+    const dial = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.028, 10), stripeMat)
+    dial.rotation.x = Math.PI / 2
+    dial.position.set(s * 0.052, -0.026, 0.002)
+    wheelPivot.add(grip, dial)
   }
+  const ledColors = [0x22c55e, 0x22c55e, 0xef4444, 0xef4444, 0x3b82f6]
+  ledColors.forEach((c, i) => {
+    const led = new T.Mesh(
+      new T.BoxGeometry(0.014, 0.008, 0.028),
+      new T.MeshBasicMaterial({ color: c }),
+    )
+    led.position.set((i - 2) * 0.022, 0.048, 0)
+    wheelPivot.add(led)
+  })
+  wheelPivot.add(plate, lcd)
+
+  // Left/right gloved hands mounted directly on the steering wheel grips so they rotate with it
+  const gripTargets: T.Object3D[] = []
+  const arms: { mesh: T.Mesh; shoulder: T.Vector3 }[] = []
+  for (const s of [-1, 1]) {
+    const hand = new T.Mesh(new T.SphereGeometry(0.042, 10, 8), stripeMat)
+    hand.scale.set(0.95, 0.85, 1.15)
+    hand.position.set(s * 0.118, 0, 0.022)
+    wheelPivot.add(hand)
+    gripTargets.push(hand)
+
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.042, 1, 6, 10), suitMat)
+    root.add(arm)
+    arms.push({ mesh: arm, shoulder: new T.Vector3(s * 0.16, 0.49, 0.18) })
+  }
+  root.add(wheelPivot)
+
+  const tmpHand = new T.Vector3()
+  const tmpDir = new T.Vector3()
+  const upVec = new T.Vector3(0, 1, 0)
+  const updateArms = (turn: number) => {
+    wheelPivot.rotation.z = -turn * 0.72
+    root.updateMatrixWorld(true)
+    const rootInv = root.matrixWorld.clone().invert()
+    for (let i = 0; i < 2; i++) {
+      gripTargets[i].getWorldPosition(tmpHand).applyMatrix4(rootInv)
+      const { mesh, shoulder } = arms[i]
+      tmpDir.subVectors(tmpHand, shoulder)
+      const len = tmpDir.length()
+      mesh.position.copy(shoulder).addScaledVector(tmpDir, 0.5)
+      mesh.scale.set(1, Math.max(0.08, len - 0.08), 1)
+      mesh.quaternion.setFromUnitVectors(upVec, tmpDir.normalize())
+    }
+  }
+  updateArms(0)
 
   // Sculpted F1 helmet group (turns slightly into corners!)
   const head = new T.Group()
@@ -101,7 +161,7 @@ function buildF1Driver(name: string, env: T.Texture) {
   head.add(shell, stripe, aeroLip, visor, chin)
   root.add(torso, shoulders, hans, head)
   root.position.y = 0.095
-  return { root, head }
+  return { root, head, updateArms }
 }
 
 export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
@@ -259,6 +319,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       for (const p of frontPivots) p.rotation.y = -turn * 0.28
       driver.head.rotation.y = -turn * 0.22
       driver.head.rotation.z = turn * 0.08
+      driver.updateArms(turn)
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
