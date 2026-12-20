@@ -3778,13 +3778,19 @@ async function init() {
       car.position.copy(point)
       const heading = course.yaw(0)
       pose(car, heading, heading, course.profile.grade(0))
-      for (const jet of hero.exhaust) jet.visible = t > 2.3 && t < 2.46
       // Fixed 2.2s per unique car — never jumps backward or repeats a team when new GLBs finish loading.
       const count = Math.max(1, showcaseList.length)
       const windowEnd = count * showcaseBeat
       const idx = Math.min(count - 1, Math.floor(t / showcaseBeat))
       const u = clamp((t - idx * showcaseBeat) / showcaseBeat, 0, 1)
       const smooth = T.MathUtils.smoothstep(u, 0, 1)
+      // Two crisp F1 V6 throttle blips for EVERY showcased car (bark 1 + bigger bark 2).
+      const blip1 =
+        T.MathUtils.smoothstep(u, 0.14, 0.27) * (1 - T.MathUtils.smoothstep(u, 0.29, 0.42))
+      const blip2 =
+        T.MathUtils.smoothstep(u, 0.52, 0.67) * (1 - T.MathUtils.smoothstep(u, 0.70, 0.85))
+      const showcaseRev = t < windowEnd ? clamp(0.1 + blip1 * 0.78 + blip2 * 0.9, 0, 1) : 0
+      const popEdge = (u > 0.27 && u < 0.34) || (u > 0.67 && u < 0.75)
       const entry = showcaseList[idx]
       if (entry) {
         if (idx !== lastShowcaseIdx) {
@@ -3795,9 +3801,13 @@ async function init() {
           bar.style.background = entry.color
           bar.style.color = entry.color
         }
-        // Subtle authentic F1 rear strobe only on the showcased car (lightweight).
+        if (entry.model && 'exhaust' in entry.model) {
+          for (const jet of entry.model.exhaust) jet.visible = t < windowEnd && popEdge
+        }
+        // Subtle authentic F1 rear strobe only on the showcased car (flashes faster during rev blips).
         if (entry.model && 'rearLight' in entry.model && typeof entry.model.rearLight === 'function') {
-          entry.model.rearLight(Math.floor(t * 9) % 2 === 0, 1.35)
+          const hz = showcaseRev > 0.35 ? 14 : 9
+          entry.model.rearLight(Math.floor(t * hz) % 2 === 0, showcaseRev > 0.35 ? 1.55 : 1.2)
         }
         const sideSign = idx % 2 === 0 ? 1 : -1
         const tx = entry.group.position.x
@@ -3811,6 +3821,12 @@ async function init() {
         camera.fov = T.MathUtils.lerp(40, 35, smooth)
         camera.lookAt(tx, ty + 0.58, tz - 0.15)
         camera.updateProjectionMatrix()
+      }
+      if (sound) {
+        motor?.update(box, showcaseRev > 0.25, false, sky, 0, {
+          rev: showcaseRev,
+          distance: 3.8,
+        })
       }
       // Crisp pop-in / fade-out of the big slanted car name card on each cut.
       const cardIn = T.MathUtils.smoothstep(u, 0, 0.16)
@@ -3843,9 +3859,9 @@ async function init() {
         camera.updateProjectionMatrix()
       }
     }
-    if (sound) {
-      const rev = preview?.rev ?? intro.rev
-      motor?.update(box, rev > 0.16, false, sky, preview?.speed ?? 0, {
+    if (sound && !preview) {
+      const rev = intro.rev
+      motor?.update(box, rev > 0.16, false, sky, 0, {
         rev,
         distance: camera.position.distanceTo(car.position),
       })
