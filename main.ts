@@ -928,12 +928,49 @@ async function init() {
   )
   let towerAt = 0
 
+  const shuffleAiF1Grid = () => {
+    if (!realF1Pool.length) return
+    const deck: LoadedF1[] = []
+    while (deck.length < 19) {
+      const batch = [...realF1Pool]
+      for (let i = batch.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[batch[i], batch[j]] = [batch[j], batch[i]]
+      }
+      deck.push(...batch)
+    }
+    usedCodes.clear()
+    for (let target = 0; target < 19; target++) {
+      const cloned = cloneF1(deck[target])
+      if (target < 4) {
+        const prev = f1Models[target]
+        cloned.group.position.copy(prev.group.position)
+        cloned.group.rotation.copy(prev.group.rotation)
+        cloned.group.visible = prev.group.visible
+        scene.remove(prev.group)
+        scene.add(cloned.group)
+        f1Models[target] = cloned
+        if ((bots[target].model as unknown) === prev)
+          bots[target].model = cloned as unknown as (typeof bots)[number]['model']
+      } else {
+        const eb = extraBots[target - 4]
+        const prev = eb.model
+        cloned.group.position.copy(prev.group.position)
+        cloned.group.rotation.copy(prev.group.rotation)
+        cloned.group.visible = prev.group.visible
+        scene.remove(prev.group)
+        scene.add(cloned.group)
+        eb.model = cloned
+      }
+      rivalMeta[target] = assignDriver(cloned.group.name, target)
+    }
+  }
+
   // Lazy-load the remaining F1 GLBs in the background (2 at a time) so the menu opens ~85% faster.
   const remainingF1Ids = Object.keys(f1Loaders)
     .map(Number)
     .filter((id) => !loadedF1Map.has(id))
   const hydrateF1Fleet = async () => {
-    let aiSlot = 0
     for (let i = 0; i < remainingF1Ids.length; i += 2) {
       const batch = remainingF1Ids.slice(i, i + 2)
       const results = await Promise.all(
@@ -946,10 +983,12 @@ async function init() {
           }
         }),
       )
+      let added = false
       for (const { id, model } of results) {
         if (!model) continue
         loadedF1Map.set(id, model)
         realF1Pool.push(model)
+        added = true
         const fleetIdx = fleet.findIndex((s) => s.id === id)
         if (fleetIdx >= 0) {
           const old = cars[fleetIdx]
@@ -963,36 +1002,8 @@ async function init() {
           cars[fleetIdx] = model
           if (selected === fleetIdx) hero = model
         }
-        // Hot-swap a couple of AI rival slots to the newly loaded real F1 car while in menu.
-        if (state === 'menu') {
-          for (let k = 0; k < 3; k++) {
-            const target = aiSlot % 19
-            aiSlot++
-            const cloned = cloneF1(model)
-            if (target < 4) {
-              const prev = f1Models[target]
-              cloned.group.position.copy(prev.group.position)
-              cloned.group.rotation.copy(prev.group.rotation)
-              cloned.group.visible = prev.group.visible
-              scene.remove(prev.group)
-              scene.add(cloned.group)
-              f1Models[target] = cloned
-              if ((bots[target].model as unknown) === prev)
-                bots[target].model = cloned as unknown as (typeof bots)[number]['model']
-            } else {
-              const eb = extraBots[target - 4]
-              const prev = eb.model
-              cloned.group.position.copy(prev.group.position)
-              cloned.group.rotation.copy(prev.group.rotation)
-              cloned.group.visible = prev.group.visible
-              scene.remove(prev.group)
-              scene.add(cloned.group)
-              eb.model = cloned
-            }
-            rivalMeta[target] = assignDriver(cloned.group.name, target)
-          }
-        }
       }
+      if (added && state === 'menu') shuffleAiF1Grid()
     }
   }
   void hydrateF1Fleet()
@@ -1625,6 +1636,7 @@ async function init() {
         rv.b.setEnabled(false)
       }
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
+      if (isF1Grid && realF1Pool.length > 1) shuffleAiF1Grid()
       const wantAI = mode === 0 && !raceControl.qualifying ? aiCount : 0
       // Player always starts cleanly inside Grid Box 0 (d=0, side=+3.8) so progress counter stays at 0.
       if (mode === 0 && !inCity()) {
