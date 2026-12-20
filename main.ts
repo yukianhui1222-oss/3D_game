@@ -43,6 +43,7 @@ import {
   loadR26,
   loadAMR26,
   loadMAC26,
+  loadVF26,
   type LoadedF1,
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
@@ -321,6 +322,7 @@ async function init() {
     10: { load: () => loadR26(env), color: '#e6002b' },
     11: { load: () => loadAMR26(env), color: '#006f62' },
     12: { load: () => loadMAC26(env), color: '#c8d2dc' },
+    13: { load: () => loadVF26(env), color: '#e10600' },
   }
   // F1-only game: default to Mercedes-AMG W17 (id 6) if saved car isn't an F1 car.
   const initialCarId = f1Loaders[savedCarId] ? savedCarId : 6
@@ -415,6 +417,8 @@ async function init() {
       model = await loadAMR26(env).catch(() => formula('#006f62', env))
     } else if (rp.carId === 12) {
       model = await loadMAC26(env).catch(() => formula('#c8d2dc', env))
+    } else if (rp.carId === 13) {
+      model = await loadVF26(env).catch(() => formula('#e10600', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -887,6 +891,7 @@ async function init() {
     'Audi R26': { color: '#e6002b', drivers: ['HUL', 'BOR', 'POU', 'MAL'] },
     'Aston Martin AMR26': { color: '#229971', drivers: ['ALO', 'STR', 'DRU', 'VAN'] },
     'Cadillac MAC-26': { color: '#d0d6e0', drivers: ['PER', 'BOT', 'COL', 'HER'] },
+    'Haas VF-26': { color: '#e10600', drivers: ['OCO', 'BEA', 'MAG', 'FIT'] },
   }
   const fallbackDrivers = [
     'GAS', 'ALB', 'SAI', 'DOO', 'MAG', 'RIC', 'DEV', 'SAR', 'LAT', 'MAZ',
@@ -3510,7 +3515,7 @@ async function init() {
     }
     if (state === 'opening' && introStage === 'lights') {
       lightsTime += Math.min(dt, 0.05)
-      const totalTeams = fleet.length
+      const totalTeams = Object.keys(f1Loaders).length
       const loadedTeams = Math.min(totalTeams, loadedF1Map.size)
       const litCount = Math.min(5, Math.floor(lightsTime / 0.6))
       fpFill.style.transform = 'scaleX(' + clamp(Math.max(loadedTeams / totalTeams, lightsTime / 5.5), 0, 1) + ')'

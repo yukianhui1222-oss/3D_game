@@ -273,6 +273,7 @@ export const prices = {
   10: 32000,
   11: 32000,
   12: 32000,
+  13: 32000,
 }
 export const parts = [
   ['Engine', 'ECU map', 'High-lift cams', 'Forged internals', 1800, 'Acceleration +5% · top speed +3.5%'],

@@ -17,6 +17,7 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Audi R26': { helmet: 0x1a1a1f, suit: 0x18181c, stripe: 0xe6002b, visor: 0xe63946 },
   'Aston Martin AMR26': { helmet: 0x00594f, suit: 0x004a42, stripe: 0xcedc00, visor: 0x12b886 },
   'Cadillac MAC-26': { helmet: 0xd8dde8, suit: 0x151922, stripe: 0xd4af37, visor: 0x2b3a55 },
+  'Haas VF-26': { helmet: 0xf4f5f8, suit: 0x181a1f, stripe: 0xe10600, visor: 0x2b3446 },
 }
 
 function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steerHalfW = 0.125) {
@@ -273,7 +274,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   const sr = steerRaw[name]
   // Re-pivot the real original steering wheel node (if split) onto its true column center
   let realSwPivot: T.Group | null = null
-  const realSwNode = raw.getObjectByName('STEER_WHEEL')
+  const realSwNode = raw.getObjectByName(nodes.steer || 'STEER_WHEEL')
   if (realSwNode) {
     const swBox = new T.Box3().setFromObject(realSwNode)
     if (!swBox.isEmpty()) {
@@ -503,6 +504,24 @@ export function loadMAC26(env: T.Texture) {
         ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
+      ],
+    },
+    env,
+  )
+}
+
+export function loadVF26(env: T.Texture) {
+  return loadF1Glb(
+    './vf26.glb',
+    'Haas VF-26',
+    {
+      steer: 'STEER_HR_211',
+      drs: [],
+      wheels: [
+        ['WHEEL_LF_60', 'WHEEL_LF_60', true, 0],
+        ['WHEEL_RF_45', 'WHEEL_RF_45', true, 0],
+        ['WHEEL_LR_117', 'WHEEL_LR_117', false, 0],
+        ['WHEEL_RR_96', 'WHEEL_RR_96', false, 0],
       ],
     },
     env,
