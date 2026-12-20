@@ -1004,9 +1004,9 @@ async function init() {
           if (selected === fleetIdx) hero = model
         }
       }
-      if (added && (state === 'menu' || state === 'opening')) {
-        shuffleAiF1Grid()
-        if (state === 'opening') refreshOpeningShowcase()
+      if (added) {
+        if (state === 'menu') shuffleAiF1Grid()
+        else if (state === 'opening') refreshOpeningShowcase()
       }
     }
   }
@@ -3203,63 +3203,76 @@ async function init() {
   const progressBar = $('filmProgress')
   const wheelAngles: number[] = []
   const setOpeningPack = (visible: boolean) => {
-    const slots = Math.min(19, f1Models.length + extraBots.length)
-    for (let i = 0; i < slots; i++) {
-      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-      if (!m) continue
-      m.group.visible = visible
-    }
-  }
-  let lastShowcaseIdx = -1
-  let showcaseList: { group: T.Group; name: string; color: string; tag: string }[] = []
-  let refreshOpeningShowcase = () => {}
-  const buildShowcase = () => {
-    const heroName = fleet[selected].name
-    const heroTeam = f1TeamMeta[heroName]
-    const list: { group: T.Group; name: string; color: string; tag: string }[] = [
-      {
-        group: hero.group,
-        name: heroName.toUpperCase(),
-        color: heroTeam?.color ?? '#33f5ff',
-        tag: 'P1 · POLE · ' + course.name.toUpperCase(),
-      },
-    ]
-    const seen = new Set<string>([heroName])
-    // Guarantee every distinct loaded 2026 F1 team appears once in the showcase.
-    const slots = Math.min(19, f1Models.length + extraBots.length)
-    for (let i = 0; i < slots && list.length < 7; i++) {
-      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-      if (!m) continue
-      const n = m.group.name || ''
-      if (!n || seen.has(n)) continue
-      seen.add(n)
-      const meta = f1TeamMeta[n]
-      list.push({
-        group: m.group,
-        name: n.toUpperCase(),
-        color: meta?.color ?? '#33f5ff',
-        tag: 'P' + (list.length + 1) + ' · 2026 GRID · ' + course.name.toUpperCase(),
-      })
-    }
-    // Position only the distinct showcased rival cars neatly in the staggered grid behind P1.
-    for (let i = 0; i < slots; i++) {
-      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-      if (!m) continue
-      const showIdx = list.findIndex((item) => item.group === m.group)
-      m.group.visible = showIdx > 0
-      if (showIdx > 0) {
-        const d = -10 - (showIdx - 1) * 7.5
-        const side = (showIdx - 1) % 2 === 0 ? -3.8 : 3.8
-        const p = course.point(d, side)
-        m.group.position.copy(p)
-        const h = course.yaw(d)
-        pose(m.group, h, h, course.laneGrade(d, side))
+    if (!visible) {
+      for (const item of showcaseList) {
+        if (item.group !== hero.group) item.group.visible = false
+      }
+      const slots = Math.min(19, f1Models.length + extraBots.length)
+      for (let i = 0; i < slots; i++) {
+        const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+        if (m) m.group.visible = false
       }
     }
-    showcaseList = list
-    lastShowcaseIdx = -1
   }
-  refreshOpeningShowcase = buildShowcase
+  const showcaseBeat = 2.2
+  const showcaseSeen = new Set<number>()
+  let lastShowcaseIdx = -1
+  let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
+  const appendLoadedShowcaseCars = () => {
+    for (let i = 0; i < fleet.length; i++) {
+      const id = fleet[i].id
+      if (showcaseSeen.has(id)) continue
+      const loaded = loadedF1Map.get(id)
+      if (!loaded) continue
+      showcaseSeen.add(id)
+      const name = fleet[i].name
+      const meta = f1TeamMeta[name]
+      const slot = showcaseList.length
+      if (slot > 0) {
+        const d = -10 - (slot - 1) * 7.5
+        const side = (slot - 1) % 2 === 0 ? -3.8 : 3.8
+        const p = course.point(d, side)
+        loaded.group.position.copy(p)
+        const h = course.yaw(d)
+        pose(loaded.group, h, h, course.laneGrade(d, side))
+        loaded.group.visible = true
+      }
+      showcaseList.push({
+        group: loaded.group,
+        model: loaded,
+        name: name.toUpperCase(),
+        color: meta?.color ?? '#33f5ff',
+        tag:
+          slot === 0
+            ? 'P1 · POLE · ' + course.name.toUpperCase()
+            : 'P' + (slot + 1) + ' · 2026 GRID · ' + course.name.toUpperCase(),
+      })
+    }
+  }
+  let refreshOpeningShowcase = appendLoadedShowcaseCars
+  const buildShowcase = () => {
+    // Hide all AI clones so opening only renders the 7 unique real F1 models (zero stutter).
+    const slots = Math.min(19, f1Models.length + extraBots.length)
+    for (let i = 0; i < slots; i++) {
+      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+      if (m) m.group.visible = false
+    }
+    showcaseList = []
+    showcaseSeen.clear()
+    lastShowcaseIdx = -1
+    const heroSpec = fleet[selected]
+    const heroTeam = f1TeamMeta[heroSpec.name]
+    showcaseSeen.add(heroSpec.id)
+    showcaseList.push({
+      group: hero.group,
+      model: loadedF1Map.get(heroSpec.id) ?? null,
+      name: heroSpec.name.toUpperCase(),
+      color: heroTeam?.color ?? '#33f5ff',
+      tag: 'P1 · POLE · ' + course.name.toUpperCase(),
+    })
+    appendLoadedShowcaseCars()
+  }
+  refreshOpeningShowcase = appendLoadedShowcaseCars
   function beginFilm(kind: Film) {
     state = kind
     filmTime = 0
@@ -3307,6 +3320,7 @@ async function init() {
       setOpeningPack(false)
       hero.wheels.forEach((wheel, i) => (wheel.rotation.x = wheelAngles[i]))
       menu()
+      if (realF1Pool.length > 1) shuffleAiF1Grid()
       document.body.classList.add('revealGarage')
       $('shade').onanimationend = () => document.body.classList.remove('revealGarage')
     } else {
@@ -3316,8 +3330,8 @@ async function init() {
     }
   }
   $('skipFilm').onclick = finishFilm
-  const openingDur = 16
-  const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur : duration[kind])
+  const openingDur = () => Math.max(1, showcaseList.length) * showcaseBeat + 2.2
+  const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
     const car = hero.group
@@ -3327,30 +3341,17 @@ async function init() {
     progressBar.style.transform = 'scaleX(' + t / filmDuration(kind) + ')'
     filmCamera(camera, kind, t, mode)
     if (preview) {
-      // Keep cars posed smoothly on the grid during the diagonal per-car showcase.
+      // Keep hero posed smoothly on pole position during the append-only per-car showcase.
       const point = course.point(0)
       car.position.copy(point)
       const heading = course.yaw(0)
       pose(car, heading, heading, course.profile.grade(0))
       for (const jet of hero.exhaust) jet.visible = t > 2.3 && t < 2.46
-      // Authentic F1 flashing rear rain/ERS strobe on hero + grid pack during opening revs.
-      const strobe = Math.floor(t * 10) % 2 === 0
-      if ('rearLight' in hero && typeof hero.rearLight === 'function') {
-        hero.rearLight(strobe && t > 0.2, 1.35)
-      }
-      for (let i = 0; i < 10; i++) {
-        const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-        if (m && 'rearLight' in m && typeof m.rearLight === 'function') {
-          m.rearLight(Math.floor((t + i * 0.11) * 9) % 2 === 0, 1.1)
-        }
-      }
-      // Smooth diagonal top-down dive shot onto each showcased F1 car (zero camera shake).
-      // Extended ~13.6s window (~1.94s per team) so every livery & name reads smoothly without stutter.
-      const windowEnd = 13.6
+      // Fixed 2.2s per unique car — never jumps backward or repeats a team when new GLBs finish loading.
       const count = Math.max(1, showcaseList.length)
-      const beat = windowEnd / count
-      const idx = Math.min(count - 1, Math.floor(t / beat))
-      const u = clamp((t - idx * beat) / beat, 0, 1)
+      const windowEnd = count * showcaseBeat
+      const idx = Math.min(count - 1, Math.floor(t / showcaseBeat))
+      const u = clamp((t - idx * showcaseBeat) / showcaseBeat, 0, 1)
       const smooth = T.MathUtils.smoothstep(u, 0, 1)
       const entry = showcaseList[idx]
       if (entry) {
@@ -3361,6 +3362,10 @@ async function init() {
           const bar = $('fbTeamBar')
           bar.style.background = entry.color
           bar.style.color = entry.color
+        }
+        // Subtle authentic F1 rear strobe only on the showcased car (lightweight).
+        if (entry.model && 'rearLight' in entry.model && typeof entry.model.rearLight === 'function') {
+          entry.model.rearLight(Math.floor(t * 9) % 2 === 0, 1.35)
         }
         const sideSign = idx % 2 === 0 ? 1 : -1
         const tx = entry.group.position.x
@@ -3383,9 +3388,12 @@ async function init() {
       broadcast.style.opacity = String(bc)
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
+      const total = openingDur()
       const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0, 0.9)
-      const fadeToLogo = T.MathUtils.smoothstep(t, 13.45, 14.0)
-      const logoAlpha = T.MathUtils.smoothstep(t, 13.9, 14.35) * (1 - T.MathUtils.smoothstep(t, 15.5, 15.98))
+      const fadeToLogo = T.MathUtils.smoothstep(t, windowEnd - 0.15, windowEnd + 0.4)
+      const logoAlpha =
+        T.MathUtils.smoothstep(t, windowEnd + 0.3, windowEnd + 0.75) *
+        (1 - T.MathUtils.smoothstep(t, total - 0.55, total - 0.04))
       fade.style.opacity = String(fadeInStart + fadeToLogo)
       logo.style.opacity = String(logoAlpha)
       logo.style.transform = 'skew(-11deg) scale(' + (1.06 - logoAlpha * 0.06) + ')'
