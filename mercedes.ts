@@ -100,7 +100,7 @@ function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steer
   const tmpDir = new T.Vector3()
   const upVec = new T.Vector3(0, 1, 0)
   const updateArms = (turn: number) => {
-    wheelPivot.rotation.z = -turn * 0.58
+    wheelPivot.rotation.z = -turn * 0.38
     wheelPivot.updateMatrix()
     for (let i = 0; i < 2; i++) {
       // Pure local-space transform (zero matrixWorld lag, zero clipping through the nose at 380 km/h!)
@@ -273,13 +273,16 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     'Cadillac MAC-26': [0.57, -0.622, 0.126],
   }
   const sr = steerRaw[name]
-  // Re-pivot the real original steering wheel node (if split) onto its true column center
+  // Re-pivot the real original steering wheel node onto its true column center
   let realSwPivot: T.Group | null = null
+  let autoHalfW = sr ? sr[2] * scale : 0.125
   const realSwNode = raw.getObjectByName(nodes.steer || 'STEER_WHEEL')
   if (realSwNode) {
     const swBox = new T.Box3().setFromObject(realSwNode)
     if (!swBox.isEmpty()) {
       const swCenter = swBox.getCenter(new T.Vector3())
+      const swSize = swBox.getSize(new T.Vector3())
+      autoHalfW = T.MathUtils.clamp(swSize.x * 0.41, 0.095, 0.135)
       realSwPivot = new T.Group()
       realSwPivot.name = 'F1_REAL_SW'
       realSwPivot.position.copy(swCenter)
@@ -289,11 +292,11 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     }
   }
   const steerPos = realSwPivot
-    ? new T.Vector3(realSwPivot.position.x, realSwPivot.position.y - 0.055, realSwPivot.position.z)
+    ? new T.Vector3(realSwPivot.position.x, realSwPivot.position.y, realSwPivot.position.z)
     : sr
       ? new T.Vector3(0, -sr[1] * scale - groundY - 0.055, -sr[0] * scale - center.z)
       : undefined
-  const driver = buildF1Driver(name, env, steerPos, sr ? sr[2] * scale : 0.125)
+  const driver = buildF1Driver(name, env, steerPos, autoHalfW)
   const rearGlow = glow('#ff0738', 0.58, 0.34)
   rearGlow.name = 'F1_REAR_GLOW'
   rearGlow.position.set(0, 0.42, 2.55)
@@ -328,7 +331,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       driver.head.rotation.y = -turn * 0.22
       driver.head.rotation.z = turn * 0.08
       driver.updateArms(turn)
-      if (realSwPivot) realSwPivot.rotation.z = -turn * 0.58
+      if (realSwPivot) realSwPivot.rotation.z = -turn * 0.38
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
@@ -373,7 +376,7 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
         driverHead.rotation.y = -turn * 0.22
         driverHead.rotation.z = turn * 0.08
       }
-      if (realSwPivot) realSwPivot.rotation.z = -turn * 0.58
+      if (realSwPivot) realSwPivot.rotation.z = -turn * 0.38
     },
     wing() {},
     rearLight(on: boolean, brightness = 1) {
