@@ -4477,3 +4477,8 @@ body.filming #sound {
   background: rgba(250, 204, 21, 0.2);
   box-shadow: inset 0 -2px 0 #facc15, 0 0 8px rgba(250, 204, 21, 0.22);
 }
+
+/* Hide car paint swatch selector (2026 F1 cars use official team liveries) */
+#paints {
+  display: none !important;
+}
