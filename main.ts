@@ -3588,6 +3588,8 @@ async function init() {
   let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
   const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
   const appendLoadedShowcaseCars = () => {
+    // Ensure the player's separate selected car mesh never overlaps W17 at course.point(0) during showcase.
+    for (const m of cars) if (m) m.group.visible = false
     const ordered: { group: T.Group; model: LoadedF1; name: string; color: string; tag: string }[] = []
     for (const id of showcaseOrder) {
       const spec = fleet.find((f) => f.id === id)
