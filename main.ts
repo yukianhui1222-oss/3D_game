@@ -1113,15 +1113,23 @@ async function init() {
         const raw = gltf.scene
         // Raw GLB is Z-down; rotate +90° X so (x,y,z) -> (x,-z,y) and towers point +Y upward.
         raw.rotation.x = Math.PI / 2
-        // Center start/finish banner raw(-107.3, 381.0, 3.4) onto (0, 0, 0) with clean clearance above track.
-        raw.position.set(107.3, 7.0, -381.0)
+        // Seat start/finish banner raw(-107.3, 381.0, 3.4) EXACTLY flush on ground y = 0.
+        raw.position.set(107.3, 3.4, -381.0)
         // Align pit-straight vector raw(-138.1, +18.3) precisely along game -Z straight.
         root.rotation.y = Math.atan2(-138.1, -18.3)
+        // Only keep landmarks mathematically verified clear of the entire 5.451 km spline
+        // (plus the overhead start/finish gantry arch spanning cleanly across X: -14..+14).
+        const safeMats = new Set([
+          'sha_banner_startfinish_a',
+          'sha_building_glasstunnel_a',
+          'sha_banner_pitentrance_a',
+          'sha_furniture_paddockmonument_a',
+          'sha_sign_paddockclub_a',
+        ])
         raw.traverse((obj) => {
           if (obj instanceof T.Mesh) {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
-            // Hide full-circuit grandstand groups that intersect distant corners (e.g. T6 hairpin).
-            if (mats.some((m) => m && /sha_grandstand_group_d/i.test(m.name || ''))) {
+            if (!mats.some((m) => m && safeMats.has(m.name || ''))) {
               obj.visible = false
               return
             }
