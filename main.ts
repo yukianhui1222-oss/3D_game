@@ -310,7 +310,7 @@ async function init() {
   physics.createCollider(R.ColliderDesc.ball(1.16).setFriction(0.03), body)
   const env = reflections()
   const garagePaint = fleet.map((spec) => savedPaint(spec, get(spec.key), paints.length))
-  const initialCarId = get('car') || 2
+  const savedCarId = get('car')
   const f1Loaders: Record<number, { load: () => Promise<LoadedF1>; color: string }> = {
     6: { load: () => loadW17(env), color: paints[garagePaint[fleet.findIndex((s) => s.id === 6)]] },
     7: { load: () => loadRB22(env), color: '#1e41ff' },
@@ -320,38 +320,17 @@ async function init() {
     11: { load: () => loadAMR26(env), color: '#006f62' },
     12: { load: () => loadMAC26(env), color: '#c8d2dc' },
   }
+  // F1-only game: default to Mercedes-AMG W17 (id 6) if saved car isn't an F1 car.
+  const initialCarId = f1Loaders[savedCarId] ? savedCarId : 6
   const loadedF1Map = new Map<number, LoadedF1>()
-  const [porsche, initialF1] = await Promise.all([
-    loadGT3(paints[garagePaint[0]], env).catch((err) => {
-      console.error('GT3 RS unavailable', err)
-      return null
-    }),
-    f1Loaders[initialCarId]
-      ? f1Loaders[initialCarId].load().catch((err) => {
-          console.error(`F1 car ${initialCarId} unavailable`, err)
-          return null
-        })
-      : Promise.resolve(null),
-  ])
-  if (initialF1) loadedF1Map.set(initialCarId, initialF1)
-  const cars = fleet.map((spec, index) => {
-    const color = paints[garagePaint[index]]
-    if (spec.id === 2)
-      return (
-        porsche && {
-          ...porsche,
-          points: { track: 0.787, axle: 1.21, pipe: 0.065, tail: 2.34, jetHeight: 0.34 },
-        }
-      )
-    if (spec.id === 1)
-      return {
-        ...car(color),
-        steerFront: (_angle: number) => {},
-        points: { track: 1, axle: 1.45, pipe: 0.72, tail: 2.34, jetHeight: 0.34 },
-      }
-    if (f1Loaders[spec.id]) return loadedF1Map.get(spec.id) ?? formula(f1Loaders[spec.id].color, env)
-    return supercar(spec.id as 3 | 4 | 5, color, env)
+  const initialF1 = await f1Loaders[initialCarId].load().catch((err) => {
+    console.error(`F1 car ${initialCarId} unavailable`, err)
+    return null
   })
+  if (initialF1) loadedF1Map.set(initialCarId, initialF1)
+  const cars = fleet.map((spec) =>
+    f1Loaders[spec.id] ? (loadedF1Map.get(spec.id) ?? formula(f1Loaders[spec.id].color, env)) : null,
+  )
   for (const model of cars) if (model) scene.add(model.group)
   const ghostCar = car('#33f5ff')
   ghostCar.group.traverse((obj) => {
@@ -384,11 +363,14 @@ async function init() {
     message('PIT CANCELLED')
     radioSpeak('pitCancel', lang, sound, audio, 1500)
   }
-  const saved = fleet.findIndex((spec) => spec.id === get('car'))
-  let selected = cars[saved] ? saved : porsche ? 0 : fleet.length - 1
+  const saved = fleet.findIndex((spec) => spec.id === initialCarId)
+  let selected = cars[saved] ? saved : fleet.findIndex((spec) => spec.id === 6)
   let hero = cars[selected]!
   const profile = loadCareer()
-  if (!cars[fleet.findIndex((s) => s.id === profile.driver)]) profile.driver = 1
+  if (!cars[fleet.findIndex((s) => s.id === profile.driver)]) {
+    profile.driver = 6
+    if (!profile.owned.includes(6)) profile.owned.push(6)
+  }
   const kit = () => profile.cars[fleet[selected].id]
   const dress = cars.map((model, i) => model && styling(fleet[i].id, model.group, model.paint))
   let cfg = performanceKit(fleet[selected], tune, kit().fitted)
