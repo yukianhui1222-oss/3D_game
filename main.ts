@@ -1724,7 +1724,8 @@ async function init() {
           bot.model = (isF1Grid ? f1Models[i] : sportModels[i]) as typeof bot.model
         }
         const { model, b } = bot
-        model.group.visible = mode === 0 ? i < wantAI : mode === 2 && i >= 4
+        // Safety/escort cars (i >= 4) are completely disabled in F1 Grand Prix mode (mode === 0).
+        model.group.visible = mode === 0 ? i < 4 && i < wantAI : mode === 2 && i >= 4
         b.setEnabled(mode === 2 && i >= 4)
         const slot = i + 1
         bot.d = i < 4 ? slot * 8 : -22 - (i - 4) * 11
@@ -2338,15 +2339,20 @@ async function init() {
         if (!eb.active) return
         const grade = course.profile.grade(eb.d)
         const gravity = (9.81 * grade) / Math.hypot(1, grade)
-        const paceMult = isF1Grid ? 1.2 + (k % 5) * 0.04 : 1.08 + (k % 5) * 0.032
-        let desired = course.pace(eb.d, k % 4) * paceMult * (event ? paceFor(round) : 1) - gravity * 1.5
+        const paceMult = isF1Grid ? 1.28 + (k % 5) * 0.045 : 1.12 + (k % 5) * 0.032
+        const bendNow = Math.abs(Math.sin(course.yaw(eb.d + 16) - course.yaw(eb.d)))
+        const bendNext = Math.abs(Math.sin(course.yaw(eb.d + 46) - course.yaw(eb.d + 16)))
+        const exitingCorner = bendNext < bendNow * 0.85 || bendNext < 0.14
+        let desired =
+          course.pace(eb.d, k % 4) * paceMult * (exitingCorner && isF1Grid ? 1.09 : 1) * (event ? paceFor(round) : 1) -
+          gravity * 1.5
         const selfTIdx = trafficRefs.findIndex((r) => r.kind === 'extra' && r.idx === k)
         const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, sky.wet)
         if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
         eb.pace += clamp(
           desired * Math.sqrt(gripFactor(sky.wet)) - eb.pace,
-          -((isF1Grid ? 33 : 23) * brakingFactor(sky.wet) + gravity) * fixed,
-          ((isF1Grid ? 26 : 19) - gravity) * fixed,
+          -((isF1Grid ? 42 : 26) * brakingFactor(sky.wet) + gravity) * fixed,
+          ((isF1Grid ? (exitingCorner ? 42 : 34) : 22) - gravity) * fixed,
         )
         eb.d += eb.pace * fixed
         const vis = isF1Grid ? eb.model : extraSportModels[k]

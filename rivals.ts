@@ -19,8 +19,8 @@ function targetPace(course: Circuit, d: number, driver: number, wet: number, sca
   const gravity = (9.81 * grade) / Math.hypot(1, grade)
   return {
     pace: (course.pace(d, driver) * scale - gravity * 1.6) * Math.sqrt(gripFactor(wet)),
-    accel: 12.5 - gravity,
-    brake: 17 * brakingFactor(wet) + gravity,
+    accel: 19.5 - gravity,
+    brake: 26 * brakingFactor(wet) + gravity,
   }
 }
 
