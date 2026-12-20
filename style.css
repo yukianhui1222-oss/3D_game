@@ -4027,3 +4027,18 @@ footer kbd {
   font-size: 13.5px !important;
   padding: 7px 14px !important;
 }
+
+/* Reserve fixed row height for DRS/DRAFT badges so #f1Hud never jumps vertically */
+#f1Aero {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 26px !important;
+  height: 26px !important;
+  margin-top: 4px !important;
+}
+#f1Drs,
+#f1Draft {
+  min-height: 22px;
+  line-height: 1;
+}
