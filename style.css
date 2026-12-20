@@ -3609,3 +3609,121 @@ footer kbd {
   max-height: clamp(180px, 32vh, 290px) !important;
   align-content: start !important;
 }
+
+/* Fullscreen 2/3 Left Animated Map Stage + 1/3 Right All-Tracks Selector */
+#picker[open] {
+  display: grid !important;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr) !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: 16px 22px !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  padding: 20px 26px 24px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-sizing: border-box !important;
+  background: radial-gradient(circle at 30% 40%, rgba(20, 32, 68, 0.94), rgba(5, 7, 18, 0.97)) !important;
+}
+#picker[open] .pickerHeader {
+  grid-column: 1 / -1 !important;
+  margin: 0 !important;
+}
+#picker[open] #trackStage {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  margin: 0 !important;
+  padding: 18px 22px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+}
+#picker[open] .stageVisual {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+#picker[open] #stageCanvas {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+#picker[open] .stageInfo {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr) !important;
+  grid-template-areas:
+    'loc stats'
+    'name stats'
+    'desc prof'
+    'btn btn' !important;
+  gap: 6px 18px !important;
+  align-items: center !important;
+  padding-top: 12px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#picker[open] #stageLoc { grid-area: loc; }
+#picker[open] #stageName { grid-area: name; font-size: clamp(26px, 3vw, 42px) !important; }
+#picker[open] #stageDesc { grid-area: desc; margin: 0 !important; }
+#picker[open] .stageStats { grid-area: stats; }
+#picker[open] #stageProfile { grid-area: prof; margin: 0 !important; height: 50px !important; }
+#picker[open] #stageConfirm { grid-area: btn; margin-top: 4px !important; }
+
+#picker[open] #tracks {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  align-content: start !important;
+  padding: 2px 8px 8px 2px !important;
+  box-sizing: border-box !important;
+}
+#picker[open] #tracks button,
+#picker[open] #tracks button:first-child {
+  flex-direction: row !important;
+  align-items: center !important;
+  text-align: left !important;
+  justify-content: flex-start !important;
+  min-height: 70px !important;
+  padding: 8px 10px !important;
+  gap: 10px !important;
+}
+#picker[open] #tracks button canvas.thumb {
+  width: 52px !important;
+  height: 44px !important;
+  flex-shrink: 0 !important;
+}
+#picker[open] #tracks button > span {
+  align-items: flex-start !important;
+  text-align: left !important;
+  min-width: 0 !important;
+}
+#picker[open] #tracks button b {
+  font-size: 13px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+}
+@media (max-width: 1080px) {
+  #picker[open] #tracks {
+    grid-template-columns: 1fr !important;
+  }
+}
+@media (max-width: 780px) {
+  #picker[open] {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto minmax(260px, 52vh) minmax(0, 1fr) !important;
+  }
+  #picker[open] .stageInfo {
+    grid-template-columns: 1fr !important;
+    grid-template-areas: 'loc' 'name' 'stats' 'prof' 'btn' !important;
+  }
+  #picker[open] #stageDesc { display: none !important; }
+}
