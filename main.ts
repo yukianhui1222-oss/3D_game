@@ -1466,6 +1466,10 @@ async function init() {
   let menuTime = 0,
     accumulator = 0
   let cooldown: CooldownLap | undefined
+  let pbSectors: (number | null)[] = [null, null, null]
+  let sessionBestSectors: (number | null)[] = [null, null, null]
+  let lastSeenSectors: (number | null)[] = [null, null, null]
+  let sectorColorState: ('' | 'sec-purple' | 'sec-green' | 'sec-yellow')[] = ['', '', '']
   const ribbons = celebration(scene)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let lastView = -1
@@ -1724,6 +1728,21 @@ async function init() {
     $('map').classList.toggle('expandable', inCity())
     $('map').title = inCity() ? 'Pause and view district map' : ''
     progress.distance = progress.high = elapsed = caught = penalty = miles = 0
+    pbSectors = [null, null, null]
+    lastSeenSectors = [null, null, null]
+    sectorColorState = ['', '', '']
+    // Seed realistic overall fastest sector benchmark from the circuit's F1 pace curve.
+    {
+      let totalEst = 0
+      const segs = [0, 0, 0]
+      const stepD = 10
+      for (let d = 0; d < course.length; d += stepD) {
+        const dtSeg = stepD / Math.max(20, f1Pace(course, d, 0) * 1.03)
+        segs[Math.min(2, Math.floor((d / course.length) * 3))] += dtSeg
+        totalEst += dtSeg
+      }
+      sessionBestSectors = segs.map((v) => (v > 0 && Number.isFinite(totalEst) ? v : null))
+    }
     fuel = cfg.capacity
     waitingForRefill = false
     clock = mode === 1 && !event ? 0 : -3
@@ -2905,6 +2924,31 @@ async function init() {
       text('f1S1', fmtS(splits[0]))
       text('f1S2', fmtS(splits[1]))
       text('f1S3', fmtS(splits[2]))
+      const secIds = ['f1S1', 'f1S2', 'f1S3'] as const
+      for (let s = 0; s < 3; s++) {
+        const v = splits[s]
+        if (v !== null && v !== lastSeenSectors[s]) {
+          lastSeenSectors[s] = v
+          const bestAll = sessionBestSectors[s]
+          const pb = pbSectors[s]
+          if (bestAll !== null && v <= bestAll) {
+            sessionBestSectors[s] = v
+            pbSectors[s] = pb === null ? v : Math.min(pb, v)
+            sectorColorState[s] = 'sec-purple'
+          } else if (pb !== null && v < pb) {
+            pbSectors[s] = v
+            sectorColorState[s] = 'sec-green'
+          } else {
+            if (pb === null) pbSectors[s] = v
+            sectorColorState[s] = 'sec-yellow'
+          }
+        } else if (v === null) {
+          lastSeenSectors[s] = null
+          sectorColorState[s] = ''
+        }
+        const el = $(secIds[s])
+        el.className = sectorColorState[s]
+      }
       text('f1Best', snap.bestLap !== null ? 'BEST ' + time(snap.bestLap) : 'BEST —')
       text('f1Tyre', 'TYRE ' + snap.compound.slice(0, 3).toUpperCase())
       const hasDrs = snap.drs !== 'off'

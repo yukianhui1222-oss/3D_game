@@ -4454,3 +4454,26 @@ body.filming #sound {
   font-size: 14px;
   color: var(--aqua);
 }
+
+/* Authentic F1 broadcast sector timing colors (S1 / S2 / S3) */
+#f1Hud .f1Sectors b {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+#f1Hud .f1Sectors b.sec-purple {
+  color: #e9d5ff !important;
+  background: rgba(168, 85, 247, 0.28);
+  box-shadow: inset 0 -2px 0 #a855f7, 0 0 10px rgba(168, 85, 247, 0.35);
+}
+#f1Hud .f1Sectors b.sec-green {
+  color: #bbf7d0 !important;
+  background: rgba(34, 229, 138, 0.24);
+  box-shadow: inset 0 -2px 0 #22e58a, 0 0 10px rgba(34, 229, 138, 0.28);
+}
+#f1Hud .f1Sectors b.sec-yellow {
+  color: #fef08a !important;
+  background: rgba(250, 204, 21, 0.2);
+  box-shadow: inset 0 -2px 0 #facc15, 0 0 8px rgba(250, 204, 21, 0.22);
+}
