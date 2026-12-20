@@ -271,13 +271,26 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     'Cadillac MAC-26': [0.57, -0.622, 0.126],
   }
   const sr = steerRaw[name]
-  const steerPos = sr
-    ? new T.Vector3(
-        0,
-        -sr[1] * scale - groundY - 0.055,
-        -sr[0] * scale - center.z,
-      )
-    : undefined
+  // Re-pivot the real original steering wheel node (if split) onto its true column center
+  let realSwPivot: T.Group | null = null
+  const realSwNode = raw.getObjectByName('STEER_WHEEL')
+  if (realSwNode) {
+    const swBox = new T.Box3().setFromObject(realSwNode)
+    if (!swBox.isEmpty()) {
+      const swCenter = swBox.getCenter(new T.Vector3())
+      realSwPivot = new T.Group()
+      realSwPivot.name = 'F1_REAL_SW'
+      realSwPivot.position.copy(swCenter)
+      group.add(realSwPivot)
+      realSwPivot.updateMatrixWorld(true)
+      realSwPivot.attach(realSwNode)
+    }
+  }
+  const steerPos = realSwPivot
+    ? new T.Vector3(realSwPivot.position.x, realSwPivot.position.y - 0.055, realSwPivot.position.z)
+    : sr
+      ? new T.Vector3(0, -sr[1] * scale - groundY - 0.055, -sr[0] * scale - center.z)
+      : undefined
   const driver = buildF1Driver(name, env, steerPos, sr ? sr[2] * scale : 0.125)
   const rearGlow = glow('#ff0738', 0.58, 0.34)
   rearGlow.name = 'F1_REAR_GLOW'
@@ -313,6 +326,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       driver.head.rotation.y = -turn * 0.22
       driver.head.rotation.z = turn * 0.08
       driver.updateArms(turn)
+      if (realSwPivot) realSwPivot.rotation.z = -turn * 0.58
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
@@ -336,11 +350,13 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
   const frontPivots: T.Object3D[] = []
   let driverHead: T.Object3D | null = null
   let rearGlow: T.Object3D | null = null
+  let realSwPivot: T.Object3D | null = null
   group.traverse((obj) => {
     if (obj.name.startsWith('F1_SPIN_')) wheels.push(obj)
     else if (obj.name.startsWith('F1_STEER_')) frontPivots.push(obj)
     else if (obj.name === 'F1_DRIVER_HEAD') driverHead = obj
     else if (obj.name === 'F1_REAR_GLOW') rearGlow = obj
+    else if (obj.name === 'F1_REAL_SW') realSwPivot = obj
   })
   return {
     group,
@@ -355,6 +371,7 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
         driverHead.rotation.y = -turn * 0.22
         driverHead.rotation.z = turn * 0.08
       }
+      if (realSwPivot) realSwPivot.rotation.z = -turn * 0.58
     },
     wing() {},
     rearLight(on: boolean, brightness = 1) {
