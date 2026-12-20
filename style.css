@@ -4315,25 +4315,29 @@ body.filming #sound {
 }
 
 /* Enlarge track picker card typography for crystal-clear readability */
+#picker[open] #tracks button b,
 #picker #tracks button b {
-  font-size: clamp(17px, 1.3vw, 21px) !important;
+  font-size: clamp(19px, 1.55vw, 24px) !important;
   font-weight: 800 !important;
   line-height: 1.18 !important;
   letter-spacing: 0.02em !important;
   color: #ffffff !important;
 }
+#picker[open] #tracks button small,
 #picker #tracks button small {
-  font-size: clamp(12px, 0.92vw, 14px) !important;
+  font-size: clamp(12.5px, 0.95vw, 15px) !important;
   font-weight: 700 !important;
   line-height: 1.2 !important;
   letter-spacing: 0.08em !important;
 }
+#picker[open] #tracks button,
 #picker #tracks button {
-  padding: 10px 14px !important;
-  gap: 10px !important;
+  padding: 12px 16px !important;
+  gap: 12px !important;
 }
+#picker[open] #tracks button > span,
 #picker #tracks button > span {
-  gap: 4px !important;
+  gap: 5px !important;
 }
 
 /* ── Sleek slanted F1 broadcast transition when returning to Main Menu ── */
