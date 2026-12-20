@@ -2143,11 +2143,14 @@ async function init() {
     const velocity = body.linvel()
     const curSpeed = Math.hypot(velocity.x, velocity.z)
     let autoBraking = false
-    if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 24 && mode === 0) {
-      const decel = 27 * brakingFactor(sky.wet)
-      for (const look of [18, 34, 52, 74, 100]) {
-        const safe = course.pace(progress.distance + look, 0) * (isFormulaId(fleet[selected].id) ? 1.2 : 1.08) * Math.sqrt(gripFactor(sky.wet))
-        if (curSpeed > safe + 3 && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
+    if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 40 && mode === 0) {
+      const decel = 36 * brakingFactor(sky.wet)
+      for (const look of [20, 38, 56, 78]) {
+        const safe =
+          course.pace(progress.distance + look, 0) *
+          (isFormulaId(fleet[selected].id) ? 1.38 : 1.18) *
+          Math.sqrt(gripFactor(sky.wet))
+        if (curSpeed > safe + 7 && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
           autoBraking = true
           break
         }
