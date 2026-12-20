@@ -3215,9 +3215,12 @@ async function init() {
       }
     }
   }
+  let lastShowcaseIdx = -1
+  let showcaseList: { group: T.Group; name: string; color: string; tag: string }[] = []
   function beginFilm(kind: Film) {
     state = kind
     filmTime = 0
+    lastShowcaseIdx = -1
     last = performance.now()
     keys.clear()
     document.body.classList.add('filming')
@@ -3233,14 +3236,48 @@ async function init() {
     if (kind === 'opening') {
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
-      const carName = fleet[selected].name
-      const team = f1TeamMeta[carName]
-      text('fbCarName', carName.toUpperCase())
-      text('fbMeta', 'POLE POSITION  ·  ' + course.name.toUpperCase() + '  ·  20-CAR GRID')
-      const bar = $('fbTeamBar')
-      bar.style.background = team?.color ?? '#33f5ff'
-      bar.style.color = team?.color ?? '#33f5ff'
       setOpeningPack(true)
+      const heroName = fleet[selected].name
+      const heroTeam = f1TeamMeta[heroName]
+      showcaseList = [
+        {
+          group: hero.group,
+          name: heroName.toUpperCase(),
+          color: heroTeam?.color ?? '#33f5ff',
+          tag: 'P1 · POLE · ' + course.name.toUpperCase(),
+        },
+      ]
+      const seen = new Set<string>([heroName])
+      const slots = Math.min(10, f1Models.length + extraBots.length)
+      for (let i = 0; i < slots && showcaseList.length < 7; i++) {
+        const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+        if (!m) continue
+        const n = m.group.name || 'F1 CAR'
+        if (seen.has(n)) continue
+        seen.add(n)
+        const meta = f1TeamMeta[n]
+        showcaseList.push({
+          group: m.group,
+          name: n.toUpperCase(),
+          color: meta?.color ?? '#33f5ff',
+          tag: 'P' + (showcaseList.length + 1) + ' · 2026 GRID · ' + course.name.toUpperCase(),
+        })
+      }
+      // Fallback if only one livery loaded yet: include first 6 grid cars.
+      if (showcaseList.length < 2) {
+        for (let i = 0; i < Math.min(6, slots); i++) {
+          const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
+          if (!m) continue
+          const n = m.group.name || fleet[selected].name
+          const meta = f1TeamMeta[n]
+          showcaseList.push({
+            group: m.group,
+            name: n.toUpperCase(),
+            color: meta?.color ?? '#33f5ff',
+            tag: 'P' + (showcaseList.length + 1) + ' · 2026 GRID',
+          })
+        }
+      }
     } else {
       text(
         'filmLabel',
@@ -3286,19 +3323,16 @@ async function init() {
     progressBar.style.transform = 'scaleX(' + t / duration[kind] + ')'
     filmCamera(camera, kind, t, mode)
     if (preview) {
-      const point = course.point(preview.travel)
+      // Keep cars posed smoothly on the grid during the diagonal per-car showcase.
+      const point = course.point(0)
       car.position.copy(point)
-      const heading = course.yaw(preview.travel)
-      pose(car, heading, heading, course.profile.grade(preview.travel))
-      hero.wheels.forEach((wheel, i) => {
-        wheel.rotation.x =
-          wheelAngles[i] - preview.travel / (fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37)
-      })
+      const heading = course.yaw(0)
+      pose(car, heading, heading, course.profile.grade(0))
       for (const jet of hero.exhaust) jet.visible = t > 2.3 && t < 2.46
       // Authentic F1 flashing rear rain/ERS strobe on hero + grid pack during opening revs.
       const strobe = Math.floor(t * 10) % 2 === 0
       if ('rearLight' in hero && typeof hero.rearLight === 'function') {
-        hero.rearLight(strobe && t > 0.3, 1.35)
+        hero.rearLight(strobe && t > 0.2, 1.35)
       }
       for (let i = 0; i < 10; i++) {
         const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
@@ -3306,19 +3340,44 @@ async function init() {
           m.rearLight(Math.floor((t + i * 0.11) * 9) % 2 === 0, 1.1)
         }
       }
-      // Subtle cinema handheld / engine-rev camera shake + launch flyby punch.
-      const flybyProx = t > 3.0 ? Math.exp(-Math.abs(preview.travel - 9.8) * 0.16) : 0
-      const shake = (preview.rev * 0.014 + flybyProx * 0.085) * (t < 4.55 ? 1 : 0)
-      if (shake > 0.001) {
-        camera.position.x += Math.sin(t * 53.7) * shake
-        camera.position.y += Math.cos(t * 67.3) * shake * 0.65
+      // Smooth diagonal top-down dive shot onto each showcased F1 car (zero camera shake).
+      const windowEnd = 4.48
+      const count = Math.max(1, showcaseList.length)
+      const beat = windowEnd / count
+      const idx = Math.min(count - 1, Math.floor(t / beat))
+      const u = clamp((t - idx * beat) / beat, 0, 1)
+      const smooth = T.MathUtils.smoothstep(u, 0, 1)
+      const entry = showcaseList[idx]
+      if (entry) {
+        if (idx !== lastShowcaseIdx) {
+          lastShowcaseIdx = idx
+          text('fbCarName', entry.name)
+          text('fbMeta', entry.tag)
+          const bar = $('fbTeamBar')
+          bar.style.background = entry.color
+          bar.style.color = entry.color
+        }
+        const sideSign = idx % 2 === 0 ? 1 : -1
+        const tx = entry.group.position.x
+        const ty = entry.group.position.y
+        const tz = entry.group.position.z
+        // Diagonal high-to-low dive across the car's front 3/4 nose & halo.
+        const ox = sideSign * T.MathUtils.lerp(4.4, 2.55, smooth)
+        const oy = T.MathUtils.lerp(2.75, 1.05, smooth)
+        const oz = T.MathUtils.lerp(-4.35, -2.85, smooth)
+        camera.position.set(tx + ox, ty + oy, tz + oz)
+        camera.fov = T.MathUtils.lerp(40, 34, smooth)
+        camera.lookAt(tx, ty + 0.58, tz - 0.15)
+        camera.updateProjectionMatrix()
       }
-      // Animate slanted F1 2026 broadcast lower-third.
-      const bcIn = T.MathUtils.smoothstep(t, 0.35, 0.8)
-      const bcOut = 1 - T.MathUtils.smoothstep(t, 3.85, 4.35)
-      const bc = bcIn * bcOut
+      // Crisp pop-in / fade-out of the big slanted car name card on each cut.
+      const cardIn = T.MathUtils.smoothstep(u, 0, 0.18)
+      const cardOut = 1 - T.MathUtils.smoothstep(u, 0.82, 1.0)
+      const overallOut = 1 - T.MathUtils.smoothstep(t, windowEnd - 0.18, windowEnd + 0.08)
+      const bc = cardIn * cardOut * overallOut
       broadcast.style.opacity = String(bc)
-      broadcast.style.transform = 'skew(-10deg) translateX(' + ((1 - bcIn) * -32 + (1 - bcOut) * 18) + 'px)'
+      broadcast.style.transform =
+        'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
       fade.style.opacity = String(preview.fade)
       logo.style.opacity = String(preview.logo)
       logo.style.transform = 'skew(-11deg) scale(' + (1.06 - preview.logo * 0.06) + ')'
