@@ -1113,13 +1113,18 @@ async function init() {
         const raw = gltf.scene
         // Raw GLB is Z-down; rotate +90° X so (x,y,z) -> (x,-z,y) and towers point +Y upward.
         raw.rotation.x = Math.PI / 2
-        // Center start/finish banner raw(-107.3, 381.0, 3.4) onto (0, 0, 0) flush with asphalt.
-        raw.position.set(107.3, 3.4, -381.0)
-        // Align main straight vector from raw(-379.2, 98.8) onto game -Z straight.
-        root.rotation.y = Math.PI / 2 + Math.atan2(98.8, -379.2)
+        // Center start/finish banner raw(-107.3, 381.0, 3.4) onto (0, 0, 0) with clean clearance above track.
+        raw.position.set(107.3, 7.0, -381.0)
+        // Align pit-straight vector raw(-138.1, +18.3) precisely along game -Z straight.
+        root.rotation.y = Math.atan2(-138.1, -18.3)
         raw.traverse((obj) => {
           if (obj instanceof T.Mesh) {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+            // Hide full-circuit grandstand groups that intersect distant corners (e.g. T6 hairpin).
+            if (mats.some((m) => m && /sha_grandstand_group_d/i.test(m.name || ''))) {
+              obj.visible = false
+              return
+            }
             for (const m of mats) {
               if (m && 'side' in m) m.side = T.DoubleSide
             }
