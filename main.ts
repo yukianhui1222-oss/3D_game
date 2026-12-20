@@ -3316,13 +3316,15 @@ async function init() {
     }
   }
   $('skipFilm').onclick = finishFilm
+  const openingDur = 16
+  const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
     const car = hero.group
-    const preview = kind === 'opening' ? opening(t) : null
+    const preview = kind === 'opening' ? opening(Math.min(t, duration.opening)) : null
     const intro = grid(t)
     if (sky.advance(dt) && sound) motor?.thunder()
-    progressBar.style.transform = 'scaleX(' + t / duration[kind] + ')'
+    progressBar.style.transform = 'scaleX(' + t / filmDuration(kind) + ')'
     filmCamera(camera, kind, t, mode)
     if (preview) {
       // Keep cars posed smoothly on the grid during the diagonal per-car showcase.
@@ -3343,7 +3345,8 @@ async function init() {
         }
       }
       // Smooth diagonal top-down dive shot onto each showcased F1 car (zero camera shake).
-      const windowEnd = 4.48
+      // Extended ~13.6s window (~1.94s per team) so every livery & name reads smoothly without stutter.
+      const windowEnd = 13.6
       const count = Math.max(1, showcaseList.length)
       const beat = windowEnd / count
       const idx = Math.min(count - 1, Math.floor(t / beat))
@@ -3364,25 +3367,28 @@ async function init() {
         const ty = entry.group.position.y
         const tz = entry.group.position.z
         // Diagonal high-to-low dive across the car's front 3/4 nose & halo.
-        const ox = sideSign * T.MathUtils.lerp(4.4, 2.55, smooth)
-        const oy = T.MathUtils.lerp(2.75, 1.05, smooth)
-        const oz = T.MathUtils.lerp(-4.35, -2.85, smooth)
+        const ox = sideSign * T.MathUtils.lerp(4.6, 2.75, smooth)
+        const oy = T.MathUtils.lerp(2.85, 1.12, smooth)
+        const oz = T.MathUtils.lerp(-4.5, -2.95, smooth)
         camera.position.set(tx + ox, ty + oy, tz + oz)
-        camera.fov = T.MathUtils.lerp(40, 34, smooth)
+        camera.fov = T.MathUtils.lerp(40, 35, smooth)
         camera.lookAt(tx, ty + 0.58, tz - 0.15)
         camera.updateProjectionMatrix()
       }
       // Crisp pop-in / fade-out of the big slanted car name card on each cut.
-      const cardIn = T.MathUtils.smoothstep(u, 0, 0.18)
-      const cardOut = 1 - T.MathUtils.smoothstep(u, 0.82, 1.0)
-      const overallOut = 1 - T.MathUtils.smoothstep(t, windowEnd - 0.18, windowEnd + 0.08)
+      const cardIn = T.MathUtils.smoothstep(u, 0, 0.16)
+      const cardOut = 1 - T.MathUtils.smoothstep(u, 0.84, 1.0)
+      const overallOut = 1 - T.MathUtils.smoothstep(t, windowEnd - 0.25, windowEnd + 0.15)
       const bc = cardIn * cardOut * overallOut
       broadcast.style.opacity = String(bc)
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
-      fade.style.opacity = String(preview.fade)
-      logo.style.opacity = String(preview.logo)
-      logo.style.transform = 'skew(-11deg) scale(' + (1.06 - preview.logo * 0.06) + ')'
+      const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0, 0.9)
+      const fadeToLogo = T.MathUtils.smoothstep(t, 13.45, 14.0)
+      const logoAlpha = T.MathUtils.smoothstep(t, 13.9, 14.35) * (1 - T.MathUtils.smoothstep(t, 15.5, 15.98))
+      fade.style.opacity = String(fadeInStart + fadeToLogo)
+      logo.style.opacity = String(logoAlpha)
+      logo.style.transform = 'skew(-11deg) scale(' + (1.06 - logoAlpha * 0.06) + ')'
     } else {
       caption.style.opacity = String(intro.caption)
       caption.style.transform = 'translateY(' + (1 - intro.caption) * 14 + 'px)'
@@ -3425,8 +3431,8 @@ async function init() {
       music?.(customMenuPlaying || state === 'paused' ? 0 : state === 'drive' ? 0.105 : 0.195)
     }
     if (state === 'opening' || state === 'grid') {
-      filmTime += dt
-      if (filmTime >= duration[state]) {
+      filmTime += Math.min(dt, state === 'opening' ? 0.05 : dt)
+      if (filmTime >= filmDuration(state)) {
         finishFilm()
         dt = 0
       } else {
