@@ -770,35 +770,61 @@ async function init() {
     openHub(0, target)
   }
   let orbit = 0,
+    menuPitch = 0.24,
+    menuZoom = 1,
+    previewPitch = 0.24,
     dragX: number | undefined,
-    shopDragX: number | undefined
+    dragY: number | undefined,
+    shopDragX: number | undefined,
+    shopDragY: number | undefined
   const canvas = renderer.domElement
   canvas.onpointerdown = (e) => {
     if (state !== 'menu' || !e.isPrimary) return
     canvas.setPointerCapture(e.pointerId)
     dragX = e.clientX
+    dragY = e.clientY
   }
   canvas.onpointermove = (e) => {
-    if (state !== 'menu' || dragX === undefined || !e.isPrimary) return
+    if (state !== 'menu' || dragX === undefined || dragY === undefined || !e.isPrimary) return
     orbit += ((e.clientX - dragX) * 2 * Math.PI) / Math.max(450, innerWidth * 0.62)
+    menuPitch = clamp(menuPitch + ((e.clientY - dragY) * Math.PI) / Math.max(420, innerHeight * 0.85), 0.06, 1.44)
     dragX = e.clientX
+    dragY = e.clientY
   }
   canvas.onlostpointercapture = () => {
     dragX = undefined
+    dragY = undefined
   }
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (state !== 'menu') return
+      menuZoom = clamp(menuZoom + Math.sign(e.deltaY) * 0.08, 0.58, 1.65)
+    },
+    { passive: true },
+  )
   const tourEl = $('tour')
   tourEl.addEventListener('pointerdown', (e) => {
     if (state !== 'menu' || !hub.preview() || !e.isPrimary || e.target !== tourEl) return
     tourEl.setPointerCapture(e.pointerId)
     shopDragX = e.clientX
+    shopDragY = e.clientY
   })
   tourEl.addEventListener('pointermove', (e) => {
-    if (state !== 'menu' || !hub.preview() || shopDragX === undefined || !e.isPrimary) return
+    if (state !== 'menu' || !hub.preview() || shopDragX === undefined || shopDragY === undefined || !e.isPrimary)
+      return
     previewOrbit += ((e.clientX - shopDragX) * 2 * Math.PI) / Math.max(450, innerWidth * 0.62)
+    previewPitch = clamp(
+      previewPitch + ((e.clientY - shopDragY) * Math.PI) / Math.max(420, innerHeight * 0.85),
+      0.06,
+      1.44,
+    )
     shopDragX = e.clientX
+    shopDragY = e.clientY
   })
   tourEl.addEventListener('lostpointercapture', () => {
     shopDragX = undefined
+    shopDragY = undefined
   })
   function selectCar(step: number) {
     if (state !== 'menu') return
@@ -2737,11 +2763,12 @@ async function init() {
       const err = Math.atan2(Math.sin(goal - previewAngle), Math.cos(goal - previewAngle))
       previewAngle += err * (1 - Math.exp(-dt * 8))
       const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
-      const dist = portrait ? Math.max(9.4, 7.6 / camera.aspect) : Math.max(7.6, 14 / camera.aspect)
+      const dist = (portrait ? Math.max(9.4, 7.6 / camera.aspect) : Math.max(7.6, 14 / camera.aspect)) * menuZoom
+      const horiz = dist * Math.cos(previewPitch)
       camera.position.set(
-        -Math.sin(previewAngle) * dist,
-        1.96 + Math.sin(menuTime) * 0.09,
-        Math.cos(previewAngle) * dist,
+        -Math.sin(previewAngle) * horiz,
+        Math.max(0.42, 0.68 + dist * Math.sin(previewPitch) + Math.sin(menuTime) * 0.06),
+        Math.cos(previewAngle) * horiz,
       )
       camera.lookAt(0, 0.68, 0)
       if (portrait) camera.rotateX(-0.235)
@@ -2753,11 +2780,12 @@ async function init() {
       menuTime += dt * 0.18
       const narrow = camera.aspect < 1.12
       const t = orbit + (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
-      const dist = narrow ? 7.6 / camera.aspect : Math.max(7.85, 13.1 / camera.aspect)
+      const dist = (narrow ? 7.6 / camera.aspect : Math.max(7.85, 13.1 / camera.aspect)) * menuZoom
+      const horiz = dist * Math.cos(menuPitch)
       camera.position.set(
-        -Math.sin(t) * dist,
-        narrow ? 2.5 : 1.98 + Math.sin(menuTime * 0.75) * 0.19,
-        Math.cos(t) * dist,
+        -Math.sin(t) * horiz,
+        Math.max(0.42, 0.78 + dist * Math.sin(menuPitch) + (narrow ? 0 : Math.sin(menuTime * 0.75) * 0.1)),
+        Math.cos(t) * horiz,
       )
       camera.lookAt(0, 0.78, 0)
       camera.rotateY(narrow ? 0 : Math.atan(0.14 * camera.aspect))
