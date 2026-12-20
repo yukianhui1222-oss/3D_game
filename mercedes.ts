@@ -9,6 +9,100 @@ export interface F1GlbNodes {
   wheels: [wheel: string, tire: string, front: boolean, camberDeg?: number][]
 }
 
+const driverPalettes: Record<string, { helmet: number; suit: number; stripe: number; visor: number }> = {
+  'Mercedes-AMG W17': { helmet: 0x0e1a20, suit: 0x11161c, stripe: 0x27f4d2, visor: 0x1ee6c8 },
+  'Oracle Red Bull RB22': { helmet: 0x121d4f, suit: 0x141d42, stripe: 0xfcd700, visor: 0xff5a1f },
+  'McLaren MCL40': { helmet: 0xff8000, suit: 0x1c1e24, stripe: 0x2eeeff, visor: 0x1f8fff },
+  'Ferrari SF-26': { helmet: 0xd90429, suit: 0xc8001e, stripe: 0xffd100, visor: 0x1a1e2e },
+  'Audi R26': { helmet: 0x1a1a1f, suit: 0x18181c, stripe: 0xe6002b, visor: 0xe63946 },
+  'Aston Martin AMR26': { helmet: 0x00594f, suit: 0x004a42, stripe: 0xcedc00, visor: 0x12b886 },
+  'Cadillac MAC-26': { helmet: 0xd8dde8, suit: 0x151922, stripe: 0xd4af37, visor: 0x2b3a55 },
+}
+
+function buildF1Driver(name: string, env: T.Texture) {
+  const pal = driverPalettes[name] ?? { helmet: 0x222831, suit: 0x181c24, stripe: 0x33f5ff, visor: 0x33f5ff }
+  const root = new T.Group()
+  root.name = 'F1_DRIVER'
+
+  const suitMat = new T.MeshStandardMaterial({
+    color: pal.suit,
+    roughness: 0.78,
+    metalness: 0.08,
+    envMap: env,
+    envMapIntensity: 0.45,
+  })
+  const helmetMat = new T.MeshStandardMaterial({
+    color: pal.helmet,
+    roughness: 0.14,
+    metalness: 0.35,
+    envMap: env,
+    envMapIntensity: 1.35,
+  })
+  const stripeMat = new T.MeshStandardMaterial({
+    color: pal.stripe,
+    roughness: 0.2,
+    metalness: 0.35,
+    envMap: env,
+    envMapIntensity: 1.1,
+  })
+  const visorMat = new T.MeshStandardMaterial({
+    color: pal.visor,
+    roughness: 0.06,
+    metalness: 0.92,
+    envMap: env,
+    envMapIntensity: 1.6,
+  })
+  const hansMat = new T.MeshStandardMaterial({ color: 0x14161a, roughness: 0.55, metalness: 0.25 })
+
+  // Reclined torso & shoulders seated inside the cockpit behind the Halo
+  const torso = new T.Mesh(new T.BoxGeometry(0.32, 0.26, 0.38), suitMat)
+  torso.position.set(0, 0.36, 0.2)
+  torso.rotation.x = 0.62
+  const shoulders = new T.Mesh(new T.CapsuleGeometry(0.085, 0.24, 6, 12), suitMat)
+  shoulders.rotation.z = Math.PI / 2
+  shoulders.position.set(0, 0.49, 0.18)
+
+  // HANS device collar
+  const hans = new T.Mesh(new T.TorusGeometry(0.11, 0.024, 8, 18, Math.PI * 1.15), hansMat)
+  hans.rotation.set(Math.PI / 2 - 0.18, 0, Math.PI * 0.92)
+  hans.position.set(0, 0.545, 0.145)
+
+  // Gloved forearms reaching forward toward the steering wheel
+  for (const s of [-1, 1]) {
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.045, 0.34, 6, 10), suitMat)
+    arm.position.set(s * 0.14, 0.46, -0.02)
+    arm.rotation.set(Math.PI / 2 - 0.15, 0, s * 0.18)
+    const glove = new T.Mesh(new T.SphereGeometry(0.048, 10, 8), stripeMat)
+    glove.scale.set(0.95, 0.85, 1.2)
+    glove.position.set(s * 0.105, 0.44, -0.19)
+    root.add(arm, glove)
+  }
+
+  // Sculpted F1 helmet group (turns slightly into corners!)
+  const head = new T.Group()
+  head.name = 'F1_DRIVER_HEAD'
+  head.position.set(0, 0.635, 0.125)
+
+  const shell = new T.Mesh(new T.SphereGeometry(0.132, 20, 16), helmetMat)
+  shell.scale.set(0.94, 0.97, 1.14)
+  const stripe = new T.Mesh(new T.SphereGeometry(0.134, 18, 12, 0, Math.PI * 2, 0, 1.05), stripeMat)
+  stripe.scale.set(0.95, 0.98, 1.15)
+  const aeroLip = new T.Mesh(new T.BoxGeometry(0.13, 0.036, 0.09), stripeMat)
+  aeroLip.position.set(0, 0.055, 0.125)
+  aeroLip.rotation.x = -0.35
+  const visor = new T.Mesh(
+    new T.SphereGeometry(0.136, 18, 12, Math.PI * 0.68, Math.PI * 0.64, Math.PI * 0.34, Math.PI * 0.25),
+    visorMat,
+  )
+  visor.scale.set(0.95, 0.97, 1.14)
+  const chin = new T.Mesh(new T.BoxGeometry(0.145, 0.075, 0.09), helmetMat)
+  chin.position.set(0, -0.055, -0.115)
+
+  head.add(shell, stripe, aeroLip, visor, chin)
+  root.add(torso, shoulders, hans, head)
+  return { root, head }
+}
+
 export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene: raw } = await loader.loadAsync(url)
@@ -128,12 +222,13 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     }
   }
 
+  const driver = buildF1Driver(name, env)
   const rearGlow = glow('#ff0738', 0.55, 0.3)
   rearGlow.position.set(0, 0.42, 2.55)
   const jet = glow('#6ecfff', 0.72, 0.58)
   jet.position.set(0, 0.52, 2.6)
   jet.visible = false
-  group.add(groundShadow(), rearGlow, jet)
+  group.add(driver.root, groundShadow(), rearGlow, jet)
 
   const paintMat =
     paint || new T.MeshStandardMaterial({ color: '#0c1016', metalness: 0.48, roughness: 0.22 })
@@ -158,6 +253,8 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
           .premultiply(h.parentInv.clone().multiply(steerQ).multiply(h.parentInv.clone().invert()))
       }
       for (const p of frontPivots) p.rotation.y = -turn * 0.28
+      driver.head.rotation.y = -turn * 0.22
+      driver.head.rotation.z = turn * 0.08
     },
     wing(open: boolean, dt = 1) {
       if (!drsFlap) return
@@ -174,9 +271,11 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
   const group = src.group.clone(true)
   const wheels: T.Object3D[] = []
   const frontPivots: T.Object3D[] = []
+  let driverHead: T.Object3D | null = null
   group.traverse((obj) => {
     if (obj.name.startsWith('F1_SPIN_')) wheels.push(obj)
     else if (obj.name.startsWith('F1_STEER_')) frontPivots.push(obj)
+    else if (obj.name === 'F1_DRIVER_HEAD') driverHead = obj
   })
   return {
     group,
@@ -187,6 +286,10 @@ export function cloneF1(src: LoadedF1): LoadedF1 {
     points: src.points,
     steerFront(turn: number) {
       for (const p of frontPivots) p.rotation.y = -turn * 0.28
+      if (driverHead) {
+        driverHead.rotation.y = -turn * 0.22
+        driverHead.rotation.z = turn * 0.08
+      }
     },
     wing() {},
   }
