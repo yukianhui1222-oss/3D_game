@@ -112,7 +112,8 @@ menuBgm.onerror = () => {
 }
 
 function syncMenuBgm() {
-  const shouldPlay = menuBgmAvailable && sound && !document.hidden && menuBgmState === 'menu'
+  const shouldPlay =
+    menuBgmAvailable && sound && !document.hidden && menuBgmState === 'menu' && state === 'menu'
   if (shouldPlay) {
     if (menuBgm.paused) void menuBgm.play().catch(() => {})
   } else if (!menuBgm.paused) {
@@ -3318,6 +3319,7 @@ async function init() {
   fpStart.onclick = launchShowcaseFromCurtain
   function beginFilm(kind: Film) {
     state = kind
+    syncMenuBgm()
     filmTime = 0
     lastShowcaseIdx = -1
     last = performance.now()
@@ -3495,7 +3497,13 @@ async function init() {
     }
     if (sound) {
       const customMenuPlaying = menuBgmState === 'menu' && menuBgmAvailable && !menuBgm.paused
-      music?.(customMenuPlaying || state === 'paused' ? 0 : state === 'drive' ? 0.105 : 0.195)
+      music?.(
+        customMenuPlaying || state === 'paused' || state === 'opening'
+          ? 0
+          : state === 'drive'
+            ? 0.105
+            : 0.195,
+      )
     }
     if (state === 'opening' && introStage === 'lights') {
       lightsTime += Math.min(dt, 0.05)
