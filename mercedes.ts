@@ -19,7 +19,7 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Cadillac MAC-26': { helmet: 0xd8dde8, suit: 0x151922, stripe: 0xd4af37, visor: 0x2b3a55 },
 }
 
-function buildF1Driver(name: string, env: T.Texture) {
+function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steerHalfW = 0.125) {
   const pal = driverPalettes[name] ?? { helmet: 0x222831, suit: 0x181c24, stripe: 0x33f5ff, visor: 0x33f5ff }
   const root = new T.Group()
   root.name = 'F1_DRIVER'
@@ -67,55 +67,30 @@ function buildF1Driver(name: string, env: T.Texture) {
   hans.rotation.set(Math.PI / 2 - 0.18, 0, Math.PI * 0.92)
   hans.position.set(0, 0.545, 0.145)
 
-  // Animated F1 steering wheel + gloved hands gripping the wheel rim
+  // Invisible pivot aligned directly to the car's REAL steering wheel grips (no fake wheel generated!)
   const wheelPivot = new T.Group()
   wheelPivot.name = 'F1_STEER_WHEEL'
-  wheelPivot.position.set(0, 0.455, -0.185)
-  wheelPivot.rotation.x = -0.28
-
-  const rimMat = new T.MeshStandardMaterial({ color: 0x16191f, roughness: 0.45, metalness: 0.35 })
-  const lcdMat = new T.MeshStandardMaterial({
-    color: pal.visor,
-    emissive: pal.stripe,
-    emissiveIntensity: 0.55,
-    roughness: 0.2,
-    metalness: 0.6,
-  })
-  const plate = new T.Mesh(new T.BoxGeometry(0.22, 0.11, 0.022), rimMat)
-  const lcd = new T.Mesh(new T.BoxGeometry(0.11, 0.048, 0.026), lcdMat)
-  lcd.position.set(0, 0.015, 0)
-  for (const s of [-1, 1]) {
-    const grip = new T.Mesh(new T.CapsuleGeometry(0.02, 0.095, 5, 8), rimMat)
-    grip.position.set(s * 0.118, 0, 0.008)
-    const dial = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.028, 10), stripeMat)
-    dial.rotation.x = Math.PI / 2
-    dial.position.set(s * 0.052, -0.026, 0.002)
-    wheelPivot.add(grip, dial)
+  if (steerPos) {
+    // Convert from group coordinates into root's local coordinates (root.position.y = 0.095)
+    wheelPivot.position.set(steerPos.x, steerPos.y - 0.095, steerPos.z)
+  } else {
+    wheelPivot.position.set(0, 0.48, -0.52)
   }
-  const ledColors = [0x22c55e, 0x22c55e, 0xef4444, 0xef4444, 0x3b82f6]
-  ledColors.forEach((c, i) => {
-    const led = new T.Mesh(
-      new T.BoxGeometry(0.014, 0.008, 0.028),
-      new T.MeshBasicMaterial({ color: c }),
-    )
-    led.position.set((i - 2) * 0.022, 0.048, 0)
-    wheelPivot.add(led)
-  })
-  wheelPivot.add(plate, lcd)
+  wheelPivot.rotation.x = -0.25
 
-  // Left/right gloved hands mounted directly on the steering wheel grips so they rotate with it
+  // Left/right gloved hands gripping the original car's real steering wheel rim
   const gripTargets: T.Object3D[] = []
   const arms: { mesh: T.Mesh; shoulder: T.Vector3 }[] = []
   for (const s of [-1, 1]) {
-    const hand = new T.Mesh(new T.SphereGeometry(0.042, 10, 8), stripeMat)
+    const hand = new T.Mesh(new T.SphereGeometry(0.036, 10, 8), stripeMat)
     hand.scale.set(0.95, 0.85, 1.15)
-    hand.position.set(s * 0.118, 0, 0.022)
+    hand.position.set(s * steerHalfW, 0, 0.018)
     wheelPivot.add(hand)
     gripTargets.push(hand)
 
-    const arm = new T.Mesh(new T.CapsuleGeometry(0.042, 1, 6, 10), suitMat)
+    const arm = new T.Mesh(new T.CapsuleGeometry(0.038, 1, 6, 10), suitMat)
     root.add(arm)
-    arms.push({ mesh: arm, shoulder: new T.Vector3(s * 0.16, 0.49, 0.18) })
+    arms.push({ mesh: arm, shoulder: new T.Vector3(s * 0.155, 0.47, 0.18) })
   }
   root.add(wheelPivot)
 
@@ -123,7 +98,7 @@ function buildF1Driver(name: string, env: T.Texture) {
   const tmpDir = new T.Vector3()
   const upVec = new T.Vector3(0, 1, 0)
   const updateArms = (turn: number) => {
-    wheelPivot.rotation.z = -turn * 0.72
+    wheelPivot.rotation.z = -turn * 0.58
     root.updateMatrixWorld(true)
     const rootInv = root.matrixWorld.clone().invert()
     for (let i = 0; i < 2; i++) {
@@ -285,7 +260,25 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     }
   }
 
-  const driver = buildF1Driver(name, env)
+  // Auto-compute each car's real steering wheel grip position in group space from measured rawCenter
+  const steerRaw: Record<string, [y: number, z: number, halfW: number]> = {
+    'Mercedes-AMG W17': [0.622, -0.552, 0.125],
+    'Oracle Red Bull RB22': [0.723, -0.579, 0.118],
+    'McLaren MCL40': [0.679, -0.581, 0.122],
+    'Ferrari SF-26': [0.48, -0.654, 0.124],
+    'Audi R26': [0.545, -0.606, 0.122],
+    'Aston Martin AMR26': [0.448, -0.599, 0.126],
+    'Cadillac MAC-26': [0.57, -0.622, 0.126],
+  }
+  const sr = steerRaw[name]
+  const steerPos = sr
+    ? new T.Vector3(
+        0,
+        -sr[1] * scale - groundY,
+        -sr[0] * scale - center.z,
+      )
+    : undefined
+  const driver = buildF1Driver(name, env, steerPos, sr ? sr[2] * scale : 0.125)
   const rearGlow = glow('#ff0738', 0.58, 0.34)
   rearGlow.name = 'F1_REAR_GLOW'
   rearGlow.position.set(0, 0.42, 2.55)
