@@ -46,6 +46,7 @@ import {
   loadMAC26,
   loadVF26,
   loadFW48,
+  loadA525,
   type LoadedF1,
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
@@ -333,6 +334,7 @@ async function init() {
     12: { load: () => loadMAC26(env), color: '#c8d2dc' },
     13: { load: () => loadVF26(env), color: '#e10600' },
     14: { load: () => loadFW48(env), color: '#005aff' },
+    15: { load: () => loadA525(env), color: '#ff5fa2' },
   }
   // F1-only game: default to Mercedes-AMG W17 (id 6) if saved car isn't an F1 car.
   const initialCarId = f1Loaders[savedCarId] ? savedCarId : 6
@@ -431,6 +433,8 @@ async function init() {
       model = await loadVF26(env).catch(() => formula('#e10600', env))
     } else if (rp.carId === 14) {
       model = await loadFW48(env).catch(() => formula('#005aff', env))
+    } else if (rp.carId === 15) {
+      model = await loadA525(env).catch(() => formula('#ff5fa2', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -905,6 +909,7 @@ async function init() {
     'Cadillac MAC-26': { color: '#d0d6e0', drivers: ['PER', 'BOT', 'COL', 'HER'] },
     'Haas VF-26': { color: '#e10600', drivers: ['OCO', 'BEA', 'MAG', 'FIT'] },
     'Williams FW48': { color: '#00a3ff', drivers: ['ALB', 'SAI', 'COL', 'SAR'] },
+    'Alpine A525': { color: '#ff5fa2', drivers: ['GAS', 'DOO', 'COL', 'OCO'] },
   }
   const fallbackDrivers = [
     'GAS', 'ALB', 'SAI', 'DOO', 'MAG', 'RIC', 'DEV', 'SAR', 'LAT', 'MAZ',

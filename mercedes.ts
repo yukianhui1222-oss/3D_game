@@ -19,6 +19,7 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Cadillac MAC-26': { helmet: 0xd8dde8, suit: 0x151922, stripe: 0xd4af37, visor: 0x2b3a55 },
   'Haas VF-26': { helmet: 0xf4f5f8, suit: 0x181a1f, stripe: 0xe10600, visor: 0x2b3446 },
   'Williams FW48': { helmet: 0x0b2a7d, suit: 0x0e2a66, stripe: 0x00a3ff, visor: 0xff6b00 },
+  'Alpine A525': { helmet: 0x0072ce, suit: 0x0a2b6b, stripe: 0xff5fa2, visor: 0x00b4ff },
 }
 
 function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steerHalfW = 0.125) {
@@ -545,6 +546,24 @@ export function loadFW48(env: T.Texture) {
         ['WHEEL_RF_45', 'WHEEL_RF_45', true, 0],
         ['WHEEL_LR_117', 'WHEEL_LR_117', false, 0],
         ['WHEEL_RR_96', 'WHEEL_RR_96', false, 0],
+      ],
+    },
+    env,
+  )
+}
+
+export function loadA525(env: T.Texture) {
+  return loadF1Glb(
+    './a525.glb',
+    'Alpine A525',
+    {
+      steer: 'STEER_HR_140',
+      drs: [],
+      wheels: [
+        ['WHEEL_LF_402', 'TYRE_LF_401', true, 0],
+        ['WHEEL_RF_19', 'TYRE_RF_18', true, 0],
+        ['WHEEL_LR_89', 'TYRE_LR_88', false, 0],
+        ['WHEEL_RR_305', 'TYRE_RR_304', false, 0],
       ],
     },
     env,
