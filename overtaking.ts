@@ -7,6 +7,24 @@ type Zone = readonly [detection: number, opening: number, closing: number]
 // Leave room for braking before the next turn, including for a boosted car.
 export const zones: Record<string, readonly Zone[]> = {
   bay: [[5, 30, 95]],
+  spielberg: [
+    [8, 55, 176],
+    [440, 515, 1050],
+    [1345, 1420, 1860],
+  ],
+  interlagos: [
+    [725, 800, 1170],
+    [3510, 3610, 3920],
+  ],
+  melbourne: [
+    [545, 610, 886],
+    [2600, 2700, 3120],
+    [3530, 3600, 3900],
+  ],
+  austin: [
+    [8, 55, 165],
+    [2380, 2460, 3200],
+  ],
   bahrain: [
     [8, 55, 280],
     [2710, 2780, 3040],

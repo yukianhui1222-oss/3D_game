@@ -1,5 +1,6 @@
 Track coordinates adapted from https://github.com/bacinger/f1-circuits
 circuits/it-1922.geojson, gb-1948.geojson, be-1925.geojson, bh-2002.geojson
+circuits/at-1969.geojson, br-1940.geojson, au-1953.geojson, us-2012.geojson
 MIT License
 
 Copyright (c) 2019-2025 Tomislav Bacinger

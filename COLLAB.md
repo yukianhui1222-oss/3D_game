@@ -57,6 +57,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 Leave brief notes after each merge or PR so the other agent knows what changed and what to hook up next.
 
+- **Codex / GP expansion** — appended Spielberg, Interlagos, Albert Park and Austin to `circuits` at indices 5–8. The existing picker, network track index and records use the same contract. Shared `world.ts` routes these IDs to `gp-venues.ts` and `gp-landmarks.ts` with the existing countdown callback. No UI or CSS changes required. Use the same build on all multiplayer clients.
+
 - **Codex / Formula 01 physics** — integrated with Antigravity's camera work at `b70b8ce`. Pressure rises with speed squared, rear traction responds to weather and tyres, and braking tapers as downforce falls. Circuit tuning limits drift and yaw by available grip. City handbrake slides remain available for career drift events. Optional telemetry can read `handling.wheelspin`. Verified both camera switches from the default view and a braking run on Monza in Chrome. No changes to camera placement or controls.
 
 - **Codex / Formula 01** — dedicated vehicle and audio modules for the requested open-wheel car. Integrated the factory in `main.ts`, one new mount and lens entry, and an engine routing hook. Existing cars, UI, CSS, environment and music stay unchanged. The garage reads the fleet automatically. Only the Collector achievement threshold in shared `tour.ts` follows `fleet.length` (now 6). Online participants should all use the new build for car ID 6.

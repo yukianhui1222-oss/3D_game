@@ -1,6 +1,7 @@
 import { elevation } from './elevation.ts'
 import { CatmullRomCurve3, Vector3, Vector2 } from 'three'
 import { monza, silverstone, spa, bahrain } from './gp-lines.ts'
+import { spielberg, interlagos, melbourne, austin } from './gp-expansion.ts'
 export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
 
 const curve = new CatmullRomCurve3(
@@ -48,6 +49,7 @@ function grandPrix(
   radius: number,
   widen: number,
   start = 0,
+  gridBack = 0,
 ) {
   const count = Math.round(metres / 2)
   const span = Math.ceil(radius * 1.5)
@@ -77,8 +79,14 @@ function grandPrix(
   const route = resample(smooth(resample(wide, count)), Math.round(metres / 6))
   const heading = route[1].clone().sub(route.at(-1)!).angle() + Math.PI / 2
   const origin = route[0].clone()
-  const pts = route.map((p) => {
+  const pts = route.map((p, i) => {
     p.sub(origin).rotateAround(new Vector2(), -heading)
+    // Align surveyed grid noise with the pit wall, blending out before either bend.
+    if (gridBack) {
+      const d = (i * metres) / route.length
+      const t = clamp(Math.min(d - 160, metres - d - gridBack) / 105, 0, 1)
+      p.x *= t * t * (3 - 2 * t)
+    }
     return new Vector3(p.x, 0, p.y)
   })
   const path = new CatmullRomCurve3(pts, true)
@@ -258,6 +266,38 @@ export const circuits = [
     'Round La Source and build speed for the Kemmel Straight.',
     ['#ffdc65', '#60d8ff'],
     grandPrix(spa, 7004, 33, 31),
+  ),
+  circuit(
+    'spielberg',
+    'Red Bull Ring',
+    'Austria',
+    'Climb to the hairpin, then dive back into the valley.',
+    ['#ff6541', '#f4fafc'],
+    grandPrix(spielberg, 4318, 25, 22, 0, 180),
+  ),
+  circuit(
+    'interlagos',
+    'Interlagos',
+    'Brazil',
+    'Attack the Senna S and carry speed up the hill to the line.',
+    ['#ffe245', '#35e2a0'],
+    grandPrix(interlagos, 4309, 21, 17, 0, 155),
+  ),
+  circuit(
+    'melbourne',
+    'Albert Park',
+    'Australia',
+    'Thread the lakeside chicane between the park and skyline.',
+    ['#50e3ff', '#ffcf41'],
+    grandPrix(melbourne, 5278, 21, 16, 0, 326),
+  ),
+  circuit(
+    'austin',
+    'Circuit of the Americas',
+    'Austin, USA',
+    'Brake uphill at Turn 1 and link the fast Texas esses.',
+    ['#ff525f', '#47abff'],
+    grandPrix(austin, 5513, 30, 27, 0, 185),
   ),
 ]
 export type Circuit = (typeof circuits)[number]

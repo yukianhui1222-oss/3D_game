@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import { scenery } from './scenery.ts'
+import { gpLocations, buildGrandPrix } from './gp-venues.ts'
 import { asphalt, type Ignition } from './asphalt.ts'
 import type { Weather } from './weather.ts'
 import { glow } from './car.ts'
@@ -21,6 +22,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
   scene.add(root)
   const pavement = asphalt(root)
   const bay = id === 'bay'
+  const location = gpLocations[id]
   let seed = 713
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const pink = Number(colors[1].replace('#', '0x')),
@@ -264,6 +266,8 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     pavement.attach(streets)
     city.add(streets)
     city.visible = false
+  } else if (location) {
+    signals = buildGrandPrix(course, track, box, rand, canvas).signals
   } else {
     signals = scenery(course, track, box, rand, canvas)
   }
@@ -340,9 +344,9 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
   const kerb = bay
     ? null
     : canvas(16, 256, (c) => {
-        c.fillStyle = id === 'silverstone' ? '#171a20' : '#cd3030'
+        c.fillStyle = location?.kerb ?? (id === 'silverstone' ? '#171a20' : '#cd3030')
         c.fillRect(0, 0, 16, 256)
-        c.fillStyle = id === 'spa' ? '#ffce39' : '#f4f3ff'
+        c.fillStyle = location?.stripe ?? (id === 'spa' ? '#ffce39' : '#f4f3ff')
         for (let i = 0; i < 4; i++) c.fillRect(0, i * 64, 16, 32)
       })
   if (kerb) {
@@ -358,9 +362,9 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         s * 9.42,
         s * 12.7,
         0.012,
-        id === 'bahrain' ? 0xd8b783 : id === 'silverstone' ? 0x35775f : 0x50814c,
+        location?.apron ?? (id === 'bahrain' ? 0xd8b783 : id === 'silverstone' ? 0x35775f : 0x50814c),
       )
-      ribbon(s * 12.72, s * 17.4, -0.06, id === 'bahrain' ? 0xe2ba87 : 0x758d52)
+      ribbon(s * 12.72, s * 17.4, -0.06, location?.verge ?? (id === 'bahrain' ? 0xe2ba87 : 0x758d52))
       continue
     }
     ribbon(s * 10.65, s * 10.82, 0.01, 0xffeefc)
@@ -391,6 +395,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
           d = (i * length) / count
         let wall = 0xb0b6b8
         if (Math.abs(course.delta(d, 0)) < 180) wall = 0xd5d4cb
+        else if (location) wall = location.wall[Math.floor(d / 12) % location.wall.length]
         else if (id === 'spa') wall = Math.floor(d / 6) % 2 ? 0xd73128 : 0xf5ca28
         else if (id === 'silverstone') wall = Math.floor(d / 12) % 2 ? 0x202632 : 0xe4e6eb
         panel(a[0], a[1], b[1], b[0], wall)
@@ -412,7 +417,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
     (word, i) =>
       new T.MeshBasicMaterial({
         map: canvas(512, 128, (c) => {
-          c.fillStyle = bay ? (i % 2 ? colors[1] : '#13102c') : i % 2 ? '#a92631' : '#1c3448'
+          c.fillStyle = bay ? (i % 2 ? colors[1] : '#13102c') : i % 2 ? (location?.sign ?? '#a92631') : '#1c3448'
           c.fillRect(0, 0, 512, 128)
           c.fillStyle = bay ? (i % 2 ? '#13102c' : colors[0]) : '#ffffff'
           c.font = 'italic 900 69px Arial'
@@ -510,7 +515,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       if (
         fence &&
         i % 5 === 0 &&
-        (grid || Math.abs(Math.sin(yaw(d + 20) - yaw(d - 20))) > 0.1 || id === 'monza')
+        (grid || Math.abs(Math.sin(yaw(d + 20) - yaw(d - 20))) > 0.1 || id === 'monza' || id === 'melbourne')
       ) {
         const span = (length / count) * 5
         const a = point(d - span / 2, s * 12.65),

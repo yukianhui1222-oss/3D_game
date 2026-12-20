@@ -2,6 +2,27 @@
 // The lap ranges and key climbs follow Formula 1's "Highs and lows" (see README).
 // Intermediate heights are authored approximations, with level pit boxes.
 const profiles: Record<string, [number, number][]> = {
+  spielberg: [
+    [0, 0], [145, 0], [320, 10], [615, 23], [970, 39], [1247, 63.3],
+    [1610, 47], [2060, 21], [2270, 15], [2550, 26], [2960, 13],
+    [3310, 17], [3660, 24], [3890, 8], [4163, 0],
+  ],
+  interlagos: [
+    [0, 0], [150, 0], [280, 3], [420, -9], [620, -24], [1100, -33],
+    [1495, -40], [1770, -27], [1970, -14], [2328, -5], [2560, -16],
+    [2750, -10], [2990, -24], [3250, -33], [3590, -22], [3900, -6], [4150, 0],
+  ],
+  melbourne: [
+    [0, 0], [160, 0], [400, 0.8], [1065, 1.7], [1460, 1.1], [1865, 2.1],
+    [2190, 1.4], [2840, 0.4], [3370, 0.9], [4080, 2.6], [4470, 1.4],
+    [4750, 1.7], [5050, 0],
+  ],
+  austin: [
+    [0, 0], [115, 0], [170, 4], [302, 20], [345, 22.9], [610, 1.2],
+    [900, 6], [1200, 4], [1650, 16], [1890, 18], [2170, 2], [2280, 4],
+    [2650, 12], [3150, 1], [3440, 3], [3700, 0], [4040, 2], [4470, 0],
+    [4770, -4], [4950, -8], [5060, -7], [5360, 0],
+  ],
   spa: [
     [0, 0],
     [115, 0],
@@ -87,6 +108,26 @@ const profiles: Record<string, [number, number][]> = {
 
 // Approximate positions on the in-game lap. Keep only the most useful calls.
 const turns: Record<string, [number, string][]> = {
+  spielberg: [
+    [317, 'Turn 1'], [1247, 'Turn 3 hairpin'], [2063, 'Turn 4'],
+    [2554, 'Turn 6'], [2969, 'Turn 7'], [3658, 'Rindt'], [3880, 'Turn 10'],
+  ],
+  interlagos: [
+    [350, 'Senna S'], [560, 'Curva do Sol'], [1000, 'Reta Oposta'],
+    [1361, 'Descida do Lago'], [1973, 'Ferradura'], [2328, 'Laranjinha'],
+    [2748, 'Bico de Pato'], [2904, 'Mergulho'], [3246, 'Junção'], [3984, 'Café'],
+  ],
+  melbourne: [
+    [329, 'Jones'], [1067, 'Turn 3'], [1433, 'Turn 5'], [1865, 'Turn 6'],
+    [2483, 'Lakeside'], [3330, 'Turns 9 – 10'], [4090, 'Turn 11'],
+    [4350, 'Turn 12'], [4612, 'Turn 13'], [4762, 'Turn 14'],
+  ],
+  austin: [
+    [329, 'Big Red'], [581, 'Turn 2'], [942, 'The Esses'], [1589, 'Turns 8 – 9'],
+    [1865, 'Turn 10'], [2267, 'Turn 11 hairpin'], [2900, 'Back straight'],
+    [3437, 'Turn 12'], [3652, 'Stadium'], [3977, 'Turn 15'], [4320, 'Tower'],
+    [4745, 'Turn 19'], [5051, 'Turn 20'],
+  ],
   spa: [
     [245, 'La Source'],
     [890, 'Eau Rouge'],

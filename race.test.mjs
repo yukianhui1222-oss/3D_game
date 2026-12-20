@@ -52,7 +52,10 @@ for (const course of circuits) {
 }
 
 test('GP layouts have a clear starting grid, distinct turns and braking zones', () => {
-  const lengths = { monza: 5793, silverstone: 5891, spa: 7004, bahrain: 5412 }
+  const lengths = {
+    monza: 5793, silverstone: 5891, spa: 7004, bahrain: 5412,
+    spielberg: 4318, interlagos: 4309, melbourne: 5278, austin: 5513,
+  }
   for (const c of circuits.slice(1)) {
     assert.equal(c.length, lengths[c.id])
     assert.ok(c.point(0).length() < 0.01)
@@ -75,6 +78,11 @@ test('GP layouts have a clear starting grid, distinct turns and braking zones', 
       const speed = c.pace(d, 3)
       topPace = Math.max(topPace, speed)
       assert.ok(speed > 15 && speed <= 75)
+    }
+    // A continuous pit straight can straddle the timing line (Albert Park).
+    for (let d = 0; d < c.length && straight; d++) {
+      if (Math.abs(Math.sin(c.yaw(d + 1) - c.yaw(d))) >= 0.002) break
+      longest = Math.max(longest, ++straight)
     }
     assert.ok(topPace > 70, c.name)
     assert.ok(longest >= 450 && changes >= 10, c.name)
@@ -189,7 +197,10 @@ test('a rail does not snap the heading, and nitro release keeps momentum', () =>
 import { Group } from 'three'
 import { terrain } from './terrain.ts'
 
-const relief = { monza: 12.8, silverstone: 11.3, spa: 102.2, bahrain: 16.9 }
+const relief = {
+  monza: 12.8, silverstone: 11.3, spa: 102.2, bahrain: 16.9,
+  spielberg: 63.3, interlagos: 43, melbourne: 2.6, austin: 30.9,
+}
 for (const c of circuits.slice(1)) {
   test(c.name + ' elevation joins across laps and keeps terrain below both shoulders', () => {
     const { profile, length } = c
@@ -233,16 +244,27 @@ test('slope acceleration follows the direction of travel', () => {
   assert.ok(speed(0.15, Math.PI) > speed(0, Math.PI))
 })
 import { venue } from './venues.ts'
+import { gpLocations, buildGrandPrix } from './gp-venues.ts'
+import { shore } from './gp-landmarks.ts'
 import { Texture, Vector3, Euler } from 'three'
+test('new GP venues retain existing track IDs and keep water clear of the racing surface', () => {
+  assert.deepEqual(circuits.slice(0, 5).map(c => c.id), ['bay', 'bahrain', 'silverstone', 'monza', 'spa'])
+  for (const c of circuits.slice(5)) {
+    assert.ok(gpLocations[c.id])
+    for (let d = 0; d <= 152; d += 8) assert.ok(Math.abs(c.point(d).x) < 0.1)
+    for (const {x, z} of c.samples) assert.ok(shore(c.id, x, z) > 20)
+  }
+})
 for (const c of circuits.slice(1)) {
   test(c.name + ' keeps stands and pits clear of the racing line and releases the lights at GO', () => {
     const g = new Group()
     const boxes = []
-    const { signals } = venue(
+    let seed = 713
+    const { signals } = (gpLocations[c.id] ? buildGrandPrix : venue)(
       c,
       g,
       (p, w, h, d, color, a = 0, material, pitch = 0) => boxes.push({ p, w, h, d, a, pitch }),
-      () => 0.5,
+      () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
       () => new Texture(),
     )
     const lamps = g.children.filter((o) => o.geometry.type === 'CircleGeometry')

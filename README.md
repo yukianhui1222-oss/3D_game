@@ -74,9 +74,13 @@ Choose **Circuit race** or **Hot pursuit**, then open **Track** before pressing 
 | [Silverstone](https://www.formula1.com/en/racing/2025/great-britain) | 5.891 km | Fast changes of direction and open airfield scenery |
 | [Spa-Francorchamps](https://www.formula1.com/en/racing/2025/belgium) | 7.004 km | Forest loop with La Source and the Kemmel Straight |
 | [Bahrain](https://www.formula1.com/en/racing/2025/bahrain) | 5.412 km | Desert straights, heavy braking and tight exits |
+| Red Bull Ring | 4.318 km | Uphill hairpin, long acceleration zones and a downhill finish |
+| Interlagos | 4.309 km | Downhill Senna S, tight infield and a climbing finish |
+| Albert Park | 5.278 km | Fast lakeside bends and a technical final sector |
+| [Circuit of the Americas](https://www.formula1.com/en/information/united-states-circuit-of-the-americas-austin.5RpZ6us0a3FoaoRxTMpbxI) | 5.513 km | Uphill first corner, fast esses and long back straight |
 | Bay City | 1.816 km | Original waterfront circuit with a mix of turns |
 
-The four Grand Prix tracks are unofficial arcade adaptations. Monza is the initial selection. The layouts use [circuit coordinates by Tomislav Bacinger](https://github.com/bacinger/f1-circuits) under the [MIT license](circuits-LICENSE.txt). The game widens tight corners and scales each lap to the published length. Hand-shaped height curves use [F1's elevation ranges](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc) and the [Eau Rouge and Raidillon climb](https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs) as references. Heights between landmarks, widths and scenery are approximate. Grade affects speed, vehicle orientation and the chase camera. Collisions stay planar and Bay City stays flat. The numbered boards mark approaches to slow corners. The four new tracks have separate records from the retired layouts.
+The eight Grand Prix tracks are unofficial arcade adaptations. Monza is the initial selection. The layouts use [circuit coordinates by Tomislav Bacinger](https://github.com/bacinger/f1-circuits) under the [MIT license](circuits-LICENSE.txt). The game widens tight corners and scales each lap to the published length. Hand-shaped height curves use [F1's elevation ranges](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc) and the [Eau Rouge and Raidillon climb](https://www.formula1.com/en/latest/article/explained-how-every-corner-at-the-circuit-de-spa-francorchamps-got-its-name.1o6cyXf5F6q9VFFcgMqTqs) as references. Heights between landmarks, widths and scenery are approximate. Grade affects speed, vehicle orientation and the chase camera. Collisions stay planar and Bay City stays flat. The numbered boards mark approaches to slow corners. Each circuit has its own records.
 
 ## Garage
 
@@ -137,6 +141,10 @@ The venues use original procedural models, with approximate placement and propor
 - [Silverstone](https://www.hilton.com/en-gb/hotels/bhxssgi-hilton-garden-inn-silverstone/) pairs the Wing with a hotel and footbridge on Hamilton Straight.
 - [Spa](https://oversteer48.com/gold-4-spa-francorchamps/) has forested slopes and stepped stands on the run from La Source to Raidillon.
 - [Bahrain](https://www.bahraingp.com/blog/news/f1-fans-first-to-witness-bahrains-iconic-bic-tower-in-a-whole-new-light/) features the eight-storey tower, tent roofs, palms and floodlights.
+- Spielberg has an alpine ridge, chalets, orange stands and a bull sculpture in a steel arch.
+- Interlagos has a scoring pylon, green and yellow kerbs, spectator bridges and São Paulo towers.
+- Albert Park has a sculpted shoreline, sailboats, catch fences and a city skyline.
+- Austin has a red observation tower, a concert stage and campers along the back straight.
 
 ## Build and test
 
