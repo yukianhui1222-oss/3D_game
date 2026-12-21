@@ -887,33 +887,50 @@ function addConformedSideDecal(
   offset = 0.014,
   segsZ = 16,
   segsY = 4,
+  fallbackX = 0.62,
+  minHitX = 0.04,
 ) {
   const ray = new T.Raycaster()
   const origin = new T.Vector3()
   const dir = new T.Vector3(-side, 0, 0)
   const geo = new T.PlaneGeometry(zMax - zMin, yMax - yMin, segsZ, segsY)
   const pos = geo.attributes.position as T.BufferAttribute
-  let hits = 0
+  const rawXs: (number | null)[] = []
+  const zs: number[] = []
+  const ys: number[] = []
+  const validXs: number[] = []
   for (let i = 0; i < pos.count; i++) {
     const u = (pos.getX(i) + (zMax - zMin) * 0.5) / (zMax - zMin)
     const v = (pos.getY(i) + (yMax - yMin) * 0.5) / (yMax - yMin)
     // Left-to-right facing each side: +X (right) reads rear(+Z)->front(-Z); -X (left) reads front(-Z)->rear(+Z)
     const z = side === 1 ? zMax - u * (zMax - zMin) : zMin + u * (zMax - zMin)
     const y = yMin + v * (yMax - yMin)
+    zs.push(z)
+    ys.push(y)
     origin.set(side * 2.5, y, z)
     ray.set(origin, dir)
     const res = ray.intersectObjects(targets, false)
-    if (res.length > 0) {
-      const p = res[0].point
-      pos.setXYZ(i, p.x + side * offset, p.y, p.z)
-      hits++
+    if (res.length > 0 && res[0].point.x * side >= minHitX) {
+      const absX = Math.abs(res[0].point.x)
+      rawXs.push(absX)
+      validXs.push(absX)
     } else {
-      pos.setXYZ(i, side * 0.62, y, z)
+      rawXs.push(null)
     }
   }
-  if (hits < 4) {
+  if (validXs.length < 4) {
     geo.dispose()
     return
+  }
+  validXs.sort((a, b) => a - b)
+  const medX = validXs[Math.floor(validXs.length / 2)] || fallbackX
+  // Clamp outliers to prevent raycast spikes when panel edges graze halo/airbox/opposite side
+  const maxX = Math.min(fallbackX + 0.18, medX + 0.14)
+  const minClampX = Math.max(minHitX, medX - 0.14)
+  for (let i = 0; i < pos.count; i++) {
+    const rx = rawXs[i]
+    const absX = rx === null ? medX : Math.min(maxX, Math.max(minClampX, rx))
+    pos.setXYZ(i, side * (absX + offset), ys[i], zs[i])
   }
   geo.computeVertexNormals()
   const mat = new T.MeshBasicMaterial({
@@ -1059,8 +1076,8 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
       const mgTex = makeMoneyGramFinTexture()
       const noseTex = makeHaasNoseTexture()
       for (const side of [-1, 1] as const) {
-        addConformedSideDecal(car.group, bodyTargets, haasTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4)
-        addConformedSideDecal(car.group, bodyTargets, mgTex, side, 0.34, 1.38, 0.69, 0.87, 0.015, 12, 3)
+        addConformedSideDecal(car.group, bodyTargets, haasTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4, 0.62, 0.35)
+        addConformedSideDecal(car.group, bodyTargets, mgTex, side, 0.52, 1.46, 0.65, 0.81, 0.014, 12, 3, 0.16, 0.03)
       }
       addConformedTopDecal(car.group, bodyTargets, noseTex, 0.145, -2.18, -1.24, 0.014)
     } else if (name === 'Williams FW48') {
@@ -1068,8 +1085,8 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
       const finTex = makeWilliamsFinTexture()
       const noseTex = makeWilliamsNoseTexture()
       for (const side of [-1, 1] as const) {
-        addConformedSideDecal(car.group, bodyTargets, wilTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4)
-        addConformedSideDecal(car.group, bodyTargets, finTex, side, 0.34, 1.38, 0.69, 0.87, 0.015, 12, 3)
+        addConformedSideDecal(car.group, bodyTargets, wilTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4, 0.62, 0.35)
+        addConformedSideDecal(car.group, bodyTargets, finTex, side, 0.52, 1.46, 0.65, 0.81, 0.014, 12, 3, 0.16, 0.03)
       }
       addConformedTopDecal(car.group, bodyTargets, noseTex, 0.145, -2.18, -1.24, 0.014)
     }
