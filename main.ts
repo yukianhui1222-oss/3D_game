@@ -3775,8 +3775,8 @@ async function init() {
     preloadEl.classList.remove('on')
     show('filmPreload', false)
     show('filmPercent', false)
-    show('fbDualA', false)
-    show('fbDualB', false)
+    show('splitHud', false)
+    splitShot = null
     show('film', false)
     motor?.mute()
     last = performance.now()
@@ -3799,6 +3799,12 @@ async function init() {
     }
   }
   $('skipFilm').onclick = finishFilm
+  let splitShot: {
+    a: { group: T.Group; name: string; color: string; tag: string }
+    b: { group: T.Group; name: string; color: string; tag: string }
+    smooth: number
+    idx: number
+  } | null = null
   const aerialDur = 2.2
   const flybyDur = 3.2
   // Mix solo hero shots and side-by-side dual shots for tighter, punchier pacing (11 cars -> 7 shots):
@@ -3852,6 +3858,7 @@ async function init() {
       const activeIds = shots[idx] ?? [0]
       const entry = showcaseList[activeIds[0]]
       const entryB = activeIds.length > 1 ? showcaseList[activeIds[1]] : undefined
+      splitShot = null
       const total = openingDur()
       const aerialEnd = windowEnd + aerialDur
       if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
@@ -3952,35 +3959,18 @@ async function init() {
         }
         const sideSign = idx % 2 === 0 ? 1 : -1
         if (entryB) {
-          // Place both cars cleanly side-by-side so they share the frame like an F1 duel shot
-          const pairD = -12 - idx * 8.0
-          const pa = course.point(pairD, -3.5)
-          const pb = course.point(pairD, 3.5)
-          const ph = course.yaw(pairD)
-          entry.group.position.copy(pa)
-          pose(entry.group, ph, ph, course.laneGrade(pairD, -3.5))
-          entryB.group.position.copy(pb)
-          pose(entryB.group, ph, ph, course.laneGrade(pairD, 3.5))
-          const mx = (pa.x + pb.x) * 0.5
-          const my = (pa.y + pb.y) * 0.5
-          const mz = (pa.z + pb.z) * 0.5
-          const shot = idx % 2
-          if (shot === 0) {
-            camera.position.set(
-              mx + sideSign * T.MathUtils.lerp(4.2, 2.2, smooth),
-              my + T.MathUtils.lerp(3.2, 1.85, smooth),
-              mz + T.MathUtils.lerp(-8.8, -6.4, smooth),
-            )
-            camera.fov = T.MathUtils.lerp(45, 39, smooth)
-          } else {
-            camera.position.set(
-              mx + sideSign * T.MathUtils.lerp(3.8, 1.9, smooth),
-              my + T.MathUtils.lerp(1.45, 2.85, smooth),
-              mz + T.MathUtils.lerp(8.6, 6.2, smooth),
-            )
-            camera.fov = T.MathUtils.lerp(46, 40, smooth)
-          }
-          camera.lookAt(mx, my + 0.56, mz)
+          // Activate true F1 split-screen: independent hero camera per half-screen!
+          splitShot = { a: entry, b: entryB, smooth, idx }
+          const barA = $('splitBarA')
+          const barB = $('splitBarB')
+          barA.style.background = entry.color
+          barA.style.color = entry.color
+          barB.style.background = entryB.color
+          barB.style.color = entryB.color
+          text('splitNameA', entry.name)
+          text('splitMetaA', entry.tag)
+          text('splitNameB', entryB.name)
+          text('splitMetaB', entryB.tag)
         } else {
           const tx = entry.group.position.x
           const ty = entry.group.position.y
@@ -4035,40 +4025,21 @@ async function init() {
           distance: flybyDist,
         })
       }
-      // Project floating dual labels cleanly right above each car (never clipped at screen edges)
-      const projV = new T.Vector3()
-      const placeDualTag = (elId: string, item: { group: T.Group; name: string; color: string }, yOff: number, alpha: number) => {
-        const el = $(elId)
-        projV.set(item.group.position.x, item.group.position.y + yOff, item.group.position.z)
-        projV.project(camera)
-        const sx = clamp((projV.x * 0.5 + 0.5) * innerWidth, 160, innerWidth - 160)
-        const sy = clamp((-projV.y * 0.5 + 0.5) * innerHeight, 72, innerHeight - 110)
-        el.style.left = sx + 'px'
-        el.style.top = sy + 'px'
-        el.style.opacity = String(alpha)
-        el.style.setProperty('--tag-color', item.color)
-        const sp = el.querySelector('span')
-        if (sp && sp.textContent !== item.name) sp.textContent = item.name
-      }
       const inDualShot = Boolean(entryB && t < windowEnd)
-      show('fbDualA', inDualShot)
-      show('fbDualB', inDualShot)
-      if (inDualShot && entry && entryB) {
-        // Vertical stagger if the two cars project near each other horizontally, zero overlap!
-        const aX = entry.group.position.clone().setY(entry.group.position.y + 1.45).project(camera).x
-        const bX = entryB.group.position.clone().setY(entryB.group.position.y + 1.45).project(camera).x
-        const tooClose = Math.abs(aX - bX) < 0.42
-        const aOff = tooClose ? (aX <= bX ? 1.95 : 1.32) : 1.48
-        const bOff = tooClose ? (aX <= bX ? 1.32 : 1.95) : 1.48
-        const tagAlpha =
-          T.MathUtils.smoothstep(u, 0, 0.14) * (1 - T.MathUtils.smoothstep(u, 0.86, 1.0))
-        placeDualTag('fbDualA', entry, aOff, tagAlpha)
-        placeDualTag('fbDualB', entryB, bOff, tagAlpha)
-      }
-      // Crisp pop-in / fade-out of the big slanted car name card on solo shots only.
+      show('splitHud', inDualShot)
+      // Crisp pop-in / fade-out of the matching broadcast name card(s).
       const cardIn = T.MathUtils.smoothstep(u, 0, 0.16)
       const cardOut = 1 - T.MathUtils.smoothstep(u, 0.84, 1.0)
       const overallOut = 1 - T.MathUtils.smoothstep(t, windowEnd - 0.25, windowEnd + 0.15)
+      if (inDualShot) {
+        const sc = cardIn * cardOut * overallOut
+        const cA = $('splitCardA')
+        const cB = $('splitCardB')
+        cA.style.opacity = String(sc)
+        cB.style.opacity = String(sc)
+        cA.style.transform = 'skew(-10deg) translateX(' + ((1 - cardIn) * -28) + 'px)'
+        cB.style.transform = 'skew(-10deg) translateX(' + ((1 - cardIn) * 28) + 'px)'
+      }
       const bc = inDualShot ? 0 : cardIn * cardOut * overallOut
       broadcast.style.opacity = String(bc)
       broadcast.style.transform =
@@ -4172,8 +4143,43 @@ async function init() {
         dt = 0
       } else {
         playFilm(state, dt)
-        world.sky.position.copy(camera.position)
-        renderer.render(scene, camera)
+        if (splitShot && state === 'opening') {
+          const { a, b, smooth, idx } = splitShot
+          const w = innerWidth
+          const h = innerHeight
+          const half = Math.floor(w * 0.5)
+          const savedAspect = camera.aspect
+          const savedFov = camera.fov
+          camera.aspect = Math.max(0.2, half / Math.max(1, h))
+          renderer.setScissorTest(true)
+          const renderHalf = (item: { group: T.Group }, vx: number, vw: number, sign: number) => {
+            const tx = item.group.position.x
+            const ty = item.group.position.y
+            const tz = item.group.position.z
+            camera.position.set(
+              tx + sign * T.MathUtils.lerp(4.4, 2.75, smooth),
+              ty + T.MathUtils.lerp(2.25, 1.15, smooth),
+              tz + T.MathUtils.lerp(-4.6, -3.1, smooth),
+            )
+            camera.fov = T.MathUtils.lerp(42, 36, smooth)
+            camera.lookAt(tx, ty + 0.56, tz - 0.1)
+            camera.updateProjectionMatrix()
+            world.sky.position.copy(camera.position)
+            renderer.setViewport(vx, 0, vw, h)
+            renderer.setScissor(vx, 0, vw, h)
+            renderer.render(scene, camera)
+          }
+          renderHalf(a, 0, half, idx % 2 === 0 ? 1 : -1)
+          renderHalf(b, half, w - half, idx % 2 === 0 ? -1 : 1)
+          renderer.setScissorTest(false)
+          renderer.setViewport(0, 0, w, h)
+          camera.aspect = savedAspect
+          camera.fov = savedFov
+          camera.updateProjectionMatrix()
+        } else {
+          world.sky.position.copy(camera.position)
+          renderer.render(scene, camera)
+        }
         requestAnimationFrame(loop)
         return
       }

@@ -5039,42 +5039,81 @@ main#menu {
   display: none !important;
 }
 
-/* ── Live 3D-tracked floating labels above each car during dual showcase shots ── */
-.fbDualTag {
+/* ── True F1 broadcast half-and-half split-screen HUD for dual showcase shots ── */
+#splitHud {
   position: fixed;
+  inset: 0;
   z-index: 6;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 18px 7px 10px;
-  background: rgba(6, 10, 22, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  backdrop-filter: blur(8px);
-  transform: translate(-50%, -100%) skew(-10deg);
   pointer-events: none;
-  white-space: nowrap;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-  transition: opacity 0.18s ease;
 }
-.fbDualTag[hidden] {
+#splitHud[hidden] {
   display: none !important;
 }
-.fbDualTag .fbDualBar {
-  display: block;
-  width: 5px;
-  height: 28px;
-  border-radius: 2px;
-  background: var(--tag-color, #33f5ff);
-  box-shadow: 0 0 14px var(--tag-color, #33f5ff);
+#splitHud .splitLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, #33f5ff 50%, rgba(255, 255, 255, 0.25) 100%);
+  box-shadow: 0 0 18px rgba(51, 245, 255, 0.65);
 }
-.fbDualTag span {
+#splitHud .splitCard {
+  position: absolute;
+  bottom: clamp(54px, 9.5vh, 96px);
+  display: flex;
+  align-items: stretch;
+  max-width: 44vw;
+  background: linear-gradient(90deg, rgba(6, 10, 22, 0.78) 0%, rgba(6, 10, 22, 0.42) 100%);
+  backdrop-filter: blur(8px);
+  transform: skew(-10deg);
+  padding: 10px 22px 10px 0;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+#splitHud .splitCard.left {
+  left: 3.2vw;
+}
+#splitHud .splitCard.right {
+  left: calc(50% + 3.2vw);
+}
+#splitHud .fbBar {
+  width: 6px;
+  margin-right: 16px;
+  background: #33f5ff;
+  box-shadow: 0 0 16px currentColor;
+  flex-shrink: 0;
+}
+#splitHud .fbBody {
+  min-width: 0;
+}
+#splitHud .fbKicker {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(10px, 0.85vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 2px;
+}
+#splitHud strong {
+  display: block;
   font-family: 'Orbitron', sans-serif;
-  font-size: clamp(16px, 1.8vw, 26px);
+  font-size: clamp(18px, 2.05vw, 32px);
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: #ffffff;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+}
+#splitHud .fbMeta {
+  margin-top: 2px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(11px, 0.9vw, 14px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #33f5ff;
 }
 @keyframes filmWipeSweep {
   0% {
