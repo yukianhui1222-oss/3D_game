@@ -814,8 +814,8 @@ function addConformedSideDecal(
   for (let i = 0; i < pos.count; i++) {
     const u = (pos.getX(i) + (zMax - zMin) * 0.5) / (zMax - zMin)
     const v = (pos.getY(i) + (yMax - yMin) * 0.5) / (yMax - yMin)
-    // Flip horizontal text progression on opposite side so text always reads left-to-right!
-    const z = side === 1 ? zMin + u * (zMax - zMin) : zMax - u * (zMax - zMin)
+    // Left-to-right facing each side: +X (right) reads rear(+Z)->front(-Z); -X (left) reads front(-Z)->rear(+Z)
+    const z = side === 1 ? zMax - u * (zMax - zMin) : zMin + u * (zMax - zMin)
     const y = yMin + v * (yMax - yMin)
     origin.set(side * 2.5, y, z)
     ray.set(origin, dir)
