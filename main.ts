@@ -3775,6 +3775,8 @@ async function init() {
     preloadEl.classList.remove('on')
     show('filmPreload', false)
     show('filmPercent', false)
+    show('fbDualA', false)
+    show('fbDualB', false)
     show('film', false)
     motor?.mute()
     last = performance.now()
@@ -4033,11 +4035,41 @@ async function init() {
           distance: flybyDist,
         })
       }
-      // Crisp pop-in / fade-out of the big slanted car name card on each cut.
+      // Project floating dual labels cleanly right above each car (never clipped at screen edges)
+      const projV = new T.Vector3()
+      const placeDualTag = (elId: string, item: { group: T.Group; name: string; color: string }, yOff: number, alpha: number) => {
+        const el = $(elId)
+        projV.set(item.group.position.x, item.group.position.y + yOff, item.group.position.z)
+        projV.project(camera)
+        const sx = clamp((projV.x * 0.5 + 0.5) * innerWidth, 160, innerWidth - 160)
+        const sy = clamp((-projV.y * 0.5 + 0.5) * innerHeight, 72, innerHeight - 110)
+        el.style.left = sx + 'px'
+        el.style.top = sy + 'px'
+        el.style.opacity = String(alpha)
+        el.style.setProperty('--tag-color', item.color)
+        const sp = el.querySelector('span')
+        if (sp && sp.textContent !== item.name) sp.textContent = item.name
+      }
+      const inDualShot = Boolean(entryB && t < windowEnd)
+      show('fbDualA', inDualShot)
+      show('fbDualB', inDualShot)
+      if (inDualShot && entry && entryB) {
+        // Vertical stagger if the two cars project near each other horizontally, zero overlap!
+        const aX = entry.group.position.clone().setY(entry.group.position.y + 1.45).project(camera).x
+        const bX = entryB.group.position.clone().setY(entryB.group.position.y + 1.45).project(camera).x
+        const tooClose = Math.abs(aX - bX) < 0.42
+        const aOff = tooClose ? (aX <= bX ? 1.95 : 1.32) : 1.48
+        const bOff = tooClose ? (aX <= bX ? 1.32 : 1.95) : 1.48
+        const tagAlpha =
+          T.MathUtils.smoothstep(u, 0, 0.14) * (1 - T.MathUtils.smoothstep(u, 0.86, 1.0))
+        placeDualTag('fbDualA', entry, aOff, tagAlpha)
+        placeDualTag('fbDualB', entryB, bOff, tagAlpha)
+      }
+      // Crisp pop-in / fade-out of the big slanted car name card on solo shots only.
       const cardIn = T.MathUtils.smoothstep(u, 0, 0.16)
       const cardOut = 1 - T.MathUtils.smoothstep(u, 0.84, 1.0)
       const overallOut = 1 - T.MathUtils.smoothstep(t, windowEnd - 0.25, windowEnd + 0.15)
-      const bc = cardIn * cardOut * overallOut
+      const bc = inDualShot ? 0 : cardIn * cardOut * overallOut
       broadcast.style.opacity = String(bc)
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
