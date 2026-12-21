@@ -687,6 +687,218 @@ function recolorW17Canvas(tex: T.Texture, pal: LiveryPalette, isMainPaint: boole
   }
 }
 
+function makeHaasSideTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 256
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, c.width, c.height)
+  // Bold sleek HAAS wordmark with crisp dark outline for contrast over black/white/red sidepod
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = 'italic 900 205px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 20
+  ctx.strokeStyle = '#0e1015'
+  ctx.strokeText('HAAS', 512, 134)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText('HAAS', 512, 134)
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+function makeMoneyGramFinTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 220
+  const ctx = c.getContext('2d')!
+  // Clean white shark-fin strip matching the real Haas VF-26 engine cover
+  ctx.fillStyle = '#f4f6f9'
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.fillStyle = '#e10600'
+  ctx.fillRect(0, 0, c.width, 14)
+  ctx.fillRect(0, c.height - 14, c.width, 14)
+  // Iconic red MoneyGram globe
+  const cx = 132, cy = 110, r = 56
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.fillStyle = '#e10600'
+  ctx.fill()
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 10
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.56, Math.PI * 0.72, Math.PI * 1.88)
+  ctx.stroke()
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.moveTo(cx + r * 0.25, cy - r * 0.62)
+  ctx.lineTo(cx + r * 0.72, cy - r * 0.22)
+  ctx.lineTo(cx + r * 0.14, cy - r * 0.16)
+  ctx.closePath()
+  ctx.fill()
+  // Crisp black MoneyGram wordmark
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = '800 108px "Segoe UI", "Arial", sans-serif'
+  ctx.fillStyle = '#111318'
+  ctx.fillText('MoneyGram', 214, 114)
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+function makeHaasNoseTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 768
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, c.width, c.height)
+  // Large racing red #87
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = 'italic 900 156px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineWidth = 10
+  ctx.strokeStyle = '#ffffff'
+  ctx.strokeText('87', 128, 170)
+  ctx.fillStyle = '#e10600'
+  ctx.fillText('87', 128, 170)
+  // Clean compact USA flag
+  const fx = 68, fy = 335, fw = 120, fh = 68
+  for (let i = 0; i < 13; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#b22234' : '#ffffff'
+    ctx.fillRect(fx, fy + (fh * i) / 13, fw, fh / 13 + 0.5)
+  }
+  ctx.fillStyle = '#3c3b6e'
+  ctx.fillRect(fx, fy, fw * 0.44, (fh * 7) / 13)
+  // Bold red HAAS roundel near nose tip
+  ctx.strokeStyle = '#e10600'
+  ctx.lineWidth = 14
+  ctx.beginPath()
+  ctx.arc(128, 560, 62, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.font = 'italic 900 84px "Orbitron", "Arial Black", sans-serif'
+  ctx.fillStyle = '#e10600'
+  ctx.fillText('H', 128, 564)
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+// Raycast-conformed curved 3D decal panel that hugs the exact W17 bodywork surface.
+function addConformedSideDecal(
+  parent: T.Group,
+  targets: T.Mesh[],
+  tex: T.Texture,
+  side: 1 | -1,
+  zMin: number,
+  zMax: number,
+  yMin: number,
+  yMax: number,
+  offset = 0.014,
+  segsZ = 16,
+  segsY = 4,
+) {
+  const ray = new T.Raycaster()
+  const origin = new T.Vector3()
+  const dir = new T.Vector3(-side, 0, 0)
+  const geo = new T.PlaneGeometry(zMax - zMin, yMax - yMin, segsZ, segsY)
+  const pos = geo.attributes.position as T.BufferAttribute
+  let hits = 0
+  for (let i = 0; i < pos.count; i++) {
+    const u = (pos.getX(i) + (zMax - zMin) * 0.5) / (zMax - zMin)
+    const v = (pos.getY(i) + (yMax - yMin) * 0.5) / (yMax - yMin)
+    // Flip horizontal text progression on opposite side so text always reads left-to-right!
+    const z = side === 1 ? zMin + u * (zMax - zMin) : zMax - u * (zMax - zMin)
+    const y = yMin + v * (yMax - yMin)
+    origin.set(side * 2.5, y, z)
+    ray.set(origin, dir)
+    const res = ray.intersectObjects(targets, false)
+    if (res.length > 0) {
+      const p = res[0].point
+      pos.setXYZ(i, p.x + side * offset, p.y, p.z)
+      hits++
+    } else {
+      pos.setXYZ(i, side * 0.62, y, z)
+    }
+  }
+  if (hits < 4) {
+    geo.dispose()
+    return
+  }
+  geo.computeVertexNormals()
+  const mat = new T.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    alphaTest: 0.08,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    side: T.DoubleSide,
+  })
+  const mesh = new T.Mesh(geo, mat)
+  mesh.renderOrder = 3
+  parent.add(mesh)
+}
+
+function addConformedTopDecal(
+  parent: T.Group,
+  targets: T.Mesh[],
+  tex: T.Texture,
+  xHalf: number,
+  zFront: number,
+  zRear: number,
+  offset = 0.012,
+) {
+  const ray = new T.Raycaster()
+  const origin = new T.Vector3()
+  const dir = new T.Vector3(0, -1, 0)
+  const geo = new T.PlaneGeometry(xHalf * 2, zRear - zFront, 4, 12)
+  const pos = geo.attributes.position as T.BufferAttribute
+  let hits = 0
+  for (let i = 0; i < pos.count; i++) {
+    const u = (pos.getX(i) + xHalf) / (xHalf * 2)
+    const v = (pos.getY(i) + (zRear - zFront) * 0.5) / (zRear - zFront)
+    const x = -xHalf + u * xHalf * 2
+    const z = zRear - v * (zRear - zFront)
+    origin.set(x, 2.0, z)
+    ray.set(origin, dir)
+    const res = ray.intersectObjects(targets, false)
+    if (res.length > 0) {
+      const p = res[0].point
+      pos.setXYZ(i, p.x, p.y + offset, p.z)
+      hits++
+    } else {
+      pos.setXYZ(i, x, 0.36, z)
+    }
+  }
+  if (hits < 4) {
+    geo.dispose()
+    return
+  }
+  geo.computeVertexNormals()
+  const mat = new T.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    alphaTest: 0.08,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    side: T.DoubleSide,
+  })
+  const mesh = new T.Mesh(geo, mat)
+  mesh.renderOrder = 3
+  parent.add(mesh)
+}
+
 async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalette) {
   const car = await loadF1Glb(
     './w17.glb',
@@ -703,30 +915,14 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
     },
     env,
   )
+  const bodyTargets: T.Mesh[] = []
   car.group.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return
     const mat = obj.material as T.MeshStandardMaterial
     if (!mat) return
     const mn = (mat.name || '').toLowerCase()
-    // Replace Mercedes sponsor decals with custom team atlas (if provided) or hide cleanly
-    if (mn.includes('mercedes_decal')) {
-      if (pal.decalUrl) {
-        const cm = mat.clone()
-        const tex = new T.TextureLoader().load(pal.decalUrl)
-        tex.colorSpace = T.SRGBColorSpace
-        tex.flipY = false
-        tex.anisotropy = 4
-        cm.map = tex
-        cm.alphaTest = 0.08
-        cm.transparent = true
-        cm.needsUpdate = true
-        obj.material = cm
-      } else {
-        obj.visible = false
-      }
-      return
-    }
-    if (mn.includes('sw_decal')) {
+    // Hide Mercedes-specific sponsor decals & steering wheel Mercedes emblem when using 3D panels
+    if (mn.includes('mercedes_decal') || mn.includes('sw_decal')) {
       obj.visible = false
       return
     }
@@ -757,6 +953,7 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
       obj.material = cm
     } else if (mn.includes('mercedes_paint')) {
       // Main body livery sheet
+      bodyTargets.push(obj)
       const next = mat.map ? recolorW17Canvas(mat.map, pal, true) : undefined
       if (next) {
         const cm = mat.clone()
@@ -766,8 +963,23 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
         cm.needsUpdate = true
         obj.material = cm
       }
+    } else if (mn.includes('mercedes_carbon')) {
+      bodyTargets.push(obj)
     }
   })
+
+  // Attach raycast-conformed 3D sponsor decal panels matching the real Haas VF-26 photo!
+  if (name === 'Haas VF-26' && bodyTargets.length > 0) {
+    car.group.updateMatrixWorld(true)
+    const haasTex = makeHaasSideTexture()
+    const mgTex = makeMoneyGramFinTexture()
+    const noseTex = makeHaasNoseTexture()
+    for (const side of [-1, 1] as const) {
+      addConformedSideDecal(car.group, bodyTargets, haasTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4)
+      addConformedSideDecal(car.group, bodyTargets, mgTex, side, 0.34, 1.38, 0.69, 0.87, 0.015, 12, 3)
+    }
+    addConformedTopDecal(car.group, bodyTargets, noseTex, 0.145, -2.18, -1.24, 0.014)
+  }
   return car
 }
 
