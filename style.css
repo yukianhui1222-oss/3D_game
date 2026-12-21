@@ -5119,6 +5119,72 @@ main#menu {
   letter-spacing: 0.18em;
   color: #33f5ff;
 }
+
+/* ── Clean 4-corner F1 broadcast HUD layout (opens up left-side track view!) ── */
+#map {
+  background: transparent !important;
+  border: 0 !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  width: clamp(128px, 15vw, 248px) !important;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.85)) !important;
+}
+#stats {
+  background: rgba(6, 10, 22, 0.52) !important;
+  backdrop-filter: blur(6px) !important;
+  padding: 8px 14px !important;
+}
+#f1Tower:not([hidden]) {
+  background: rgba(6, 10, 22, 0.52) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  backdrop-filter: blur(6px) !important;
+}
+#f1Hud {
+  left: auto !important;
+  right: 2.6vw !important;
+  bottom: auto !important;
+  top: 76px !important;
+  width: clamp(248px, 18.5vw, 316px) !important;
+  padding: 10px 14px !important;
+  border-left: 3px solid #ff4fd8 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(7, 10, 24, 0.56) !important;
+  backdrop-filter: blur(6px) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
+}
+/* Hide duplicate LAP / timer row already shown in top-left #stats */
+#f1Hud .f1Top {
+  display: none !important;
+}
+#f1Hud .f1Sectors {
+  margin-top: 0 !important;
+}
+#f1Hud .f1Meta {
+  margin-top: 6px !important;
+}
+#f1Hud #f1PitBar {
+  margin-top: 8px !important;
+}
+#f1Hud #f1PitBar button {
+  padding: 4px 10px !important;
+  min-height: 26px !important;
+  font-size: 12px !important;
+}
+@media (max-height: 820px), (max-width: 1440px) {
+  #f1Tower:not([hidden]) {
+    width: 242px !important;
+  }
+  #f1Hud {
+    top: 68px !important;
+    right: 2vw !important;
+    width: 252px !important;
+  }
+  #map {
+    width: clamp(120px, 14vw, 198px) !important;
+  }
+}
 @keyframes filmWipeSweep {
   0% {
     opacity: 0;
