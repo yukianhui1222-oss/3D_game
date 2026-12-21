@@ -5021,6 +5021,23 @@ main#menu {
 #filmWipe.sweep {
   animation: filmWipeSweep 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+#filmPercent {
+  position: absolute;
+  z-index: 6;
+  bottom: clamp(16px, 2.8vh, 32px);
+  right: 4vw;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(15px, 1.5vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--aqua);
+  text-shadow: 0 0 18px rgba(51, 245, 255, 0.55);
+  pointer-events: none;
+}
+#filmPercent[hidden] {
+  display: none !important;
+}
 @keyframes filmWipeSweep {
   0% {
     opacity: 0;

@@ -2178,7 +2178,7 @@ async function init() {
     if (state === 'opening' || state === 'grid') {
       if (e.code === 'Space') {
         e.preventDefault()
-        if (!e.repeat) finishFilm()
+        if (state !== 'opening' && !e.repeat) finishFilm()
       }
       return
     }
@@ -3677,7 +3677,9 @@ async function init() {
     filmTime = 0
     last = performance.now()
     show('fpStart', false)
-    show('skipFilm', true)
+    show('skipFilm', false)
+    show('filmPercent', true)
+    text('filmPercent', '0%')
     preloadEl.classList.remove('on')
     // Unlock audio smoothly on first user click.
     if (sound && audio) void audio.resume().catch(() => {})
@@ -3717,11 +3719,13 @@ async function init() {
       text('fpStatus', lang === 'zh' ? '正在准备 2026 车阵…' : 'PREPARING 2026 GRID…')
       text('fpStart', lang === 'zh' ? '点击开始' : 'CLICK TO START')
       show('skipFilm', false)
+      show('filmPercent', false)
       show('filmPreload', true)
       preloadEl.classList.add('on')
     } else {
       introStage = 'cars'
       show('skipFilm', true)
+      show('filmPercent', false)
       preloadEl.classList.remove('on')
       show('filmPreload', false)
       text(
@@ -3746,6 +3750,7 @@ async function init() {
     introStage = 'cars'
     preloadEl.classList.remove('on')
     show('filmPreload', false)
+    show('filmPercent', false)
     show('film', false)
     motor?.mute()
     last = performance.now()
@@ -3778,7 +3783,9 @@ async function init() {
     const preview = kind === 'opening' ? opening(Math.min(t, duration.opening)) : null
     const intro = grid(t)
     if (sky.advance(dt) && sound) motor?.thunder()
-    progressBar.style.transform = 'scaleX(' + t / filmDuration(kind) + ')'
+    const pct = clamp(t / Math.max(0.01, filmDuration(kind)), 0, 1)
+    progressBar.style.transform = 'scaleX(' + pct + ')'
+    if (kind === 'opening') text('filmPercent', Math.round(pct * 100) + '%')
     filmCamera(camera, kind, t, mode)
     if (preview) {
       // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Alpine).
