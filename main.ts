@@ -2198,6 +2198,14 @@ async function init() {
     }
   })
   addEventListener('blur', pause)
+  addEventListener('focus', () => {
+    last = performance.now()
+    frameTime = 0.016
+    frames = 0
+    if (sound && audio && audio.state === 'suspended' && !document.hidden) {
+      void audio.resume().catch(() => {})
+    }
+  })
   let hiddenAt = 0
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -2211,6 +2219,8 @@ async function init() {
         if (introStage === 'lights') lightsTime += awaySec
         else filmTime += awaySec
       }
+      frameTime = 0.016
+      frames = 0
     }
     last = performance.now()
   })
@@ -3407,6 +3417,8 @@ async function init() {
     frameTime = 0.016,
     frames = 0
   function adapt(dt: number) {
+    // Ignore Alt+Tab / background wake spikes so dynamic resolution never thrashes or reallocates the WebGL buffer.
+    if (dt > 0.1) return
     frameTime = 0.92 * frameTime + 0.08 * dt
     if (++frames < 30) return
     frames = 0
@@ -4008,7 +4020,7 @@ async function init() {
   }
   let last = performance.now()
   function loop(now: number) {
-    let dt = clamp((now - last) / 1000, 0, 1)
+    let dt = clamp((now - last) / 1000, 0, 0.05)
     last = now
     if (state !== 'paused' && state !== 'over' && !document.hidden) adapt(dt)
     if (document.hidden) {
