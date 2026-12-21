@@ -129,10 +129,11 @@ export function formulaSound(ctx: BaseAudioContext, air: AudioNode, noise: Audio
     level: number,
     film: boolean,
     now = ctx.currentTime,
+    throttle = gas ? 1 : 0,
   ) {
     const rev = clamp(rpm / box.engine.red, 0, 1)
     const dt = clamp(now - last, 0, 0.1)
-    const torque = gas ? rev : 0
+    const torque = throttle * rev
     pressure += (torque - pressure) * (1 - Math.exp(-dt * (torque > pressure ? 7 : 3.2)))
     const shift = !film && !box.reverse && speed > 7 && gear && gear !== box.gear
     const down = box.gear < gear
@@ -140,13 +141,13 @@ export function formulaSound(ctx: BaseAudioContext, air: AudioNode, noise: Audio
     const blip = film ? 0 : box.blip
     const cut = film ? 0 : box.cut
     const limiter = !film && box.manual && rev > 0.99 && gas && Math.sin(now * 94) > 0
-    const drive = Math.max(gas ? 1 : 0, blip)
+    const drive = Math.max(throttle, blip)
     const cycle = rpm / 120
     // Vary the bank balance as the exhaust resonates through its rev range.
     const resonance = 0.5 + 0.5 * Math.sin(rev * 25)
     rasp.frequency.setTargetAtTime(180 + rev * 780, now, 0.015)
     roar.gain.setTargetAtTime((0.21 + 0.47 * drive) * rev * (1 - 0.9 * cut), now, 0.008)
-    const slew = shift ? 0.005 : 0.012
+    const slew = shift ? 0.005 : film ? 0.035 : 0.012
     pipes.hz.setTargetAtTime(cycle, now, slew)
     closed.hz.setTargetAtTime(cycle, now, slew)
     pipes.amp.setTargetAtTime(
@@ -166,13 +167,13 @@ export function formulaSound(ctx: BaseAudioContext, air: AudioNode, noise: Audio
       hiss.gain.setTargetAtTime(0.48 * pressure, now, 0.008)
       hiss.gain.setTargetAtTime(0.065, now + 0.046, 0.075)
     } else if (gas || pressure < 0.45) hiss.gain.setTargetAtTime(0.032 + drive * rev * 0.15, now, 0.034)
-    bus.gain.setTargetAtTime(level * (0.126 + rev * 0.14 + drive * 0.045), now, 0.012)
+    bus.gain.setTargetAtTime(level * (0.126 + rev * 0.14 + drive * 0.045), now, film ? 0.045 : 0.012)
     loaded = gas
     gear = film ? 0 : box.gear
     last = now
   }
-  function mute(now = ctx.currentTime) {
-    bus.gain.setTargetAtTime(0, now, 0.009)
+  function mute(now = ctx.currentTime, tail = 0.009) {
+    bus.gain.setTargetAtTime(0, now, tail)
     gear = pressure = 0
     loaded = false
   }

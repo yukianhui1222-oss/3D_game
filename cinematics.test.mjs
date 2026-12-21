@@ -4,6 +4,32 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { duration, opening, grid, filmCamera } from './cinematics.ts'
 import { circuits, modes } from './race.ts'
 import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
+import { openingRev, packSound, passSpacing, passSpeed, passStart, cameraD } from './opening-audio.ts'
+
+test('opening throttle varies by shot and runs continuously into the approaching pack', () => {
+  const rhythms = new Set()
+  for (let i = 0; i < 11; i++) {
+    const samples = Array.from({ length: 101 }, (_, k) => openingRev(i, k / 100))
+    rhythms.add(samples.map(s => s.rev).join())
+    assert.deepEqual(samples[0], samples.at(-1))
+    assert.ok(samples.every(s => s.rev >= 0 && s.rev <= 1 && s.throttle >= 0 && s.throttle <= 1))
+  }
+  assert.ok(rhythms.size >= 3)
+  const { pop, ...idle } = openingRev(0, 1)
+  assert.deepEqual(packSound(-2.2, 11), idle)
+})
+
+test('the last car recedes before the title without a second volume surge', () => {
+  const last = (cameraD - passStart + 10 * passSpacing) / passSpeed
+  const passing = packSound(last, 11)
+  let previous = packSound(last + 0.25, 11)
+  for (let t = last + 0.26; t <= 2.65; t += 0.01) {
+    const sample = packSound(t, 11)
+    assert.ok(sample.distance >= previous.distance && sample.rev <= previous.rev)
+    previous = sample
+  }
+  assert.ok(previous.rev < passing.rev * 0.8 && previous.distance > passing.distance * 2)
+})
 
 test('Neon Rush and team marks hold three seconds longer without extending the flyby', () => {
   assert.equal(titleHold, 3)

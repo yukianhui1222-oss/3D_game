@@ -1,6 +1,7 @@
 import './style.css'
 import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
 import { mountOpeningTitle } from './opening-title.ts'
+import { cameraD, openingRev, packSound, passSpacing, passSpeed, passStart } from './opening-audio.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import {
@@ -1069,51 +1070,42 @@ async function init() {
     }
   }
 
-  // Lazy-load the remaining F1 GLBs in the background (2 at a time) so the menu opens ~85% faster.
-  const remainingF1Ids = Object.keys(f1Loaders)
-    .map(Number)
-    .filter((id) => !loadedF1Map.has(id))
-  const hydrateF1Fleet = async () => {
-    for (let i = 0; i < remainingF1Ids.length; i += 2) {
-      const batch = remainingF1Ids.slice(i, i + 2)
-      const results = await Promise.all(
-        batch.map(async (id) => {
-          try {
-            return { id, model: await f1Loaders[id].load() }
-          } catch (err) {
-            console.error(`Background F1 car ${id} unavailable`, err)
-            return { id, model: null }
-          }
-        }),
-      )
-      let added = false
-      for (const { id, model } of results) {
-        if (!model) continue
-        loadedF1Map.set(id, model)
-        realF1Pool.push(model)
-        added = true
-        const fleetIdx = fleet.findIndex((s) => s.id === id)
-        if (fleetIdx >= 0) {
-          const old = cars[fleetIdx]
-          if (old) {
-            model.group.position.copy(old.group.position)
-            model.group.rotation.copy(old.group.rotation)
-            model.group.visible = old.group.visible
-            scene.remove(old.group)
-          }
-          scene.add(model.group)
-          cars[fleetIdx] = model
-          if (selected === fleetIdx) hero = model
-        }
+  // Keep two downloads active even when the other car is slow.
+  const showcaseOrder = Object.keys(f1Loaders).map(Number)
+  let fleetReady = false
+  const remainingF1Ids = showcaseOrder.filter(id => !loadedF1Map.has(id))
+  const retried = new Set([initialCarId])
+  const loadNext = async () => {
+    while (remainingF1Ids.length) {
+      const id = remainingF1Ids.shift()!
+      let model: LoadedF1
+      try {
+        model = await f1Loaders[id].load()
+      } catch (err) {
+        if (!retried.has(id)) {
+          retried.add(id)
+          remainingF1Ids.push(id)
+        } else console.warn(`Using fallback for F1 car ${id}`, err)
+        continue
       }
-      if (added) {
-        if (state === 'menu') shuffleAiF1Grid()
-        else if (state === 'opening' && introStage === 'lights') appendLoadedShowcaseCars()
-      }
+      loadedF1Map.set(id, model)
+      realF1Pool.push(model)
+      const i = fleet.findIndex(s => s.id === id)
+      const old = cars[i]!
+      model.group.position.copy(old.group.position)
+      model.group.rotation.copy(old.group.rotation)
+      model.group.visible = old.group.visible
+      scene.remove(old.group)
+      scene.add(model.group)
+      cars[i] = model
+      dress[i] = styling(fleet[i].id, model.group, model.paint)
+      if (selected === i) hero = model
     }
   }
-  // Load all remaining F1 cars immediately behind the zero-3D 5-lights preload curtain.
-  void hydrateF1Fleet()
+  void Promise.all([loadNext(), loadNext()]).then(() => {
+    fleetReady = true
+    if (state === 'menu') shuffleAiF1Grid()
+  })
   const extraSportModels = Array.from({ length: 15 }, (_, k) => {
     const rival = ([3, 4, 5] as const)[k % 3]
     const m = supercar(rival, paints[k % 5], env)
@@ -3642,18 +3634,20 @@ async function init() {
   let composite: ReturnType<typeof openingComposite> | undefined
   let releaseTitle: (() => void) | undefined
   let lastShowcaseIdx = -1
-  let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
-  const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-  const appendLoadedShowcaseCars = () => {
+  const showcaseList: { group: T.Group; model: typeof hero; name: string; color: string; tag: string }[] = []
+  const buildShowcase = () => {
+    setOpeningPack(false)
+    showcaseList.length = 0
+    lastShowcaseIdx = -1
     // Ensure the player's separate selected car mesh never overlaps W17 at course.point(0) during showcase.
     for (const m of cars) if (m) m.group.visible = false
-    const ordered: { group: T.Group; model: LoadedF1; name: string; color: string; tag: string }[] = []
     for (const id of showcaseOrder) {
-      const spec = fleet.find((f) => f.id === id)
-      const loaded = loadedF1Map.get(id)
-      if (!spec || !loaded) continue
+      const i = fleet.findIndex(f => f.id === id)
+      const spec = fleet[i]
+      // Each slot already has a team-coloured Formula model if both attempts failed.
+      const loaded = cars[i]!
       const meta = f1TeamMeta[spec.name]
-      const slot = ordered.length
+      const slot = showcaseList.length
       if (slot === 0) {
         const p = course.point(0)
         loaded.group.position.copy(p)
@@ -3668,7 +3662,7 @@ async function init() {
         pose(loaded.group, h, h, course.laneGrade(d, side))
       }
       loaded.group.visible = true
-      ordered.push({
+      showcaseList.push({
         group: loaded.group,
         model: loaded,
         name: spec.name.toUpperCase(),
@@ -3676,18 +3670,6 @@ async function init() {
         tag: slot === 0 ? 'P1 · POLE' : 'P' + (slot + 1) + ' · 2026 GRID',
       })
     }
-    showcaseList = ordered
-  }
-  const buildShowcase = () => {
-    // Hide AI clones so each team appears only once.
-    const slots = Math.min(19, f1Models.length + extraBots.length)
-    for (let i = 0; i < slots; i++) {
-      const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
-      if (m) m.group.visible = false
-    }
-    showcaseList = []
-    lastShowcaseIdx = -1
-    appendLoadedShowcaseCars()
   }
   const preloadEl = $('filmPreload')
   const fpLights = Array.from(preloadEl.querySelectorAll('.fpLights i'))
@@ -3695,15 +3677,13 @@ async function init() {
   const fpStart = $('fpStart')
   let introStage: 'lights' | 'cars' = 'cars'
   let lightsTime = 0
-  let lightsGoAt = -1
   let lightsReady = false
   const warmupShowcaseGPU = () => {
     try {
       const savedPos = camera.position.clone()
       const savedQuat = camera.quaternion.clone()
       const savedFov = camera.fov
-      // Frame the entire 7-car grid behind the opaque curtain so EVERY car's
-      // textures & shaders upload into GPU VRAM before Mercedes → Red Bull cuts.
+      // Upload the full grid behind the opaque curtain before the first cut.
       camera.position.set(0, 24, 58)
       camera.fov = 68
       camera.lookAt(0, 0, 18)
@@ -3721,22 +3701,9 @@ async function init() {
   const launchShowcaseFromCurtain = () => {
     if (state !== 'opening' || introStage !== 'lights') return
     if (!lightsReady) return
-    // Freeze the lineup and the random pairings together. Background car loads
-    // may still fill the garage but cannot replace the shot currently on screen.
-    if (!showcaseList.length) {
-      hero.group.visible = true
-      showcaseList.push({
-        group: hero.group,
-        model: null,
-        name: fleet[selected].name.toUpperCase(),
-        color: f1Loaders[fleet[selected].id].color,
-        tag: 'P1',
-      })
-    }
     showcaseShots = buildShowcaseShots()
     frameSplitHud($('splitHud'))
     composite = openingComposite(renderer)
-    warmupShowcaseGPU()
     introStage = 'cars'
     filmTime = 0
     last = performance.now()
@@ -3774,10 +3741,8 @@ async function init() {
       releaseTitle = mountOpeningTitle(logo)
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
-      buildShowcase()
       introStage = 'lights'
       lightsTime = 0
-      lightsGoAt = -1
       lightsReady = false
       show('fpStart', false)
       fpLights.forEach((el) => el.classList.remove('lit', 'go'))
@@ -3888,7 +3853,8 @@ async function init() {
       if (title.covered) {
         // Keep the title still, without three extra seconds of revving or 3D rendering.
         if (composite) {
-          motor?.mute()
+          // The audio clock continues the receding engine tail under the title.
+          motor?.mute(0.34)
           composite.dispose()
           composite = undefined
           splitShot = null
@@ -3909,13 +3875,7 @@ async function init() {
       const idx = Math.min(shotCount - 1, Math.floor(t / showcaseBeat))
       const u = clamp((t - idx * showcaseBeat) / showcaseBeat, 0, 1)
       const smooth = T.MathUtils.smoothstep(u, 0, 1)
-      // Two crisp F1 V6 throttle blips for EVERY showcased car (bark 1 + bigger bark 2).
-      const blip1 =
-        T.MathUtils.smoothstep(u, 0.14, 0.27) * (1 - T.MathUtils.smoothstep(u, 0.29, 0.42))
-      const blip2 =
-        T.MathUtils.smoothstep(u, 0.52, 0.67) * (1 - T.MathUtils.smoothstep(u, 0.70, 0.85))
-      const showcaseRev = t < windowEnd ? clamp(0.1 + blip1 * 0.78 + blip2 * 0.9, 0, 1) : 0
-      const popEdge = (u > 0.27 && u < 0.34) || (u > 0.67 && u < 0.75)
+      const blip = openingRev(idx, u)
       const activeIds = shots[idx] ?? [0]
       const entry = showcaseList[activeIds[0]]
       const entryB = activeIds.length > 1 ? showcaseList[activeIds[1]] : undefined
@@ -3960,7 +3920,7 @@ async function init() {
       } else if (t >= aerialEnd && showcaseList.length > 0) {
         // Fixed low trackside camera FINALE as all 11 real 2026 F1 cars roar past into the NEON RUSH logo!
         const ft = t - aerialEnd
-        const camP = course.point(14, 6.2)
+        const camP = course.point(cameraD, 6.2)
         const lookP = course.point(-4, 0)
         camera.position.set(camP.x, camP.y + 0.78, camP.z)
         camera.fov = 48
@@ -3968,8 +3928,7 @@ async function init() {
         camera.updateProjectionMatrix()
         for (let i = 0; i < showcaseList.length; i++) {
           const item = showcaseList[i]
-          const startD = -18 - i * 8.5
-          const curD = startD + ft * 64
+          const curD = passStart - i * passSpacing + ft * passSpeed
           const lane = i % 2 === 0 ? -2.2 : 2.2
           const cp = course.point(curD, lane)
           const ch = course.yaw(curD)
@@ -4004,10 +3963,10 @@ async function init() {
         }
         for (const item of entryB ? [entry, entryB] : [entry]) {
           if (item.model && 'exhaust' in item.model) {
-            for (const jet of item.model.exhaust) jet.visible = popEdge
+            for (const jet of item.model.exhaust) jet.visible = blip.pop
           }
           if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
-            item.model.rearLight(true, 0.45 + 0.4 * showcaseRev)
+            item.model.rearLight(true, 0.45 + 0.4 * blip.rev)
           }
         }
         const sideSign = idx % 2 === 0 ? 1 : -1
@@ -4069,14 +4028,8 @@ async function init() {
         camera.updateProjectionMatrix()
       }
       if (sound) {
-        const inFlyby = t >= aerialEnd
-        const flybyDist = inFlyby
-          ? Math.max(2.2, Math.abs(Math.sin((t - aerialEnd) * 1.15)) * 14 + 2.2)
-          : 3.8
-        motor?.update(box, inFlyby || showcaseRev > 0.25, false, sky, 0, {
-          rev: inFlyby ? 0.96 : showcaseRev,
-          distance: flybyDist,
-        })
+        const shot = t < windowEnd ? blip : packSound(t - aerialEnd, showcaseList.length)
+        motor?.update(box, shot.throttle > 0.15, false, sky, 0, shot)
       }
       const inDualShot = Boolean(entryB && t < windowEnd)
       show('splitHud', inDualShot)
@@ -4149,11 +4102,11 @@ async function init() {
     }
     if (state === 'opening' && introStage === 'lights') {
       lightsTime += Math.min(dt, 0.05)
-      const totalTeams = Object.keys(f1Loaders).length
+      const totalTeams = showcaseOrder.length
       const loadedTeams = Math.min(totalTeams, loadedF1Map.size)
       const litCount = Math.min(5, Math.floor(lightsTime / 0.6))
-      fpFill.style.transform = 'scaleX(' + clamp(Math.max(loadedTeams / totalTeams, lightsTime / 5.5), 0, 1) + ')'
-      if (lightsGoAt < 0) {
+      fpFill.style.transform = 'scaleX(' + (fleetReady ? 1 : loadedTeams / totalTeams) + ')'
+      if (!lightsReady) {
         fpLights.forEach((el, idx) => el.classList.toggle('lit', idx < litCount))
         text(
           'fpStatus',
@@ -4167,9 +4120,8 @@ async function init() {
               totalTeams,
         )
         const minLightsDone = lightsTime >= 3.0
-        const readyToLaunch = (loadedTeams >= totalTeams && minLightsDone) || lightsTime >= 7.0
-        if (readyToLaunch) {
-          lightsGoAt = lightsTime
+        if (fleetReady && minLightsDone) {
+          buildShowcase()
           lightsReady = true
           fpLights.forEach((el) => {
             el.classList.remove('lit')
@@ -4177,7 +4129,7 @@ async function init() {
           })
           text('fpStatus', loadedTeams === totalTeams
             ? (lang === 'zh' ? '准备就绪  ·  全部 2026 赛车已加载' : 'READY  ·  ALL 2026 CARS LOADED')
-            : (lang === 'zh' ? '准备就绪  ·  已加载 ' : 'READY  ·  LOADED ') + loadedTeams + ' / ' + totalTeams)
+            : (lang === 'zh' ? '车阵就绪 · 备用模型 ' : 'GRID READY · FALLBACKS ') + (totalTeams - loadedTeams))
           text('fpStart', lang === 'zh' ? '点击开始' : 'CLICK TO START')
           warmupShowcaseGPU()
           show('fpStart', true)

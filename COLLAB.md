@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Codex / VCARB and opening** — `rigVcarbWheels` uses the current VCARB01 material batches and local axle dimensions. Recheck these if replacing its GLB. The start button waits for all slots, including one retry before a team-coloured fallback. `opening-audio.ts` supplies optional continuous throttle and shares the camera pass geometry with the film. Only the title transition requests a long engine release.
+
 - **Codex / dual showcase** — `frameSplitHud` keeps the divider on the WebGL seam and clips it at the letterbox edges. Both labels stay on their own side. Keep the inset in sync with the film masks and minimum bar height. No new fields.
 
 - **Codex / starting lights** — `preload-art.ts` uses the existing `#filmPreload` and `.fpScan` for the responsive race photograph and gradient. The original light, status, progress and start elements retain their IDs. The backdrop is embedded for offline use and the resize listener is removed on launch.

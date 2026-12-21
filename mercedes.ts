@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { glow, groundShadow } from './car.ts'
+import { rigVcarbWheels } from './vcarb-wheels.ts'
 
 export interface F1GlbNodes {
   steer: string
@@ -186,8 +187,14 @@ function capF1Texture(tex: T.Texture | null | undefined) {
 }
 
 export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const { scene: raw } = await loader.loadAsync(url)
+  const manager = new T.LoadingManager()
+  const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
+  // Limit inactivity, not total download time on slower connections.
+  let stall = setTimeout(() => manager.abort(), 45000)
+  const { scene: raw } = await loader.loadAsync(url, () => {
+    clearTimeout(stall)
+    stall = setTimeout(() => manager.abort(), 45000)
+  }).finally(() => clearTimeout(stall))
   const group = new T.Group()
   group.name = name
 
@@ -1144,8 +1151,8 @@ export function loadA525(env: T.Texture) {
   )
 }
 
-export function loadVCARB01(env: T.Texture) {
-  return loadF1Glb(
+export async function loadVCARB01(env: T.Texture) {
+  const car = await loadF1Glb(
     './vcarb01.glb',
     'Racing Bulls VCARB 01',
     {
@@ -1160,4 +1167,6 @@ export function loadVCARB01(env: T.Texture) {
     },
     env,
   )
+  rigVcarbWheels(car.group, car.wheels)
+  return car
 }

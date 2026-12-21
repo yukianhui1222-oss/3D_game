@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Scene, PerspectiveCamera } from 'three'
+import { Group, Scene, PerspectiveCamera, Texture, Vector3 } from 'three'
 import { Gearbox, engines } from './gearbox.ts'
 import { combustion } from './formulaSound.ts'
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { loadVCARB01, cloneF1 } from './mercedes.ts'
 import { Handling } from './handling.ts'
 import { DriftChain } from './challenges.ts'
 import { fleet, setup } from './garage.ts'
@@ -10,6 +13,44 @@ import { circuits, tunes } from './race.ts'
 import { planLine, cue, racingLine } from './line.ts'
 import { carEffects } from './particles.ts'
 import { defaults, readBindings, owner } from './bindings.ts'
+
+test('VCARB01 hubs follow both front tyres and deflectors steer without spinning', async t => {
+  const file = readFileSync(new URL('./public/vcarb01.glb', import.meta.url))
+  const loader = new GLTFLoader()
+  loader.register(() => ({ name: 'geometryOnly', loadTexture: async () => new Texture() }))
+  const gltf = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '')
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', async () => gltf)
+  globalThis.document = { createElement: () => ({
+    getContext: () => ({ fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) }),
+  }) }
+  t.after(() => { delete globalThis.document })
+  const car = await loadVCARB01(new Texture())
+  for (const model of [car, cloneF1(car)]) {
+    assert.equal(model.wheels.length, 4)
+    for (const [i, wheel] of model.wheels.entries()) {
+      const rim = wheel.getObjectByName('VCARB_RIM_' + i + '_2')
+      const tyre = wheel.children[0]
+      const upright = wheel.parent.getObjectByName('VCARB_UPRIGHT_' + i + '_1')
+      assert.ok(rim.geometry.index.count > 30000)
+      if (i < 2) assert.ok(upright)
+      for (const turn of [-1, 0, 1]) {
+        model.steerFront(turn)
+        wheel.rotation.x = 0.9
+        model.group.updateMatrixWorld(true)
+        const hub = rim.geometry.boundingBox.getCenter(new Vector3()).applyMatrix4(rim.matrixWorld)
+        const local = tyre.worldToLocal(hub)
+        assert.ok(Math.abs(local.x) > 20 && Math.hypot(local.y, local.z) < 1)
+        assert.ok(Math.abs(wheel.parent.parent.rotation.y - (i < 2 ? -turn * 0.28 : 0)) < 1e-6)
+        if (upright) {
+          const fixed = upright.matrixWorld.clone()
+          wheel.rotation.x += 1
+          model.group.updateMatrixWorld(true)
+          assert.ok(fixed.equals(upright.matrixWorld))
+        }
+      }
+    }
+  }
+})
 
 const dt = 1 / 60
 

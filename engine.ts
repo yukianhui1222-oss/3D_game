@@ -82,7 +82,7 @@ export function powerSound(ctx: AudioContext) {
   let formula: ReturnType<typeof formulaSound> | undefined
   function update(
     box: Gearbox, gas: boolean, boost: boolean, weather: Weather, speed: number,
-    shot?: { rev: number; distance: number },
+    shot?: { rev: number; distance: number; throttle?: number },
   ) {
     const e = box.engine,
       now = ctx.currentTime
@@ -95,7 +95,7 @@ export function powerSound(ctx: AudioContext) {
       if (profile !== e) output.gain.setTargetAtTime(0, now, 0.008)
       profile = e
       formula ??= formulaSound(ctx, air, noise)
-      formula.update(box, rpm, gas || boost, speed, level, !!shot)
+      formula.update(box, rpm, gas || boost, speed, level, !!shot, now, shot?.throttle)
       return
     }
     if (profile !== e) {
@@ -128,10 +128,10 @@ export function powerSound(ctx: AudioContext) {
     crack.connect(tone).connect(env).connect(output)
     crack.start(now, Math.random() * 0.5, 0.12)
   }
-  function mute() {
-    formula?.mute()
-    ambience.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
-    output.gain.setTargetAtTime(0, ctx.currentTime, 0.012)
+  function mute(tail?: number) {
+    formula?.mute(ctx.currentTime, tail)
+    ambience.gain.setTargetAtTime(0, ctx.currentTime, tail ?? 0.012)
+    output.gain.setTargetAtTime(0, ctx.currentTime, tail ?? 0.012)
   }
   return { update, pop, mute, thunder }
 }
