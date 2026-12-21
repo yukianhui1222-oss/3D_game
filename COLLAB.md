@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Codex / starting lights** — `preload-art.ts` uses the existing `#filmPreload` and `.fpScan` for the responsive race photograph and gradient. The original light, status, progress and start elements retain their IDs. The backdrop is embedded for offline use and the resize listener is removed on launch.
+
 - **Codex / opening title** — the existing `#filmLogo` hosts the complete 11-team lockup from `opening-title.ts`. The shared film loop extends only the opaque title hold by three seconds. No new controls, CSS files or scene edits. Keep the caption and wordmark as the first two children of `#filmLogo`.
 
 - **Codex / opening playback** — keep the solo and paired shots on one WebGL canvas. The existing split labels and divider stay in place. Leave the bright `filmWipe` sweep inactive. The shot list must stay stable after the start click, including on slow model downloads. No new DOM IDs or CSS needed.

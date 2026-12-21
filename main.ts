@@ -1,6 +1,7 @@
 import './style.css'
 import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
 import { mountOpeningTitle } from './opening-title.ts'
+import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import {
   events,
@@ -202,6 +203,19 @@ $('full').onclick = () =>
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
 
 async function init() {
+  const filmsEnabled = get('skipFilms') !== 1
+  const releaseArt = filmsEnabled ? mountPreloadArt($('filmPreload')) : undefined
+  if (filmsEnabled) {
+    // Display the same curtain while physics and the first car are loading.
+    show('skipFilm', false)
+    show('filmPercent', false)
+    $('filmProgress').style.transform = 'scaleX(0)'
+    $('filmFade').style.opacity = '1'
+    for (const id of ['filmLogo', 'filmCaption', 'filmBroadcast']) $(id).style.opacity = '0'
+    show('film', true)
+    $('filmPreload').classList.add('on')
+    text('fpStatus', loadLang() === 'zh' ? '正在准备 2026 车阵…' : 'PREPARING 2026 GRID…')
+  }
   await R.init()
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = T.ACESFilmicToneMapping
@@ -220,7 +234,7 @@ async function init() {
   const line = racingLine(scene),
     fx = carEffects(scene)
   let useLine = get('hideLine') !== 1
-  let films = get('skipFilms') !== 1
+  let films = filmsEnabled
   document.body.classList.toggle('cinematics', films)
   function options(manual: boolean, enabled: boolean) {
     box.manual = manual
@@ -3729,6 +3743,7 @@ async function init() {
     show('skipFilm', false)
     show('filmPercent', true)
     text('filmPercent', '0%')
+    releaseArt?.()
     preloadEl.classList.remove('on')
     // Unlock audio smoothly on first user click.
     if (sound && audio) void audio.resume().catch(() => {})
