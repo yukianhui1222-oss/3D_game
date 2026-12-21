@@ -1540,6 +1540,7 @@ async function init() {
   let trackLimitCount = 0
   let trackLimitCool = 0
   let jumpStartFlag = false
+  let jumpHold = 0
   let fiaBannerUntil = 0
   const showFiaBanner = (kind: 'warn' | 'bw' | 'pen', tagText: string, msgText: string, dur = 2.8) => {
     const el = $('fiaBanner')
@@ -1813,6 +1814,7 @@ async function init() {
     trackLimitCount = 0
     trackLimitCool = 0
     jumpStartFlag = false
+    jumpHold = 0
     fiaBannerUntil = 0
     show('fiaBanner', false)
     // Seed realistic overall fastest sector benchmark from the circuit's F1 pace curve.
@@ -2424,6 +2426,7 @@ async function init() {
       chime(audio, [before === 1 ? 880 : 440])
     if (clock < 0) {
       if (key('throttle') && key('brake')) {
+        jumpHold = 0
         launchCharge = Math.min(1, launchCharge + fixed * 0.58)
         hero.red.color.setHex(0xff8787)
         for (let wi = 2; wi < hero.wheels.length; wi++) hero.wheels[wi].rotation.x -= fixed * (18 + 20 * launchCharge)
@@ -2439,7 +2442,8 @@ async function init() {
         launchCharge = Math.max(0, launchCharge - fixed * 0.35)
         hero.red.color.setHex(0xff144a)
         if (launchCharge < 0.05) warning = ''
-        // Real Jump Start rule: hitting throttle ALONE (without brake) during 3-2-1 lights creeps forward & adds +5s penalty!
+        // Real Jump Start rule with fair burnout grace: only triggers if throttle is held ALONE
+        // continuously (0.28s normally, 0.42s while releasing from burnout) during 3-2-1 lights.
         if (
           mode === 0 &&
           !onlineRace &&
@@ -2449,16 +2453,22 @@ async function init() {
           !key('brake') &&
           !jumpStartFlag
         ) {
-          jumpStartFlag = true
-          penalty += 5
-          body.setLinvel({ x: Math.sin(angle) * 7.5, y: 0, z: -Math.cos(angle) * 7.5 }, true)
-          showFiaBanner(
-            'pen',
-            '+5S',
-            lang === 'zh' ? '抢跑犯规 · 罚时 +5 秒' : 'JUMP START · +5s PENALTY',
-            3.6,
-          )
-          if (sound && audio) chime(audio, [220, 165])
+          jumpHold += fixed
+          const grace = launchCharge > 0.08 ? 0.42 : 0.28
+          if (jumpHold >= grace) {
+            jumpStartFlag = true
+            penalty += 5
+            body.setLinvel({ x: Math.sin(angle) * 7.5, y: 0, z: -Math.cos(angle) * 7.5 }, true)
+            showFiaBanner(
+              'pen',
+              '+5S',
+              lang === 'zh' ? '抢跑犯规 · 罚时 +5 秒' : 'JUMP START · +5s PENALTY',
+              3.6,
+            )
+            if (sound && audio) chime(audio, [220, 165])
+          }
+        } else {
+          jumpHold = 0
         }
       }
       // Pre-race AI grid burnouts: rear tyres spin, rear strobes flash, white smoke rises!
