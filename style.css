@@ -5090,28 +5090,29 @@ main#menu {
 }
 #splitHud .fbKicker {
   font-family: 'Rajdhani', sans-serif;
-  font-size: clamp(13px, 1.1vw, 17px);
+  font-size: clamp(16px, 1.35vw, 22px);
   font-weight: 700;
   letter-spacing: 0.22em;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.85);
   margin-bottom: 4px;
 }
 #splitHud strong {
   display: block;
   font-family: 'Orbitron', sans-serif;
-  font-size: clamp(23px, 2.65vw, 44px);
+  font-size: clamp(30px, 3.2vw, 56px);
   font-weight: 900;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  line-height: 1.08;
   color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.78);
+  text-shadow: 0 3px 20px rgba(0, 0, 0, 0.82);
 }
 #splitHud .fbMeta {
-  margin-top: 4px;
+  margin-top: 5px;
   font-family: 'Rajdhani', sans-serif;
-  font-size: clamp(14px, 1.18vw, 18px);
+  font-size: clamp(17px, 1.4vw, 23px);
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #33f5ff;
