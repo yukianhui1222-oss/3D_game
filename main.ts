@@ -201,7 +201,7 @@ $('full').onclick = () =>
 
 async function init() {
   await R.init()
-  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   $('game').append(renderer.domElement)
@@ -3818,25 +3818,52 @@ async function init() {
   } | null = null
   const aerialDur = 2.2
   const flybyDur = 3.2
-  // Mix solo hero shots and side-by-side dual shots for tighter, punchier pacing (11 cars -> 7 shots):
-  // [W17] -> [RB22] -> [MCL40 x SF-26] -> [R26 x AMR26] -> [MAC-26 x VF-26] -> [FW48 x A525] -> [VCARB 01]
+  // Diagonal stencil mask for true slanted F1 split-screen (matches #splitHud .splitLine: 58% top -> 42% bottom)
+  const splitMaskScene = new T.Scene()
+  const splitMaskCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  {
+    const sh = new T.Shape()
+    sh.moveTo(-1, -1)
+    sh.lineTo(-0.16, -1)
+    sh.lineTo(0.16, 1)
+    sh.lineTo(-1, 1)
+    sh.closePath()
+    const maskMat = new T.MeshBasicMaterial({
+      colorWrite: false,
+      depthWrite: false,
+      depthTest: false,
+      stencilWrite: true,
+      stencilFunc: T.AlwaysStencilFunc,
+      stencilZPass: T.ReplaceStencilOp,
+      stencilRef: 1,
+    })
+    splitMaskScene.add(new T.Mesh(new T.ShapeGeometry(sh), maskMat))
+  }
+  let cachedShotCount = -1
+  let cachedShowcaseShots: number[][] = [[0]]
+  // Randomly mix solo hero shots and side-by-side diagonal split shots every opening while keeping team order.
   const buildShowcaseShots = () => {
     const n = showcaseList.length
+    if (n === cachedShotCount && cachedShowcaseShots.length > 0) return cachedShowcaseShots
+    cachedShotCount = n
     const groups: number[][] = []
-    if (n === 11) {
-      groups.push([0], [1], [2, 3], [4, 5], [6, 7], [8, 9], [10])
-    } else {
-      for (let i = 0; i < n; ) {
-        if (i >= 2 && i + 1 < n && i + 1 < n - 1) {
-          groups.push([i, i + 1])
-          i += 2
-        } else {
-          groups.push([i])
-          i += 1
-        }
+    if (n === 0) {
+      cachedShowcaseShots = [[0]]
+      return cachedShowcaseShots
+    }
+    // Always open with a hero solo shot of Mercedes-AMG W17, then randomly pair or solo the rest.
+    groups.push([0])
+    for (let i = 1; i < n; ) {
+      if (i + 1 < n && Math.random() < 0.58) {
+        groups.push([i, i + 1])
+        i += 2
+      } else {
+        groups.push([i])
+        i += 1
       }
     }
-    return groups.length ? groups : [[0]]
+    cachedShowcaseShots = groups
+    return cachedShowcaseShots
   }
   const openingDur = () => buildShowcaseShots().length * showcaseBeat + aerialDur + flybyDur
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
@@ -4158,12 +4185,22 @@ async function init() {
           const { a, b, smooth, idx } = splitShot
           const w = innerWidth
           const h = innerHeight
-          const half = Math.floor(w * 0.5)
-          const savedAspect = camera.aspect
+          const gl = renderer.getContext()
           const savedFov = camera.fov
-          camera.aspect = Math.max(0.2, half / Math.max(1, h))
-          renderer.setScissorTest(true)
-          const renderHalf = (item: { group: T.Group }, vx: number, vw: number, sign: number) => {
+          const prevAutoClear = renderer.autoClear
+          renderer.autoClear = false
+          renderer.setViewport(0, 0, w, h)
+          renderer.clear(true, true, true)
+          // 1) Write diagonal left-half mask (58% top -> 42% bottom) into stencil buffer
+          renderer.render(splitMaskScene, splitMaskCam)
+          gl.enable(gl.STENCIL_TEST)
+          gl.stencilMask(0x00)
+          const renderSlantedHalf = (
+            item: { group: T.Group },
+            stencilVal: number,
+            shiftX: number,
+            sign: number,
+          ) => {
             const tx = item.group.position.x
             const ty = item.group.position.y
             const tz = item.group.position.z
@@ -4172,19 +4209,21 @@ async function init() {
               ty + T.MathUtils.lerp(2.25, 1.15, smooth),
               tz + T.MathUtils.lerp(-4.6, -3.1, smooth),
             )
-            camera.fov = T.MathUtils.lerp(42, 36, smooth)
+            camera.fov = T.MathUtils.lerp(40, 35, smooth)
+            camera.setViewOffset(w, h, shiftX, 0, w, h)
             camera.lookAt(tx, ty + 0.56, tz - 0.1)
             camera.updateProjectionMatrix()
             world.sky.position.copy(camera.position)
-            renderer.setViewport(vx, 0, vw, h)
-            renderer.setScissor(vx, 0, vw, h)
+            gl.stencilFunc(gl.EQUAL, stencilVal, 0xff)
+            renderer.clear(false, true, false)
             renderer.render(scene, camera)
           }
-          renderHalf(a, 0, half, idx % 2 === 0 ? 1 : -1)
-          renderHalf(b, half, w - half, idx % 2 === 0 ? -1 : 1)
-          renderer.setScissorTest(false)
-          renderer.setViewport(0, 0, w, h)
-          camera.aspect = savedAspect
+          renderSlantedHalf(a, 1, w * 0.25, idx % 2 === 0 ? 1 : -1)
+          renderSlantedHalf(b, 0, -w * 0.25, idx % 2 === 0 ? -1 : 1)
+          gl.stencilMask(0xff)
+          gl.disable(gl.STENCIL_TEST)
+          renderer.autoClear = prevAutoClear
+          camera.clearViewOffset()
           camera.fov = savedFov
           camera.updateProjectionMatrix()
         } else {
