@@ -5061,25 +5061,25 @@ main#menu {
 }
 #splitHud .splitCard {
   position: absolute;
-  bottom: clamp(54px, 9.5vh, 96px);
+  bottom: clamp(50px, 8.8vh, 92px);
   display: flex;
   align-items: stretch;
-  max-width: 44vw;
-  background: linear-gradient(90deg, rgba(6, 10, 22, 0.78) 0%, rgba(6, 10, 22, 0.42) 100%);
+  max-width: 46vw;
+  background: linear-gradient(90deg, rgba(6, 10, 22, 0.82) 0%, rgba(6, 10, 22, 0.44) 100%);
   backdrop-filter: blur(8px);
   transform: skew(-10deg);
-  padding: 10px 22px 10px 0;
+  padding: 13px 26px 13px 0;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 #splitHud .splitCard.left {
-  left: 3.2vw;
+  left: 2.6vw;
 }
 #splitHud .splitCard.right {
-  left: calc(50% + 3.2vw);
+  left: calc(50% + 2.6vw);
 }
 #splitHud .fbBar {
-  width: 6px;
-  margin-right: 16px;
+  width: 7px;
+  margin-right: 18px;
   background: #33f5ff;
   box-shadow: 0 0 16px currentColor;
   flex-shrink: 0;
@@ -5089,28 +5089,28 @@ main#menu {
 }
 #splitHud .fbKicker {
   font-family: 'Rajdhani', sans-serif;
-  font-size: clamp(10px, 0.85vw, 13px);
+  font-size: clamp(12px, 1.05vw, 16px);
   font-weight: 700;
   letter-spacing: 0.2em;
-  color: rgba(255, 255, 255, 0.72);
-  margin-bottom: 2px;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 3px;
 }
 #splitHud strong {
   display: block;
   font-family: 'Orbitron', sans-serif;
-  font-size: clamp(18px, 2.05vw, 32px);
+  font-size: clamp(22px, 2.55vw, 42px);
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.78);
 }
 #splitHud .fbMeta {
-  margin-top: 2px;
+  margin-top: 3px;
   font-family: 'Rajdhani', sans-serif;
-  font-size: clamp(11px, 0.9vw, 14px);
+  font-size: clamp(13px, 1.1vw, 17px);
   font-weight: 700;
   letter-spacing: 0.18em;
   color: #33f5ff;
