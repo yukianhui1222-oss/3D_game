@@ -4186,15 +4186,20 @@ async function init() {
           const w = innerWidth
           const h = innerHeight
           const gl = renderer.getContext()
+          const stencilBuf = renderer.state.buffers.stencil
           const savedFov = camera.fov
           const prevAutoClear = renderer.autoClear
           renderer.autoClear = false
           renderer.setViewport(0, 0, w, h)
           renderer.clear(true, true, true)
           // 1) Write diagonal left-half mask (58% top -> 42% bottom) into stencil buffer
+          stencilBuf.setLocked(false)
           renderer.render(splitMaskScene, splitMaskCam)
+          // Lock Three.js's internal stencil cache so render() won't reset gl.stencilFunc!
           gl.enable(gl.STENCIL_TEST)
+          gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP)
           gl.stencilMask(0x00)
+          stencilBuf.setLocked(true)
           const renderSlantedHalf = (
             item: { group: T.Group },
             stencilVal: number,
@@ -4220,8 +4225,10 @@ async function init() {
           }
           renderSlantedHalf(a, 1, w * 0.25, idx % 2 === 0 ? 1 : -1)
           renderSlantedHalf(b, 0, -w * 0.25, idx % 2 === 0 ? -1 : 1)
+          stencilBuf.setLocked(false)
           gl.stencilMask(0xff)
           gl.disable(gl.STENCIL_TEST)
+          stencilBuf.setTest(false)
           renderer.autoClear = prevAutoClear
           camera.clearViewOffset()
           camera.fov = savedFov
