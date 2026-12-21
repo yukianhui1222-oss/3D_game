@@ -3768,8 +3768,9 @@ async function init() {
     }
   }
   $('skipFilm').onclick = finishFilm
+  const aerialDur = 2.2
   const flybyDur = 3.2
-  const openingDur = () => Math.max(1, showcaseList.length) * showcaseBeat + flybyDur + 2.2
+  const openingDur = () => Math.max(1, showcaseList.length) * showcaseBeat + aerialDur + flybyDur
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
@@ -3796,10 +3797,46 @@ async function init() {
       const popEdge = (u > 0.27 && u < 0.34) || (u > 0.67 && u < 0.75)
       const entry = showcaseList[idx]
       const total = openingDur()
-      const flybyEnd = windowEnd + flybyDur
-      if (t >= windowEnd && t < flybyEnd && showcaseList.length > 0) {
-        // Fixed low trackside camera as all 11 real 2026 F1 cars roar past at high speed!
-        const ft = t - windowEnd
+      const aerialEnd = windowEnd + aerialDur
+      if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
+        // Panoramic 11-car aerial pullout FIRST, showcasing the entire 2026 grid lined up
+        for (let i = 0; i < showcaseList.length; i++) {
+          const item = showcaseList[i]
+          if (i === 0) {
+            const p0 = course.point(0)
+            item.group.position.copy(p0)
+            const h0 = course.yaw(0)
+            pose(item.group, h0, h0, course.profile.grade(0))
+          } else {
+            const d0 = -10 - (i - 1) * 7.5
+            const s0 = (i - 1) % 2 === 0 ? -3.8 : 3.8
+            const p0 = course.point(d0, s0)
+            item.group.position.copy(p0)
+            const h0 = course.yaw(d0)
+            pose(item.group, h0, h0, course.laneGrade(d0, s0))
+          }
+          if (item.model && 'exhaust' in item.model) {
+            for (const jet of item.model.exhaust) jet.visible = false
+          }
+        }
+        const fp = T.MathUtils.smoothstep(t, windowEnd, aerialEnd)
+        const pFirst = showcaseList[0].group.position
+        const pLast = showcaseList[showcaseList.length - 1].group.position
+        const midX = (pFirst.x + pLast.x) * 0.5
+        const midY = (pFirst.y + pLast.y) * 0.5
+        const midZ = (pFirst.z + pLast.z) * 0.5
+        const dirZ = Math.sign(pFirst.z - pLast.z) || 1
+        camera.position.set(
+          midX + T.MathUtils.lerp(14, 24, fp),
+          midY + T.MathUtils.lerp(8.5, 22, fp),
+          pFirst.z + dirZ * T.MathUtils.lerp(8, 22, fp),
+        )
+        camera.fov = T.MathUtils.lerp(44, 52, fp)
+        camera.lookAt(midX, midY + 0.6, midZ)
+        camera.updateProjectionMatrix()
+      } else if (t >= aerialEnd && showcaseList.length > 0) {
+        // Fixed low trackside camera FINALE as all 11 real 2026 F1 cars roar past into the NEON RUSH logo!
+        const ft = t - aerialEnd
         const camP = course.point(14, 6.2)
         const lookP = course.point(-4, 0)
         camera.position.set(camP.x, camP.y + 0.78, camP.z)
@@ -3826,42 +3863,6 @@ async function init() {
             item.model.rearLight(Math.floor(t * 12 + i) % 2 === 0, 1.35)
           }
         }
-      } else if (t >= flybyEnd && showcaseList.length > 0) {
-        // Restore grid positions cleanly for the panoramic 11-car aerial pullout finale
-        for (let i = 0; i < showcaseList.length; i++) {
-          const item = showcaseList[i]
-          if (i === 0) {
-            const p0 = course.point(0)
-            item.group.position.copy(p0)
-            const h0 = course.yaw(0)
-            pose(item.group, h0, h0, course.profile.grade(0))
-          } else {
-            const d0 = -10 - (i - 1) * 7.5
-            const s0 = (i - 1) % 2 === 0 ? -3.8 : 3.8
-            const p0 = course.point(d0, s0)
-            item.group.position.copy(p0)
-            const h0 = course.yaw(d0)
-            pose(item.group, h0, h0, course.laneGrade(d0, s0))
-          }
-          if (item.model && 'exhaust' in item.model) {
-            for (const jet of item.model.exhaust) jet.visible = false
-          }
-        }
-        const fp = T.MathUtils.smoothstep(t, flybyEnd, total)
-        const pFirst = showcaseList[0].group.position
-        const pLast = showcaseList[showcaseList.length - 1].group.position
-        const midX = (pFirst.x + pLast.x) * 0.5
-        const midY = (pFirst.y + pLast.y) * 0.5
-        const midZ = (pFirst.z + pLast.z) * 0.5
-        const dirZ = Math.sign(pFirst.z - pLast.z) || 1
-        camera.position.set(
-          midX + T.MathUtils.lerp(14, 24, fp),
-          midY + T.MathUtils.lerp(8.5, 22, fp),
-          pFirst.z + dirZ * T.MathUtils.lerp(8, 22, fp),
-        )
-        camera.fov = T.MathUtils.lerp(44, 52, fp)
-        camera.lookAt(midX, midY + 0.6, midZ)
-        camera.updateProjectionMatrix()
       } else if (entry) {
         if (idx !== lastShowcaseIdx) {
           lastShowcaseIdx = idx
@@ -3933,9 +3934,9 @@ async function init() {
         camera.updateProjectionMatrix()
       }
       if (sound) {
-        const inFlyby = t >= windowEnd && t < flybyEnd
+        const inFlyby = t >= aerialEnd
         const flybyDist = inFlyby
-          ? Math.max(2.2, Math.abs(Math.sin((t - windowEnd) * 1.15)) * 14 + 2.2)
+          ? Math.max(2.2, Math.abs(Math.sin((t - aerialEnd) * 1.15)) * 14 + 2.2)
           : 3.8
         motor?.update(box, inFlyby || showcaseRev > 0.25, false, sky, 0, {
           rev: inFlyby ? 0.96 : showcaseRev,
