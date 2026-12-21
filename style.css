@@ -4998,3 +4998,39 @@ main#menu {
     height: 36px !important;
   }
 }
+
+/* ── Team-colored slanted broadcast wipe on every opening showcase car cut ── */
+#filmWipe {
+  position: fixed;
+  inset: -10vh -25vw;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--wipe-color, #33f5ff) 48%,
+    rgba(255, 255, 255, 0.85) 50%,
+    var(--wipe-color, #33f5ff) 52%,
+    transparent 100%
+  );
+  transform: skew(-18deg) translateX(-110%);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+#filmWipe.sweep {
+  animation: filmWipeSweep 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes filmWipeSweep {
+  0% {
+    opacity: 0;
+    transform: skew(-18deg) translateX(-110%);
+  }
+  20% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: skew(-18deg) translateX(110%);
+  }
+}

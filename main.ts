@@ -3794,7 +3794,25 @@ async function init() {
       const showcaseRev = t < windowEnd ? clamp(0.1 + blip1 * 0.78 + blip2 * 0.9, 0, 1) : 0
       const popEdge = (u > 0.27 && u < 0.34) || (u > 0.67 && u < 0.75)
       const entry = showcaseList[idx]
-      if (entry) {
+      const total = openingDur()
+      if (t >= windowEnd && showcaseList.length > 0) {
+        // Panoramic 11-car aerial pullout finale showcasing the entire 2026 grid
+        const fp = T.MathUtils.smoothstep(t, windowEnd, total)
+        const pFirst = showcaseList[0].group.position
+        const pLast = showcaseList[showcaseList.length - 1].group.position
+        const midX = (pFirst.x + pLast.x) * 0.5
+        const midY = (pFirst.y + pLast.y) * 0.5
+        const midZ = (pFirst.z + pLast.z) * 0.5
+        const dirZ = Math.sign(pFirst.z - pLast.z) || 1
+        camera.position.set(
+          midX + T.MathUtils.lerp(14, 24, fp),
+          midY + T.MathUtils.lerp(8.5, 22, fp),
+          pFirst.z + dirZ * T.MathUtils.lerp(8, 22, fp),
+        )
+        camera.fov = T.MathUtils.lerp(44, 52, fp)
+        camera.lookAt(midX, midY + 0.6, midZ)
+        camera.updateProjectionMatrix()
+      } else if (entry) {
         if (idx !== lastShowcaseIdx) {
           lastShowcaseIdx = idx
           text('fbCarName', entry.name)
@@ -3802,9 +3820,15 @@ async function init() {
           const bar = $('fbTeamBar')
           bar.style.background = entry.color
           bar.style.color = entry.color
+          // Trigger sleek team-colored slanted broadcast wipe on every car switch
+          const wipe = $('filmWipe')
+          wipe.style.setProperty('--wipe-color', entry.color)
+          wipe.classList.remove('sweep')
+          void wipe.offsetWidth
+          wipe.classList.add('sweep')
         }
         if (entry.model && 'exhaust' in entry.model) {
-          for (const jet of entry.model.exhaust) jet.visible = t < windowEnd && popEdge
+          for (const jet of entry.model.exhaust) jet.visible = popEdge
         }
         // Subtle authentic F1 rear strobe only on the showcased car (flashes faster during rev blips).
         if (entry.model && 'rearLight' in entry.model && typeof entry.model.rearLight === 'function') {
@@ -3815,13 +3839,47 @@ async function init() {
         const tx = entry.group.position.x
         const ty = entry.group.position.y
         const tz = entry.group.position.z
-        // Diagonal high-to-low dive across the car's front 3/4 nose & halo.
-        const ox = sideSign * T.MathUtils.lerp(4.6, 2.75, smooth)
-        const oy = T.MathUtils.lerp(2.85, 1.12, smooth)
-        const oz = T.MathUtils.lerp(-4.5, -2.95, smooth)
-        camera.position.set(tx + ox, ty + oy, tz + oz)
-        camera.fov = T.MathUtils.lerp(40, 35, smooth)
-        camera.lookAt(tx, ty + 0.58, tz - 0.15)
+        // Rotate 4 classic F1 broadcast camera angles across the 11 cars (zero shake):
+        const shot = idx % 4
+        if (shot === 0) {
+          // Front 3/4 high-to-low dive across nose & halo
+          camera.position.set(
+            tx + sideSign * T.MathUtils.lerp(4.6, 2.75, smooth),
+            ty + T.MathUtils.lerp(2.85, 1.12, smooth),
+            tz + T.MathUtils.lerp(-4.5, -2.95, smooth),
+          )
+          camera.fov = T.MathUtils.lerp(40, 35, smooth)
+          camera.lookAt(tx, ty + 0.58, tz - 0.15)
+        } else if (shot === 1) {
+          // Low rear 3/4 hero upward shot (highlights rear wing, exhaust flames & rain strobe)
+          camera.position.set(
+            tx + sideSign * T.MathUtils.lerp(3.8, 2.45, smooth),
+            ty + T.MathUtils.lerp(0.68, 1.32, smooth),
+            tz + T.MathUtils.lerp(4.85, 3.25, smooth),
+          )
+          camera.fov = T.MathUtils.lerp(43, 37, smooth)
+          camera.lookAt(tx, ty + 0.62, tz + 0.25)
+        } else if (shot === 2) {
+          // Low nose-on trackside pullback revealing full chassis silhouette
+          camera.position.set(
+            tx + sideSign * T.MathUtils.lerp(1.25, 2.85, smooth),
+            ty + T.MathUtils.lerp(0.56, 1.48, smooth),
+            tz + T.MathUtils.lerp(-4.1, -5.65, smooth),
+          )
+          camera.fov = T.MathUtils.lerp(35, 42, smooth)
+          camera.lookAt(tx, ty + 0.56, tz - 0.25)
+        } else {
+          // Elevated sweeping arc orbit showcasing entire livery & cockpit
+          const ang = sideSign * T.MathUtils.lerp(-0.92, 0.72, smooth)
+          const r = T.MathUtils.lerp(4.9, 4.35, smooth)
+          camera.position.set(
+            tx + Math.cos(ang) * r,
+            ty + T.MathUtils.lerp(2.65, 1.62, smooth),
+            tz + Math.sin(ang) * r,
+          )
+          camera.fov = T.MathUtils.lerp(39, 34, smooth)
+          camera.lookAt(tx, ty + 0.56, tz)
+        }
         camera.updateProjectionMatrix()
       }
       if (sound) {
@@ -3838,12 +3896,11 @@ async function init() {
       broadcast.style.opacity = String(bc)
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
-      const total = openingDur()
       const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0, 0.55)
-      const fadeToLogo = T.MathUtils.smoothstep(t, windowEnd - 0.15, windowEnd + 0.4)
+      const fadeToLogo = T.MathUtils.smoothstep(t, total - 1.15, total - 0.55)
       const logoAlpha =
-        T.MathUtils.smoothstep(t, windowEnd + 0.3, windowEnd + 0.75) *
-        (1 - T.MathUtils.smoothstep(t, total - 0.55, total - 0.04))
+        T.MathUtils.smoothstep(t, total - 1.0, total - 0.55) *
+        (1 - T.MathUtils.smoothstep(t, total - 0.35, total - 0.04))
       fade.style.opacity = String(fadeInStart + fadeToLogo)
       logo.style.opacity = String(logoAlpha)
       logo.style.transform = 'skew(-11deg) scale(' + (1.06 - logoAlpha * 0.06) + ')'
