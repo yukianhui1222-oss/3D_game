@@ -3,7 +3,21 @@ import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { duration, opening, grid, filmCamera } from './cinematics.ts'
 import { circuits, modes } from './race.ts'
-import { openingComposite, shotBlendSeconds } from './opening-composite.ts'
+import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
+
+test('Neon Rush and team marks hold three seconds longer without extending the flyby', () => {
+  assert.equal(titleHold, 3)
+  for (const shots of [1, 6, 11]) {
+    const originalEnd = shots * 2.2 + 2.2 + 3.2
+    const total = originalEnd + titleHold
+    assert.equal(openingTitle(originalEnd - 1.1, total).alpha, 0)
+    assert.equal(openingTitle(originalEnd - 0.6, total).covered, false)
+    for (let t = originalEnd - 0.55; t <= total - 0.35; t += 0.025) {
+      assert.deepEqual(openingTitle(t, total), { covered: true, fade: 1, alpha: 1 })
+    }
+    assert.equal(openingTitle(total, total).alpha, 0)
+  }
+})
 
 test('showcase blends from the complete previous shot without clearing either view', () => {
   const layers = []

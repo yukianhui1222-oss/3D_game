@@ -5,6 +5,17 @@ import * as T from 'three'
 export const shotBlendSeconds = 0.22
 const captureLead = 0.1
 
+// Extend the opaque title only. Both fades retain their original durations.
+export const titleHold = 3
+export function openingTitle(t: number, total: number) {
+  const flybyEnd = total - titleHold
+  const curtain = T.MathUtils.smoothstep(t, flybyEnd - 1.15, flybyEnd - 0.55)
+  const fade = 1 - T.MathUtils.smoothstep(t, 0, 0.55) + curtain
+  const alpha = T.MathUtils.smoothstep(t, flybyEnd - 1, flybyEnd - 0.55) *
+    (1 - T.MathUtils.smoothstep(t, total - 0.35, total - 0.04))
+  return { covered: curtain === 1, fade, alpha }
+}
+
 export function openingComposite(renderer: T.WebGLRenderer) {
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const plane = new T.PlaneGeometry(2, 2)

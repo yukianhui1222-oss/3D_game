@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Codex / opening title** — the existing `#filmLogo` hosts the complete 11-team lockup from `opening-title.ts`. The shared film loop extends only the opaque title hold by three seconds. No new controls, CSS files or scene edits. Keep the caption and wordmark as the first two children of `#filmLogo`.
+
 - **Codex / opening playback** — keep the solo and paired shots on one WebGL canvas. The existing split labels and divider stay in place. Leave the bright `filmWipe` sweep inactive. The shot list must stay stable after the start click, including on slow model downloads. No new DOM IDs or CSS needed.
 
 - **Codex / full calendar** — appended the remaining 16 venues from the original 2026 schedule at indices 9–24, preserving earlier IDs. The existing track selector consumes the same data. Shared racing and world hooks use a lap-distance hint for deck selection and separate colliders at Suzuka. No new controls or UI fields.

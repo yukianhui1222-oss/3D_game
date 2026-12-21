@@ -1,5 +1,6 @@
 import './style.css'
-import { openingComposite, shotBlendSeconds } from './opening-composite.ts'
+import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
+import { mountOpeningTitle } from './opening-title.ts'
 import './tour.css'
 import {
   events,
@@ -3625,6 +3626,7 @@ async function init() {
   }
   const showcaseBeat = 2.2
   let composite: ReturnType<typeof openingComposite> | undefined
+  let releaseTitle: (() => void) | undefined
   let lastShowcaseIdx = -1
   let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
   const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -3753,6 +3755,7 @@ async function init() {
     caption.style.opacity = logo.style.opacity = broadcast.style.opacity = '0'
     progressBar.style.transform = 'scaleX(0)'
     if (kind === 'opening') {
+      releaseTitle = mountOpeningTitle(logo)
       box.reset(fleet[selected].id, cfg.boost)
       hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
       buildShowcase()
@@ -3800,6 +3803,8 @@ async function init() {
     show('filmPercent', false)
     composite?.dispose()
     composite = undefined
+    releaseTitle?.()
+    releaseTitle = undefined
     show('splitHud', false)
     splitShot = null
     show('film', false)
@@ -3849,17 +3854,35 @@ async function init() {
     }
     return groups
   }
-  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + flybyDur
+  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + flybyDur + titleHold
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
     const car = hero.group
     const preview = kind === 'opening' ? opening(Math.min(t, duration.opening)) : null
     const intro = grid(t)
-    if (sky.advance(dt) && sound) motor?.thunder()
     const pct = clamp(t / Math.max(0.01, filmDuration(kind)), 0, 1)
     progressBar.style.transform = 'scaleX(' + pct + ')'
-    if (kind === 'opening') text('filmPercent', Math.round(pct * 100) + '%')
+    if (kind === 'opening') {
+      text('filmPercent', Math.round(pct * 100) + '%')
+      const title = openingTitle(t, openingDur())
+      fade.style.opacity = String(title.fade)
+      logo.style.opacity = String(title.alpha)
+      logo.style.transform = 'scale(' + (1.06 - title.alpha * 0.06) + ')'
+      if (title.covered) {
+        // Keep the title still, without three extra seconds of revving or 3D rendering.
+        if (composite) {
+          motor?.mute()
+          composite.dispose()
+          composite = undefined
+          splitShot = null
+          show('splitHud', false)
+          broadcast.style.opacity = '0'
+        }
+        return false
+      }
+    }
+    if (sky.advance(dt) && sound) motor?.thunder()
     filmCamera(camera, kind, t, mode)
     if (preview) {
       // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Racing Bulls).
@@ -3881,7 +3904,6 @@ async function init() {
       const entry = showcaseList[activeIds[0]]
       const entryB = activeIds.length > 1 ? showcaseList[activeIds[1]] : undefined
       splitShot = null
-      const total = openingDur()
       const aerialEnd = windowEnd + aerialDur
       if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
         // Panoramic 11-car aerial pullout FIRST, showcasing the entire 2026 grid lined up
@@ -4061,14 +4083,6 @@ async function init() {
       broadcast.style.opacity = String(bc)
       broadcast.style.transform =
         'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
-      const fadeInStart = 1 - T.MathUtils.smoothstep(t, 0, 0.55)
-      const fadeToLogo = T.MathUtils.smoothstep(t, total - 1.15, total - 0.55)
-      const logoAlpha =
-        T.MathUtils.smoothstep(t, total - 1.0, total - 0.55) *
-        (1 - T.MathUtils.smoothstep(t, total - 0.35, total - 0.04))
-      fade.style.opacity = String(fadeInStart + fadeToLogo)
-      logo.style.opacity = String(logoAlpha)
-      logo.style.transform = 'skew(-11deg) scale(' + (1.06 - logoAlpha * 0.06) + ')'
     } else {
       caption.style.opacity = String(intro.caption)
       caption.style.transform = 'translateY(' + (1 - intro.caption) * 14 + 'px)'
@@ -4096,6 +4110,7 @@ async function init() {
       -4,
       preview ? { lights: preview.lights, lens: lenses[fleet[selected].id] } : undefined,
     )
+    return true
   }
   let last = performance.now()
   function loop(now: number) {
@@ -4161,7 +4176,10 @@ async function init() {
         finishFilm()
         dt = 0
       } else {
-        playFilm(state, dt)
+        if (!playFilm(state, dt)) {
+          requestAnimationFrame(loop)
+          return
+        }
         if (splitShot && state === 'opening' && composite) {
           const { a, b, smooth, idx } = splitShot
           const w = innerWidth
