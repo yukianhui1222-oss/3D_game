@@ -47,6 +47,7 @@ import {
   loadVF26,
   loadFW48,
   loadA525,
+  loadVCARB01,
   type LoadedF1,
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
@@ -335,6 +336,7 @@ async function init() {
     13: { load: () => loadVF26(env), color: '#e10600' },
     14: { load: () => loadFW48(env), color: '#005aff' },
     15: { load: () => loadA525(env), color: '#ff5fa2' },
+    16: { load: () => loadVCARB01(env), color: '#2b7fff' },
   }
   // F1-only game: default to Mercedes-AMG W17 (id 6) if saved car isn't an F1 car.
   const initialCarId = f1Loaders[savedCarId] ? savedCarId : 6
@@ -435,6 +437,8 @@ async function init() {
       model = await loadFW48(env).catch(() => formula('#005aff', env))
     } else if (rp.carId === 15) {
       model = await loadA525(env).catch(() => formula('#ff5fa2', env))
+    } else if (rp.carId === 16) {
+      model = await loadVCARB01(env).catch(() => formula('#2b7fff', env))
     } else {
       model = supercar(rp.carId as 3 | 4 | 5, color, env)
     }
@@ -910,6 +914,7 @@ async function init() {
     'Haas VF-26': { color: '#e10600', drivers: ['OCO', 'BEA', 'MAG', 'FIT'] },
     'Williams FW48': { color: '#00a3ff', drivers: ['ALB', 'SAI', 'COL', 'SAR'] },
     'Alpine A525': { color: '#ff5fa2', drivers: ['GAS', 'DOO', 'COL', 'OCO'] },
+    'Racing Bulls VCARB 01': { color: '#2b7fff', drivers: ['TSU', 'LAW', 'HAD', 'RIC'] },
   }
   const fallbackDrivers = [
     'GAS', 'ALB', 'SAI', 'DOO', 'MAG', 'RIC', 'DEV', 'SAR', 'LAT', 'MAZ',
@@ -3586,7 +3591,7 @@ async function init() {
   const showcaseSeen = new Set<number>()
   let lastShowcaseIdx = -1
   let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
-  const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
   const appendLoadedShowcaseCars = () => {
     // Ensure the player's separate selected car mesh never overlaps W17 at course.point(0) during showcase.
     for (const m of cars) if (m) m.group.visible = false

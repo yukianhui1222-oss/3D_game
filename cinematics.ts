@@ -19,6 +19,7 @@ export const lenses = {
   13: [0.97, 0.22, -2.74],
   14: [0.97, 0.22, -2.74],
   15: [0.97, 0.22, -2.74],
+  16: [0.97, 0.22, -2.74],
 } as const
 const ease = (t: number, a: number, b: number) => MathUtils.smoothstep(t, a, b)
 const pulse = (t: number, start: number, peak: number, end: number) =>

@@ -20,6 +20,7 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Haas VF-26': { helmet: 0xf4f5f8, suit: 0x181a1f, stripe: 0xe10600, visor: 0x2b3446 },
   'Williams FW48': { helmet: 0x0b2a7d, suit: 0x0e2a66, stripe: 0x00a3ff, visor: 0xff6b00 },
   'Alpine A525': { helmet: 0x0072ce, suit: 0x0a2b6b, stripe: 0xff5fa2, visor: 0x00b4ff },
+  'Racing Bulls VCARB 01': { helmet: 0xf4f6fa, suit: 0x0f3b8c, stripe: 0x2b7fff, visor: 0x1e90ff },
 }
 
 function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steerHalfW = 0.125) {
@@ -606,6 +607,24 @@ export function loadA525(env: T.Texture) {
         ['WHEEL_RF_19', 'TYRE_RF_18', true, 4.1],
         ['WHEEL_LR_89', 'TYRE_LR_88', false, -1.0],
         ['WHEEL_RR_305', 'TYRE_RR_304', false, 1.0],
+      ],
+    },
+    env,
+  )
+}
+
+export function loadVCARB01(env: T.Texture) {
+  return loadF1Glb(
+    './vcarb01.glb',
+    'Racing Bulls VCARB 01',
+    {
+      steer: 'VCARB_STEER',
+      drs: ['VCARB_DRS'],
+      wheels: [
+        ['VCARB_WHEEL_LF', 'VCARB_WHEEL_LF', true, 0],
+        ['VCARB_WHEEL_RF', 'VCARB_WHEEL_RF', true, 0],
+        ['VCARB_WHEEL_LR', 'VCARB_WHEEL_LR', false, 0],
+        ['VCARB_WHEEL_RR', 'VCARB_WHEEL_RR', false, 0],
       ],
     },
     env,
