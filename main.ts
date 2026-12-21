@@ -3786,6 +3786,7 @@ async function init() {
     preloadEl.classList.remove('on')
     show('filmPreload', false)
     show('filmPercent', false)
+    show('splitCanvas', false)
     show('splitHud', false)
     splitShot = null
     show('film', false)
@@ -4185,27 +4186,16 @@ async function init() {
           const { a, b, smooth, idx } = splitShot
           const w = innerWidth
           const h = innerHeight
-          const gl = renderer.getContext()
-          const stencilBuf = renderer.state.buffers.stencil
+          const scEl = $('splitCanvas') as HTMLCanvasElement
+          const cw = renderer.domElement.width
+          const ch = renderer.domElement.height
+          if (scEl.width !== cw || scEl.height !== ch) {
+            scEl.width = cw
+            scEl.height = ch
+          }
+          show('splitCanvas', true)
           const savedFov = camera.fov
-          const prevAutoClear = renderer.autoClear
-          renderer.autoClear = false
-          renderer.setViewport(0, 0, w, h)
-          renderer.clear(true, true, true)
-          // 1) Write diagonal left-half mask (58% top -> 42% bottom) into stencil buffer
-          stencilBuf.setLocked(false)
-          renderer.render(splitMaskScene, splitMaskCam)
-          // Lock Three.js's internal stencil cache so render() won't reset gl.stencilFunc!
-          gl.enable(gl.STENCIL_TEST)
-          gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP)
-          gl.stencilMask(0x00)
-          stencilBuf.setLocked(true)
-          const renderSlantedHalf = (
-            item: { group: T.Group },
-            stencilVal: number,
-            shiftX: number,
-            sign: number,
-          ) => {
+          const drawCar = (item: { group: T.Group }, shiftX: number, sign: number) => {
             const tx = item.group.position.x
             const ty = item.group.position.y
             const tz = item.group.position.z
@@ -4219,21 +4209,31 @@ async function init() {
             camera.lookAt(tx, ty + 0.56, tz - 0.1)
             camera.updateProjectionMatrix()
             world.sky.position.copy(camera.position)
-            gl.stencilFunc(gl.EQUAL, stencilVal, 0xff)
-            renderer.clear(false, true, false)
             renderer.render(scene, camera)
           }
-          renderSlantedHalf(a, 1, w * 0.25, idx % 2 === 0 ? 1 : -1)
-          renderSlantedHalf(b, 0, -w * 0.25, idx % 2 === 0 ? -1 : 1)
-          stencilBuf.setLocked(false)
-          gl.stencilMask(0xff)
-          gl.disable(gl.STENCIL_TEST)
-          stencilBuf.setTest(false)
-          renderer.autoClear = prevAutoClear
+          // 1) Render Car A shifted to the left half, clip diagonally (58% top -> 42% bottom) onto #splitCanvas
+          drawCar(a, w * 0.25, idx % 2 === 0 ? 1 : -1)
+          const sctx = scEl.getContext('2d')
+          if (sctx) {
+            sctx.clearRect(0, 0, cw, ch)
+            sctx.save()
+            sctx.beginPath()
+            sctx.moveTo(0, 0)
+            sctx.lineTo(cw * 0.58, 0)
+            sctx.lineTo(cw * 0.42, ch)
+            sctx.lineTo(0, ch)
+            sctx.closePath()
+            sctx.clip()
+            sctx.drawImage(renderer.domElement, 0, 0, cw, ch)
+            sctx.restore()
+          }
+          // 2) Render Car B shifted to the right half directly on #game underneath #splitCanvas
+          drawCar(b, -w * 0.25, idx % 2 === 0 ? -1 : 1)
           camera.clearViewOffset()
           camera.fov = savedFov
           camera.updateProjectionMatrix()
         } else {
+          show('splitCanvas', false)
           world.sky.position.copy(camera.position)
           renderer.render(scene, camera)
         }

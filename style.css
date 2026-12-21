@@ -5042,6 +5042,17 @@ main#menu {
 }
 
 /* ── True F1 broadcast half-and-half split-screen HUD for dual showcase shots ── */
+#splitCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 5;
+  pointer-events: none;
+}
+#splitCanvas[hidden] {
+  display: none !important;
+}
 #splitHud {
   position: fixed;
   inset: 0;
