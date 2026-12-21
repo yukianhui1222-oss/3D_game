@@ -5147,16 +5147,16 @@ main#menu {
   right: 2.6vw !important;
   bottom: auto !important;
   top: 76px !important;
-  width: clamp(248px, 18.5vw, 316px) !important;
-  padding: 10px 14px !important;
-  border-left: 3px solid #ff4fd8 !important;
+  width: clamp(320px, 23vw, 404px) !important;
+  padding: 13px 18px !important;
+  border-left: 4px solid #ff4fd8 !important;
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  background: rgba(7, 10, 24, 0.24) !important;
-  backdrop-filter: blur(3px) !important;
+  background: rgba(7, 10, 24, 0.28) !important;
+  backdrop-filter: blur(4px) !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22) !important;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.88);
 }
 /* Hide duplicate LAP / timer row already shown in top-left #stats */
 #f1Hud .f1Top {
@@ -5164,17 +5164,37 @@ main#menu {
 }
 #f1Hud .f1Sectors {
   margin-top: 0 !important;
+  gap: 10px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}
+#f1Hud .f1Sectors span {
+  font-size: 16px !important;
+  white-space: nowrap;
+}
+#f1Hud .f1Sectors b {
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  padding: 2px 8px !important;
 }
 #f1Hud .f1Meta {
-  margin-top: 6px !important;
+  margin-top: 9px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}
+#f1Hud .f1Meta span {
+  font-size: 16px !important;
 }
 #f1Hud #f1PitBar {
-  margin-top: 8px !important;
+  margin-top: 10px !important;
+}
+#f1Hud #f1PitBar:empty {
+  display: none !important;
 }
 #f1Hud #f1PitBar button {
-  padding: 4px 10px !important;
-  min-height: 26px !important;
-  font-size: 12px !important;
+  padding: 6px 13px !important;
+  min-height: 30px !important;
+  font-size: 13.5px !important;
 }
 @media (max-height: 820px), (max-width: 1440px) {
   #f1Tower:not([hidden]) {
@@ -5183,7 +5203,7 @@ main#menu {
   #f1Hud {
     top: 68px !important;
     right: 2vw !important;
-    width: 252px !important;
+    width: 318px !important;
   }
   #map {
     width: clamp(120px, 14vw, 198px) !important;
