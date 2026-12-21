@@ -3799,7 +3799,27 @@ async function init() {
   $('skipFilm').onclick = finishFilm
   const aerialDur = 2.2
   const flybyDur = 3.2
-  const openingDur = () => Math.max(1, showcaseList.length) * showcaseBeat + aerialDur + flybyDur
+  // Mix solo hero shots and side-by-side dual shots for tighter, punchier pacing (11 cars -> 7 shots):
+  // [W17] -> [RB22] -> [MCL40 x SF-26] -> [R26 x AMR26] -> [MAC-26 x VF-26] -> [FW48 x A525] -> [VCARB 01]
+  const buildShowcaseShots = () => {
+    const n = showcaseList.length
+    const groups: number[][] = []
+    if (n === 11) {
+      groups.push([0], [1], [2, 3], [4, 5], [6, 7], [8, 9], [10])
+    } else {
+      for (let i = 0; i < n; ) {
+        if (i >= 2 && i + 1 < n && i + 1 < n - 1) {
+          groups.push([i, i + 1])
+          i += 2
+        } else {
+          groups.push([i])
+          i += 1
+        }
+      }
+    }
+    return groups.length ? groups : [[0]]
+  }
+  const openingDur = () => buildShowcaseShots().length * showcaseBeat + aerialDur + flybyDur
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
@@ -3812,11 +3832,12 @@ async function init() {
     if (kind === 'opening') text('filmPercent', Math.round(pct * 100) + '%')
     filmCamera(camera, kind, t, mode)
     if (preview) {
-      // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Alpine).
-      // Fixed 2.2s per unique car — never follows the selected garage car or repeats a team.
-      const count = Math.max(1, showcaseList.length)
-      const windowEnd = count * showcaseBeat
-      const idx = Math.min(count - 1, Math.floor(t / showcaseBeat))
+      // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Racing Bulls).
+      // Alternating solo hero shots and side-by-side dual shots for punchier F1 broadcast pacing.
+      const shots = buildShowcaseShots()
+      const shotCount = shots.length
+      const windowEnd = shotCount * showcaseBeat
+      const idx = Math.min(shotCount - 1, Math.floor(t / showcaseBeat))
       const u = clamp((t - idx * showcaseBeat) / showcaseBeat, 0, 1)
       const smooth = T.MathUtils.smoothstep(u, 0, 1)
       // Two crisp F1 V6 throttle blips for EVERY showcased car (bark 1 + bigger bark 2).
@@ -3826,7 +3847,9 @@ async function init() {
         T.MathUtils.smoothstep(u, 0.52, 0.67) * (1 - T.MathUtils.smoothstep(u, 0.70, 0.85))
       const showcaseRev = t < windowEnd ? clamp(0.1 + blip1 * 0.78 + blip2 * 0.9, 0, 1) : 0
       const popEdge = (u > 0.27 && u < 0.34) || (u > 0.67 && u < 0.75)
-      const entry = showcaseList[idx]
+      const activeIds = shots[idx] ?? [0]
+      const entry = showcaseList[activeIds[0]]
+      const entryB = activeIds.length > 1 ? showcaseList[activeIds[1]] : undefined
       const total = openingDur()
       const aerialEnd = windowEnd + aerialDur
       if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
@@ -3897,70 +3920,106 @@ async function init() {
       } else if (entry) {
         if (idx !== lastShowcaseIdx) {
           lastShowcaseIdx = idx
-          text('fbCarName', entry.name)
-          text('fbMeta', entry.tag)
           const bar = $('fbTeamBar')
-          bar.style.background = entry.color
-          bar.style.color = entry.color
-          // Trigger sleek team-colored slanted broadcast wipe on every car switch
+          if (entryB) {
+            text('fbCarName', entry.name + '  ×  ' + entryB.name)
+            text('fbMeta', 'DUAL SHOWCASE  ·  2026 GRID')
+            bar.style.background = `linear-gradient(180deg, ${entry.color} 0%, ${entry.color} 50%, ${entryB.color} 50%, ${entryB.color} 100%)`
+            bar.style.color = entry.color
+          } else {
+            text('fbCarName', entry.name)
+            text('fbMeta', entry.tag)
+            bar.style.background = entry.color
+            bar.style.color = entry.color
+          }
+          // Trigger sleek team-colored slanted broadcast wipe on every shot switch
           const wipe = $('filmWipe')
           wipe.style.setProperty('--wipe-color', entry.color)
           wipe.classList.remove('sweep')
           void wipe.offsetWidth
           wipe.classList.add('sweep')
         }
-        if (entry.model && 'exhaust' in entry.model) {
-          for (const jet of entry.model.exhaust) jet.visible = popEdge
-        }
-        // Subtle authentic F1 rear strobe only on the showcased car (flashes faster during rev blips).
-        if (entry.model && 'rearLight' in entry.model && typeof entry.model.rearLight === 'function') {
-          const hz = showcaseRev > 0.35 ? 14 : 9
-          entry.model.rearLight(Math.floor(t * hz) % 2 === 0, showcaseRev > 0.35 ? 1.55 : 1.2)
+        for (const item of entryB ? [entry, entryB] : [entry]) {
+          if (item.model && 'exhaust' in item.model) {
+            for (const jet of item.model.exhaust) jet.visible = popEdge
+          }
+          if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
+            const hz = showcaseRev > 0.35 ? 14 : 9
+            item.model.rearLight(Math.floor(t * hz) % 2 === 0, showcaseRev > 0.35 ? 1.55 : 1.2)
+          }
         }
         const sideSign = idx % 2 === 0 ? 1 : -1
-        const tx = entry.group.position.x
-        const ty = entry.group.position.y
-        const tz = entry.group.position.z
-        // Rotate 4 classic F1 broadcast camera angles across the 11 cars (zero shake):
-        const shot = idx % 4
-        if (shot === 0) {
-          // Front 3/4 high-to-low dive across nose & halo
-          camera.position.set(
-            tx + sideSign * T.MathUtils.lerp(4.6, 2.75, smooth),
-            ty + T.MathUtils.lerp(2.85, 1.12, smooth),
-            tz + T.MathUtils.lerp(-4.5, -2.95, smooth),
-          )
-          camera.fov = T.MathUtils.lerp(40, 35, smooth)
-          camera.lookAt(tx, ty + 0.58, tz - 0.15)
-        } else if (shot === 1) {
-          // Low rear 3/4 hero upward shot (highlights rear wing, exhaust flames & rain strobe)
-          camera.position.set(
-            tx + sideSign * T.MathUtils.lerp(3.8, 2.45, smooth),
-            ty + T.MathUtils.lerp(0.68, 1.32, smooth),
-            tz + T.MathUtils.lerp(4.85, 3.25, smooth),
-          )
-          camera.fov = T.MathUtils.lerp(43, 37, smooth)
-          camera.lookAt(tx, ty + 0.62, tz + 0.25)
-        } else if (shot === 2) {
-          // Low nose-on trackside pullback revealing full chassis silhouette
-          camera.position.set(
-            tx + sideSign * T.MathUtils.lerp(1.25, 2.85, smooth),
-            ty + T.MathUtils.lerp(0.56, 1.48, smooth),
-            tz + T.MathUtils.lerp(-4.1, -5.65, smooth),
-          )
-          camera.fov = T.MathUtils.lerp(35, 42, smooth)
-          camera.lookAt(tx, ty + 0.56, tz - 0.25)
+        if (entryB) {
+          // Place both cars cleanly side-by-side so they share the frame like an F1 duel shot
+          const pairD = -12 - idx * 8.0
+          const pa = course.point(pairD, -3.5)
+          const pb = course.point(pairD, 3.5)
+          const ph = course.yaw(pairD)
+          entry.group.position.copy(pa)
+          pose(entry.group, ph, ph, course.laneGrade(pairD, -3.5))
+          entryB.group.position.copy(pb)
+          pose(entryB.group, ph, ph, course.laneGrade(pairD, 3.5))
+          const mx = (pa.x + pb.x) * 0.5
+          const my = (pa.y + pb.y) * 0.5
+          const mz = (pa.z + pb.z) * 0.5
+          const shot = idx % 2
+          if (shot === 0) {
+            camera.position.set(
+              mx + sideSign * T.MathUtils.lerp(4.2, 2.2, smooth),
+              my + T.MathUtils.lerp(3.2, 1.85, smooth),
+              mz + T.MathUtils.lerp(-8.8, -6.4, smooth),
+            )
+            camera.fov = T.MathUtils.lerp(45, 39, smooth)
+          } else {
+            camera.position.set(
+              mx + sideSign * T.MathUtils.lerp(3.8, 1.9, smooth),
+              my + T.MathUtils.lerp(1.45, 2.85, smooth),
+              mz + T.MathUtils.lerp(8.6, 6.2, smooth),
+            )
+            camera.fov = T.MathUtils.lerp(46, 40, smooth)
+          }
+          camera.lookAt(mx, my + 0.56, mz)
         } else {
-          // Elevated sweeping arc orbit showcasing entire livery & cockpit
-          const ang = sideSign * T.MathUtils.lerp(-0.92, 0.72, smooth)
-          const r = T.MathUtils.lerp(4.9, 4.35, smooth)
-          camera.position.set(
-            tx + Math.cos(ang) * r,
-            ty + T.MathUtils.lerp(2.65, 1.62, smooth),
-            tz + Math.sin(ang) * r,
-          )
-          camera.fov = T.MathUtils.lerp(39, 34, smooth)
-          camera.lookAt(tx, ty + 0.56, tz)
+          const tx = entry.group.position.x
+          const ty = entry.group.position.y
+          const tz = entry.group.position.z
+          // Rotate 4 classic F1 broadcast camera angles across solo hero shots (zero shake):
+          const shot = idx % 4
+          if (shot === 0) {
+            camera.position.set(
+              tx + sideSign * T.MathUtils.lerp(4.6, 2.75, smooth),
+              ty + T.MathUtils.lerp(2.85, 1.12, smooth),
+              tz + T.MathUtils.lerp(-4.5, -2.95, smooth),
+            )
+            camera.fov = T.MathUtils.lerp(40, 35, smooth)
+            camera.lookAt(tx, ty + 0.58, tz - 0.15)
+          } else if (shot === 1) {
+            camera.position.set(
+              tx + sideSign * T.MathUtils.lerp(3.8, 2.45, smooth),
+              ty + T.MathUtils.lerp(0.68, 1.32, smooth),
+              tz + T.MathUtils.lerp(4.85, 3.25, smooth),
+            )
+            camera.fov = T.MathUtils.lerp(43, 37, smooth)
+            camera.lookAt(tx, ty + 0.62, tz + 0.25)
+          } else if (shot === 2) {
+            camera.position.set(
+              tx + sideSign * T.MathUtils.lerp(1.25, 2.85, smooth),
+              ty + T.MathUtils.lerp(0.56, 1.48, smooth),
+              tz + T.MathUtils.lerp(-4.1, -5.65, smooth),
+            )
+            camera.fov = T.MathUtils.lerp(35, 42, smooth)
+            camera.lookAt(tx, ty + 0.56, tz - 0.25)
+          } else {
+            const ang = sideSign * T.MathUtils.lerp(-0.92, 0.72, smooth)
+            const r = T.MathUtils.lerp(4.9, 4.35, smooth)
+            camera.position.set(
+              tx + Math.cos(ang) * r,
+              ty + T.MathUtils.lerp(2.65, 1.62, smooth),
+              tz + Math.sin(ang) * r,
+            )
+            camera.fov = T.MathUtils.lerp(39, 34, smooth)
+            camera.lookAt(tx, ty + 0.56, tz)
+          }
         }
         camera.updateProjectionMatrix()
       }
