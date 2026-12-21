@@ -1,4 +1,5 @@
 import './style.css'
+import { openingComposite, shotBlendSeconds } from './opening-composite.ts'
 import './tour.css'
 import {
   events,
@@ -201,7 +202,7 @@ $('full').onclick = () =>
 
 async function init() {
   await R.init()
-  const renderer = new T.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   $('game').append(renderer.domElement)
@@ -1092,7 +1093,7 @@ async function init() {
       }
       if (added) {
         if (state === 'menu') shuffleAiF1Grid()
-        else if (state === 'opening') refreshOpeningShowcase()
+        else if (state === 'opening' && introStage === 'lights') appendLoadedShowcaseCars()
       }
     }
   }
@@ -3623,7 +3624,7 @@ async function init() {
     }
   }
   const showcaseBeat = 2.2
-  const showcaseSeen = new Set<number>()
+  let composite: ReturnType<typeof openingComposite> | undefined
   let lastShowcaseIdx = -1
   let showcaseList: { group: T.Group; model: LoadedF1 | null; name: string; color: string; tag: string }[] = []
   const showcaseOrder = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -3661,20 +3662,17 @@ async function init() {
     }
     showcaseList = ordered
   }
-  let refreshOpeningShowcase = appendLoadedShowcaseCars
   const buildShowcase = () => {
-    // Hide all AI clones so opening only renders the 10 unique real F1 models in exact added order.
+    // Hide AI clones so each team appears only once.
     const slots = Math.min(19, f1Models.length + extraBots.length)
     for (let i = 0; i < slots; i++) {
       const m = i < 4 ? f1Models[i] : extraBots[i - 4]?.model
       if (m) m.group.visible = false
     }
     showcaseList = []
-    showcaseSeen.clear()
     lastShowcaseIdx = -1
     appendLoadedShowcaseCars()
   }
-  refreshOpeningShowcase = appendLoadedShowcaseCars
   const preloadEl = $('filmPreload')
   const fpLights = Array.from(preloadEl.querySelectorAll('.fpLights i'))
   const fpFill = $('fpFill')
@@ -3707,6 +3705,20 @@ async function init() {
   const launchShowcaseFromCurtain = () => {
     if (state !== 'opening' || introStage !== 'lights') return
     if (!lightsReady) return
+    // Freeze the lineup and the random pairings together. Background car loads
+    // may still fill the garage but cannot replace the shot currently on screen.
+    if (!showcaseList.length) {
+      hero.group.visible = true
+      showcaseList.push({
+        group: hero.group,
+        model: null,
+        name: fleet[selected].name.toUpperCase(),
+        color: f1Loaders[fleet[selected].id].color,
+        tag: 'P1',
+      })
+    }
+    showcaseShots = buildShowcaseShots()
+    composite = openingComposite(renderer)
     warmupShowcaseGPU()
     introStage = 'cars'
     filmTime = 0
@@ -3786,7 +3798,8 @@ async function init() {
     preloadEl.classList.remove('on')
     show('filmPreload', false)
     show('filmPercent', false)
-    show('splitCanvas', false)
+    composite?.dispose()
+    composite = undefined
     show('splitHud', false)
     splitShot = null
     show('film', false)
@@ -3819,39 +3832,10 @@ async function init() {
   } | null = null
   const aerialDur = 2.2
   const flybyDur = 3.2
-  // Diagonal stencil mask for true slanted F1 split-screen (matches #splitHud .splitLine: 58% top -> 42% bottom)
-  const splitMaskScene = new T.Scene()
-  const splitMaskCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  {
-    const sh = new T.Shape()
-    sh.moveTo(-1, -1)
-    sh.lineTo(-0.16, -1)
-    sh.lineTo(0.16, 1)
-    sh.lineTo(-1, 1)
-    sh.closePath()
-    const maskMat = new T.MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: false,
-      depthTest: false,
-      stencilWrite: true,
-      stencilFunc: T.AlwaysStencilFunc,
-      stencilZPass: T.ReplaceStencilOp,
-      stencilRef: 1,
-    })
-    splitMaskScene.add(new T.Mesh(new T.ShapeGeometry(sh), maskMat))
-  }
-  let cachedShotCount = -1
-  let cachedShowcaseShots: number[][] = [[0]]
-  // Randomly mix solo hero shots and side-by-side diagonal split shots every opening while keeping team order.
+  let showcaseShots: number[][] = []
   const buildShowcaseShots = () => {
     const n = showcaseList.length
-    if (n === cachedShotCount && cachedShowcaseShots.length > 0) return cachedShowcaseShots
-    cachedShotCount = n
     const groups: number[][] = []
-    if (n === 0) {
-      cachedShowcaseShots = [[0]]
-      return cachedShowcaseShots
-    }
     // Always open with a hero solo shot of Mercedes-AMG W17, then randomly pair or solo the rest.
     groups.push([0])
     for (let i = 1; i < n; ) {
@@ -3863,10 +3847,9 @@ async function init() {
         i += 1
       }
     }
-    cachedShowcaseShots = groups
-    return cachedShowcaseShots
+    return groups
   }
-  const openingDur = () => buildShowcaseShots().length * showcaseBeat + aerialDur + flybyDur
+  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + flybyDur
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
@@ -3881,7 +3864,7 @@ async function init() {
     if (preview) {
       // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Racing Bulls).
       // Alternating solo hero shots and side-by-side dual shots for punchier F1 broadcast pacing.
-      const shots = buildShowcaseShots()
+      const shots = showcaseShots
       const shotCount = shots.length
       const windowEnd = shotCount * showcaseBeat
       const idx = Math.min(shotCount - 1, Math.floor(t / showcaseBeat))
@@ -3980,20 +3963,13 @@ async function init() {
             bar.style.background = entry.color
             bar.style.color = entry.color
           }
-          // Trigger sleek team-colored slanted broadcast wipe on every shot switch
-          const wipe = $('filmWipe')
-          wipe.style.setProperty('--wipe-color', entry.color)
-          wipe.classList.remove('sweep')
-          void wipe.offsetWidth
-          wipe.classList.add('sweep')
         }
         for (const item of entryB ? [entry, entryB] : [entry]) {
           if (item.model && 'exhaust' in item.model) {
             for (const jet of item.model.exhaust) jet.visible = popEdge
           }
           if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
-            const hz = showcaseRev > 0.35 ? 14 : 9
-            item.model.rearLight(Math.floor(t * hz) % 2 === 0, showcaseRev > 0.35 ? 1.55 : 1.2)
+            item.model.rearLight(true, 0.45 + 0.4 * showcaseRev)
           }
         }
         const sideSign = idx % 2 === 0 ? 1 : -1
@@ -4066,6 +4042,8 @@ async function init() {
       }
       const inDualShot = Boolean(entryB && t < windowEnd)
       show('splitHud', inDualShot)
+      const edge = Math.min(u, 1 - u) * showcaseBeat
+      $('splitHud').style.opacity = String(inDualShot ? T.MathUtils.smoothstep(edge, 0, shotBlendSeconds) : 0)
       // Crisp pop-in / fade-out of the matching broadcast name card(s).
       const cardIn = T.MathUtils.smoothstep(u, 0, 0.16)
       const cardOut = 1 - T.MathUtils.smoothstep(u, 0.84, 1.0)
@@ -4166,7 +4144,9 @@ async function init() {
             el.classList.remove('lit')
             el.classList.add('go')
           })
-          text('fpStatus', lang === 'zh' ? '准备就绪  ·  全部 2026 赛车已加载' : 'READY  ·  ALL 2026 CARS LOADED')
+          text('fpStatus', loadedTeams === totalTeams
+            ? (lang === 'zh' ? '准备就绪  ·  全部 2026 赛车已加载' : 'READY  ·  ALL 2026 CARS LOADED')
+            : (lang === 'zh' ? '准备就绪  ·  已加载 ' : 'READY  ·  LOADED ') + loadedTeams + ' / ' + totalTeams)
           text('fpStart', lang === 'zh' ? '点击开始' : 'CLICK TO START')
           warmupShowcaseGPU()
           show('fpStart', true)
@@ -4182,18 +4162,10 @@ async function init() {
         dt = 0
       } else {
         playFilm(state, dt)
-        if (splitShot && state === 'opening') {
+        if (splitShot && state === 'opening' && composite) {
           const { a, b, smooth, idx } = splitShot
           const w = innerWidth
           const h = innerHeight
-          const scEl = $('splitCanvas') as HTMLCanvasElement
-          const cw = renderer.domElement.width
-          const ch = renderer.domElement.height
-          if (scEl.width !== cw || scEl.height !== ch) {
-            scEl.width = cw
-            scEl.height = ch
-          }
-          show('splitCanvas', true)
           const savedFov = camera.fov
           const drawCar = (item: { group: T.Group }, shiftX: number, sign: number) => {
             const tx = item.group.position.x
@@ -4211,31 +4183,25 @@ async function init() {
             world.sky.position.copy(camera.position)
             renderer.render(scene, camera)
           }
-          // 1) Render Car A shifted to the left half, clip diagonally (58% top -> 42% bottom) onto #splitCanvas
+          // Both views are composited in the same animation frame, under
+          // the common letterbox, divider and name cards.
           drawCar(a, w * 0.25, idx % 2 === 0 ? 1 : -1)
-          const sctx = scEl.getContext('2d')
-          if (sctx) {
-            sctx.clearRect(0, 0, cw, ch)
-            sctx.save()
-            sctx.beginPath()
-            sctx.moveTo(0, 0)
-            sctx.lineTo(cw * 0.58, 0)
-            sctx.lineTo(cw * 0.42, ch)
-            sctx.lineTo(0, ch)
-            sctx.closePath()
-            sctx.clip()
-            sctx.drawImage(renderer.domElement, 0, 0, cw, ch)
-            sctx.restore()
-          }
-          // 2) Render Car B shifted to the right half directly on #game underneath #splitCanvas
+          composite.captureLeft()
           drawCar(b, -w * 0.25, idx % 2 === 0 ? -1 : 1)
           camera.clearViewOffset()
           camera.fov = savedFov
           camera.updateProjectionMatrix()
         } else {
-          show('splitCanvas', false)
           world.sky.position.copy(camera.position)
           renderer.render(scene, camera)
+        }
+        if (state === 'opening' && composite) {
+          const end = showcaseShots.length * showcaseBeat
+          const shot = Math.min(showcaseShots.length, Math.floor(filmTime / showcaseBeat))
+          const start = shot * showcaseBeat
+          if (filmTime < end + shotBlendSeconds) {
+            composite.present(!!splitShot, shot, filmTime - start, start + showcaseBeat - filmTime)
+          }
         }
         requestAnimationFrame(loop)
         return

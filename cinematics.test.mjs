@@ -3,6 +3,40 @@ import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { duration, opening, grid, filmCamera } from './cinematics.ts'
 import { circuits, modes } from './race.ts'
+import { openingComposite, shotBlendSeconds } from './opening-composite.ts'
+
+test('showcase blends from the complete previous shot without clearing either view', () => {
+  const layers = []
+  const renderer = {
+    autoClear: true,
+    getDrawingBufferSize: v => v.set(640, 360),
+    copyFramebufferToTexture(texture) {
+      texture.sourceFrame = layers.slice()
+    },
+    render(quad) {
+      assert.equal(this.autoClear, false)
+      const { frame, opacity, split } = quad.material.uniforms
+      layers.push({ source: frame.value.sourceFrame, alpha: opacity.value, split: split.value })
+    },
+  }
+  const film = openingComposite(renderer)
+  layers.push('A')
+  film.captureLeft()
+  layers.splice(0, 1, 'B')
+  film.present(true, 0, 2.17, 0.03)
+  assert.deepEqual(layers, ['B', { source: ['A'], alpha: 1, split: true }])
+  const pair = layers.slice()
+  for (const fraction of [0, 0.5, 1]) {
+    layers.splice(0, layers.length, 'C')
+    film.present(false, 1, fraction * shotBlendSeconds, 2)
+    if (fraction < 1) assert.deepEqual(layers[1], { source: pair, alpha: 1 - fraction, split: false })
+    else assert.deepEqual(layers, ['C'])
+    assert.equal(renderer.autoClear, true)
+  }
+  film.present(false, 3, 0, 2)
+  assert.deepEqual(layers, ['C'], 'returning from a hidden tab must not replay an old shot')
+  film.dispose()
+})
 
 test('opening lights ignite in order and car accelerates past the camera before the logo', () => {
   assert.deepEqual(opening(0).lights, [0, 0])
