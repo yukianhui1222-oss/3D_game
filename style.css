@@ -4955,28 +4955,31 @@ body.filming #sound {
 }
 
 /* ── Prevent #menu kicker from colliding with top header buttons on shorter screens ── */
-@media (max-height: 860px) {
+@media (max-height: 960px) {
+  header {
+    inset: 2.2vh 3.2vw auto !important;
+  }
   main#menu {
-    top: max(88px, 11.5vh);
-    transform: none;
+    top: max(108px, 13vh) !important;
+    transform: none !important;
   }
   main#menu h1 {
-    font-size: clamp(44px, 8.8vh, 86px);
-    margin: 0 0 1.4vh;
+    font-size: clamp(42px, 8.2vh, 84px);
+    margin: 0 0 1.2vh;
   }
   main#menu #ticks {
-    margin: 8px 0 10px;
+    margin: 7px 0 10px;
   }
   main#menu #selectTrack {
-    margin-bottom: 10px;
+    margin-bottom: 9px;
   }
   main#menu .f1Opts {
     gap: 7px;
-    margin-bottom: 10px;
+    margin-bottom: 9px;
   }
   main#menu .f1Opts #qualiToggle:not([hidden]),
   main#menu .f1Opts #aiControl:not([hidden]),
   main#menu .f1Opts #lapControl:not([hidden]) {
-    height: 38px !important;
+    height: 36px !important;
   }
 }
