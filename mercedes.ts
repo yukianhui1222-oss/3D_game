@@ -559,40 +559,140 @@ export function loadMAC26(env: T.Texture) {
   )
 }
 
-export function loadVF26(env: T.Texture) {
-  return loadF1Glb(
-    './vf26.glb',
-    'Haas VF-26',
+interface LiveryPalette {
+  base: [number, number, number]   // replaces Mercedes black
+  panel: [number, number, number]  // replaces Mercedes silver
+  stripe: [number, number, number] // replaces Mercedes Petronas teal
+  haloHex: number
+  clearStars?: boolean
+}
+
+function recolorW17Canvas(tex: T.Texture, pal: LiveryPalette, isMainPaint: boolean) {
+  const img = tex.image as HTMLCanvasElement | ImageBitmap | HTMLImageElement | undefined
+  if (!img || typeof img !== 'object') return
+  const w = 'naturalWidth' in img && img.naturalWidth ? img.naturalWidth : img.width
+  const h = 'naturalHeight' in img && img.naturalHeight ? img.naturalHeight : img.height
+  if (!w || !h) return
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(img as CanvasImageSource, 0, 0, w, h)
+    const id = ctx.getImageData(0, 0, w, h)
+    const d = id.data
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3]
+      if (a < 10) continue
+      const r = d[i], g = d[i + 1], b = d[i + 2]
+      const x = (i / 4) % w
+      const y = Math.floor((i / 4) / w)
+      // Paint over the Mercedes star cluster on the upper-left of mercedes_paint_d
+      if (pal.clearStars && isMainPaint && x > w * 0.16 && x < w * 0.68 && y > h * 0.11 && y < h * 0.36) {
+        d[i] = pal.base[0]
+        d[i + 1] = pal.base[1]
+        d[i + 2] = pal.base[2]
+        continue
+      }
+      // Teal / Petronas accent detection (strong green+blue relative to red)
+      if (g > r + 28 && b > r + 22 && g > 70) {
+        d[i] = pal.stripe[0]
+        d[i + 1] = pal.stripe[1]
+        d[i + 2] = pal.stripe[2]
+      } else if (r > 70 && g > 70 && b > 70) {
+        // Silver / light panel detection (keep subtle shading factor)
+        const shade = Math.min(1.08, Math.max(0.75, (r + g + b) / (3 * 145)))
+        d[i] = Math.min(255, Math.round(pal.panel[0] * shade))
+        d[i + 1] = Math.min(255, Math.round(pal.panel[1] * shade))
+        d[i + 2] = Math.min(255, Math.round(pal.panel[2] * shade))
+      } else {
+        // Dark carbon / base chassis
+        const shade = 0.85 + Math.min(0.3, (r + g + b) / (3 * 120))
+        d[i] = Math.min(255, Math.round(pal.base[0] * shade))
+        d[i + 1] = Math.min(255, Math.round(pal.base[1] * shade))
+        d[i + 2] = Math.min(255, Math.round(pal.base[2] * shade))
+      }
+    }
+    ctx.putImageData(id, 0, 0)
+    // Assign a brand-new CanvasTexture so we never mutate the cached W17 texture source!
+    const clonedTex = tex.clone()
+    clonedTex.image = canvas
+    clonedTex.needsUpdate = true
+    return clonedTex
+  } catch {
+    return undefined
+  }
+}
+
+async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalette) {
+  const car = await loadF1Glb(
+    './w17.glb',
+    name,
     {
-      steer: 'STEER_HR_211',
+      steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF_60', 'WHEEL_LF_60', true, 0],
-        ['WHEEL_RF_45', 'WHEEL_RF_45', true, 0],
-        ['WHEEL_LR_117', 'WHEEL_LR_117', false, 0],
-        ['WHEEL_RR_96', 'WHEEL_RR_96', false, 0],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
     },
     env,
   )
+  car.group.traverse((obj) => {
+    if (!(obj instanceof T.Mesh)) return
+    const mat = obj.material as T.MeshStandardMaterial
+    if (!mat) return
+    const mn = (mat.name || '').toLowerCase()
+    // Hide Mercedes-specific sponsor decals & driver #63 number plate cleanly
+    if (mn.includes('mercedes_decal') || mn.includes('driver_63') || mn.includes('mercedes_driver')) {
+      obj.visible = false
+      return
+    }
+    if (mn.includes('mercedes_paint2')) {
+      // Halo & secondary painted accents
+      const next = mat.map ? recolorW17Canvas(mat.map, pal, false) : undefined
+      const cm = mat.clone()
+      if (next) cm.map = next
+      else cm.color.setHex(pal.haloHex)
+      cm.needsUpdate = true
+      obj.material = cm
+    } else if (mn.includes('mercedes_paint')) {
+      // Main body livery sheet
+      const next = mat.map ? recolorW17Canvas(mat.map, pal, true) : undefined
+      if (next) {
+        const cm = mat.clone()
+        cm.map = next
+        cm.roughness = 0.24
+        cm.metalness = 0.28
+        cm.needsUpdate = true
+        obj.material = cm
+      }
+    }
+  })
+  return car
+}
+
+export function loadVF26(env: T.Texture) {
+  return loadReliveriedW17('Haas VF-26', env, {
+    base: [20, 21, 25],      // matte carbon black
+    panel: [242, 244, 248],  // crisp Haas glacier white
+    stripe: [225, 6, 0],     // Haas racing red
+    haloHex: 0xe10600,
+    clearStars: true,
+  })
 }
 
 export function loadFW48(env: T.Texture) {
-  return loadF1Glb(
-    './fw48.glb',
-    'Williams FW48',
-    {
-      steer: 'STEER_HR_211',
-      drs: [],
-      wheels: [
-        ['WHEEL_LF_60', 'WHEEL_LF_60', true, 0],
-        ['WHEEL_RF_45', 'WHEEL_RF_45', true, 0],
-        ['WHEEL_LR_117', 'WHEEL_LR_117', false, 0],
-        ['WHEEL_RR_96', 'WHEEL_RR_96', false, 0],
-      ],
-    },
-    env,
-  )
+  return loadReliveriedW17('Williams FW48', env, {
+    base: [5, 22, 62],       // Williams racing navy
+    panel: [0, 96, 255],     // Williams royal blue
+    stripe: [0, 200, 255],   // electric cyan accent
+    haloHex: 0x00c8ff,
+    clearStars: true,
+  })
 }
 
 export function loadA525(env: T.Texture) {
