@@ -3768,7 +3768,8 @@ async function init() {
     }
   }
   $('skipFilm').onclick = finishFilm
-  const openingDur = () => Math.max(1, showcaseList.length) * showcaseBeat + 2.2
+  const flybyDur = 3.2
+  const openingDur = () => Math.max(1, showcaseList.length) * showcaseBeat + flybyDur + 2.2
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
@@ -3795,9 +3796,58 @@ async function init() {
       const popEdge = (u > 0.27 && u < 0.34) || (u > 0.67 && u < 0.75)
       const entry = showcaseList[idx]
       const total = openingDur()
-      if (t >= windowEnd && showcaseList.length > 0) {
-        // Panoramic 11-car aerial pullout finale showcasing the entire 2026 grid
-        const fp = T.MathUtils.smoothstep(t, windowEnd, total)
+      const flybyEnd = windowEnd + flybyDur
+      if (t >= windowEnd && t < flybyEnd && showcaseList.length > 0) {
+        // Fixed low trackside camera as all 11 real 2026 F1 cars roar past at high speed!
+        const ft = t - windowEnd
+        const camP = course.point(14, 6.2)
+        const lookP = course.point(-4, 0)
+        camera.position.set(camP.x, camP.y + 0.78, camP.z)
+        camera.fov = 48
+        camera.lookAt(lookP.x, lookP.y + 0.62, lookP.z)
+        camera.updateProjectionMatrix()
+        for (let i = 0; i < showcaseList.length; i++) {
+          const item = showcaseList[i]
+          const startD = -18 - i * 8.5
+          const curD = startD + ft * 64
+          const lane = i % 2 === 0 ? -2.2 : 2.2
+          const cp = course.point(curD, lane)
+          const ch = course.yaw(curD)
+          item.group.position.copy(cp)
+          pose(item.group, ch, ch, course.laneGrade(curD, lane))
+          item.group.visible = true
+          if (item.model && 'wheels' in item.model) {
+            for (const w of item.model.wheels) w.rotation.x -= dt * 36
+          }
+          if (item.model && 'exhaust' in item.model) {
+            for (const jet of item.model.exhaust) jet.visible = (i + Math.floor(t * 14)) % 5 === 0
+          }
+          if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
+            item.model.rearLight(Math.floor(t * 12 + i) % 2 === 0, 1.35)
+          }
+        }
+      } else if (t >= flybyEnd && showcaseList.length > 0) {
+        // Restore grid positions cleanly for the panoramic 11-car aerial pullout finale
+        for (let i = 0; i < showcaseList.length; i++) {
+          const item = showcaseList[i]
+          if (i === 0) {
+            const p0 = course.point(0)
+            item.group.position.copy(p0)
+            const h0 = course.yaw(0)
+            pose(item.group, h0, h0, course.profile.grade(0))
+          } else {
+            const d0 = -10 - (i - 1) * 7.5
+            const s0 = (i - 1) % 2 === 0 ? -3.8 : 3.8
+            const p0 = course.point(d0, s0)
+            item.group.position.copy(p0)
+            const h0 = course.yaw(d0)
+            pose(item.group, h0, h0, course.laneGrade(d0, s0))
+          }
+          if (item.model && 'exhaust' in item.model) {
+            for (const jet of item.model.exhaust) jet.visible = false
+          }
+        }
+        const fp = T.MathUtils.smoothstep(t, flybyEnd, total)
         const pFirst = showcaseList[0].group.position
         const pLast = showcaseList[showcaseList.length - 1].group.position
         const midX = (pFirst.x + pLast.x) * 0.5
@@ -3883,9 +3933,13 @@ async function init() {
         camera.updateProjectionMatrix()
       }
       if (sound) {
-        motor?.update(box, showcaseRev > 0.25, false, sky, 0, {
-          rev: showcaseRev,
-          distance: 3.8,
+        const inFlyby = t >= windowEnd && t < flybyEnd
+        const flybyDist = inFlyby
+          ? Math.max(2.2, Math.abs(Math.sin((t - windowEnd) * 1.15)) * 14 + 2.2)
+          : 3.8
+        motor?.update(box, inFlyby || showcaseRev > 0.25, false, sky, 0, {
+          rev: inFlyby ? 0.96 : showcaseRev,
+          distance: flybyDist,
         })
       }
       // Crisp pop-in / fade-out of the big slanted car name card on each cut.
