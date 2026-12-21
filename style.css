@@ -4917,3 +4917,39 @@ body.filming #sound {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Fixed-width garage car selector so arrows & layout never jump between cars ── */
+#garage #vehicle {
+  width: min(468px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+#vehicle #previousCar {
+  flex: 0 0 42px;
+  justify-content: center;
+  padding: 0;
+}
+#vehicle #nextCar {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#vehicle #carNumber {
+  flex: 0 0 54px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#vehicle #carName {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#vehicle #carRole,
+#vehicle .carArrow {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
