@@ -2198,8 +2198,20 @@ async function init() {
     }
   })
   addEventListener('blur', pause)
+  let hiddenAt = 0
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause()
+    if (document.hidden) {
+      hiddenAt = performance.now()
+      pause()
+    } else if (hiddenAt > 0) {
+      const awaySec = Math.max(0, (performance.now() - hiddenAt) / 1000)
+      hiddenAt = 0
+      // Keep the opening animation & 5-lights curtain advancing in real wall-clock time while tab is hidden.
+      if (state === 'opening') {
+        if (introStage === 'lights') lightsTime += awaySec
+        else filmTime += awaySec
+      }
+    }
     last = performance.now()
   })
   function tickBot(i: number) {
