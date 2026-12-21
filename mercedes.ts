@@ -564,7 +564,67 @@ interface LiveryPalette {
   panel: [number, number, number]  // replaces Mercedes silver
   stripe: [number, number, number] // replaces Mercedes Petronas teal
   haloHex: number
+  teamLabel: string
+  driverName: string
+  driverNum: string
+  numStroke: string
+  accentHex: string
   clearStars?: boolean
+}
+
+function makeNumberSheet(pal: LiveryPalette): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 512
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, 1024, 512)
+  ctx.textBaseline = 'middle'
+
+  // Top-left: driver surname outline
+  ctx.textAlign = 'center'
+  ctx.font = 'italic 900 76px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineWidth = 5
+  ctx.strokeStyle = '#9aa3b2'
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeText(pal.driverName, 256, 72)
+  ctx.fillText(pal.driverName, 256, 72)
+
+  // Top-right: dark team banner with team name + driver + number
+  ctx.fillStyle = '#0d0f14'
+  ctx.fillRect(578, 16, 408, 96)
+  ctx.textAlign = 'left'
+  ctx.font = '900 32px "Orbitron", "Arial Black", sans-serif'
+  ctx.fillStyle = pal.accentHex
+  ctx.fillText(pal.teamLabel, 598, 64)
+  ctx.font = '800 30px "Rajdhani", "Arial", sans-serif'
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(pal.driverName, 742, 64)
+  ctx.textAlign = 'right'
+  ctx.font = 'italic 900 44px "Orbitron", "Arial Black", sans-serif'
+  ctx.fillText(pal.driverNum, 970, 64)
+
+  // Bottom-left: large dark-outlined white number
+  ctx.textAlign = 'center'
+  ctx.font = 'italic 900 280px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineWidth = 24
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#111318'
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeText(pal.driverNum, 256, 330)
+  ctx.fillText(pal.driverNum, 256, 330)
+
+  // Bottom-right: large team-accent-outlined white number
+  ctx.strokeStyle = pal.numStroke
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeText(pal.driverNum, 768, 330)
+  ctx.fillText(pal.driverNum, 768, 330)
+
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.flipY = false
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
 }
 
 function recolorW17Canvas(tex: T.Texture, pal: LiveryPalette, isMainPaint: boolean) {
@@ -646,9 +706,19 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
     const mat = obj.material as T.MeshStandardMaterial
     if (!mat) return
     const mn = (mat.name || '').toLowerCase()
-    // Hide Mercedes-specific sponsor decals & driver #63 number plate cleanly
-    if (mn.includes('mercedes_decal') || mn.includes('driver_63') || mn.includes('mercedes_driver')) {
+    // Hide Mercedes-specific sponsor decals & steering wheel Mercedes emblem
+    if (mn.includes('mercedes_decal') || mn.includes('sw_decal')) {
       obj.visible = false
+      return
+    }
+    // Replace Mercedes #63 number plate cleanly with team's real number & driver name
+    if (mn.includes('number_63') || mn.includes('driver_63') || mn.includes('mercedes_number')) {
+      const cm = mat.clone()
+      cm.map = makeNumberSheet(pal)
+      cm.alphaTest = 0.08
+      cm.transparent = true
+      cm.needsUpdate = true
+      obj.material = cm
       return
     }
     if (mn.includes('mercedes_paint2')) {
@@ -677,20 +747,30 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
 
 export function loadVF26(env: T.Texture) {
   return loadReliveriedW17('Haas VF-26', env, {
-    base: [20, 21, 25],      // matte carbon black
-    panel: [242, 244, 248],  // crisp Haas glacier white
+    base: [20, 21, 26],      // Haas matte carbon black
+    panel: [246, 247, 250],  // Haas crisp glacier white
     stripe: [225, 6, 0],     // Haas racing red
     haloHex: 0xe10600,
+    teamLabel: 'HAAS',
+    driverName: 'BEARMAN',
+    driverNum: '87',
+    numStroke: '#e10600',
+    accentHex: '#e10600',
     clearStars: true,
   })
 }
 
 export function loadFW48(env: T.Texture) {
   return loadReliveriedW17('Williams FW48', env, {
-    base: [5, 22, 62],       // Williams racing navy
-    panel: [0, 96, 255],     // Williams royal blue
-    stripe: [0, 200, 255],   // electric cyan accent
-    haloHex: 0x00c8ff,
+    base: [5, 22, 64],       // Williams racing navy
+    panel: [0, 88, 226],     // Williams royal blue
+    stripe: [0, 198, 255],   // Williams electric cyan
+    haloHex: 0x00c6ff,
+    teamLabel: 'FW48',
+    driverName: 'ALBON',
+    driverNum: '23',
+    numStroke: '#00c6ff',
+    accentHex: '#00c6ff',
     clearStars: true,
   })
 }
