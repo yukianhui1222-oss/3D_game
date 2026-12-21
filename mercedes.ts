@@ -569,6 +569,8 @@ interface LiveryPalette {
   driverNum: string
   numStroke: string
   accentHex: string
+  decalUrl?: string
+  haloWhite?: boolean
   clearStars?: boolean
 }
 
@@ -706,8 +708,25 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
     const mat = obj.material as T.MeshStandardMaterial
     if (!mat) return
     const mn = (mat.name || '').toLowerCase()
-    // Hide Mercedes-specific sponsor decals & steering wheel Mercedes emblem
-    if (mn.includes('mercedes_decal') || mn.includes('sw_decal')) {
+    // Replace Mercedes sponsor decals with custom team atlas (if provided) or hide cleanly
+    if (mn.includes('mercedes_decal')) {
+      if (pal.decalUrl) {
+        const cm = mat.clone()
+        const tex = new T.TextureLoader().load(pal.decalUrl)
+        tex.colorSpace = T.SRGBColorSpace
+        tex.flipY = false
+        tex.anisotropy = 4
+        cm.map = tex
+        cm.alphaTest = 0.08
+        cm.transparent = true
+        cm.needsUpdate = true
+        obj.material = cm
+      } else {
+        obj.visible = false
+      }
+      return
+    }
+    if (mn.includes('sw_decal')) {
       obj.visible = false
       return
     }
@@ -723,10 +742,17 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
     }
     if (mn.includes('mercedes_paint2')) {
       // Halo & secondary painted accents
-      const next = mat.map ? recolorW17Canvas(mat.map, pal, false) : undefined
       const cm = mat.clone()
-      if (next) cm.map = next
-      else cm.color.setHex(pal.haloHex)
+      if (pal.haloWhite) {
+        cm.map = null
+        cm.color.setHex(pal.haloHex)
+        cm.roughness = 0.22
+        cm.metalness = 0.15
+      } else {
+        const next = mat.map ? recolorW17Canvas(mat.map, pal, false) : undefined
+        if (next) cm.map = next
+        else cm.color.setHex(pal.haloHex)
+      }
       cm.needsUpdate = true
       obj.material = cm
     } else if (mn.includes('mercedes_paint')) {
@@ -750,12 +776,14 @@ export function loadVF26(env: T.Texture) {
     base: [20, 21, 26],      // Haas matte carbon black
     panel: [246, 247, 250],  // Haas crisp glacier white
     stripe: [225, 6, 0],     // Haas racing red
-    haloHex: 0xe10600,
+    haloHex: 0xf4f5f8,       // White halo matching real VF-26
     teamLabel: 'HAAS',
     driverName: 'BEARMAN',
     driverNum: '87',
     numStroke: '#e10600',
     accentHex: '#e10600',
+    decalUrl: './haas-decals.png',
+    haloWhite: true,
     clearStars: true,
   })
 }
