@@ -1,5 +1,5 @@
 import './style.css'
-import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
+import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
 import { mountOpeningTitle } from './opening-title.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
@@ -3734,6 +3734,7 @@ async function init() {
       })
     }
     showcaseShots = buildShowcaseShots()
+    frameSplitHud($('splitHud'))
     composite = openingComposite(renderer)
     warmupShowcaseGPU()
     introStage = 'cars'

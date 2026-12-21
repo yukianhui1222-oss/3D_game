@@ -5,6 +5,34 @@ import * as T from 'three'
 export const shotBlendSeconds = 0.22
 const captureLead = 0.1
 
+// Keep the full-height divider aligned with the shader's 58% → 42% seam.
+// The 10vh film masks cover the 9.2vh bars except at their 44px minimum.
+export function frameSplitHud(hud: HTMLElement) {
+  const inset = 'max(10vh, 44px)'
+  const margin = 'max(2.5vw, 12px)'
+  // A shared grid row keeps both cards level when either name wraps.
+  Object.assign(hud.style, {
+    clipPath: `inset(${inset} 0)`,
+    display: 'grid',
+    gridTemplateColumns: `repeat(2, calc(42vw - 2 * ${margin}))`,
+    justifyContent: 'space-between',
+    alignContent: 'end',
+    padding: `0 ${margin} calc(${inset} + 1.5vh)`,
+  })
+  for (const card of hud.querySelectorAll<HTMLElement>('.splitCard')) {
+    card.style.position = 'static'
+    card.style.width = 'auto'
+    card.style.padding = 'clamp(6px, 1vw, 15px) 1vw clamp(6px, 1vw, 15px) 0'
+    card.querySelector<HTMLElement>('.fbBar')!.style.marginRight = '1vw'
+    card.querySelector<HTMLElement>('.fbKicker')!.style.fontSize = 'clamp(9px, 1.35vw, 22px)'
+    card.querySelector<HTMLElement>('.fbMeta')!.style.fontSize = 'clamp(10px, 1.4vw, 23px)'
+    const name = card.querySelector<HTMLElement>('strong')!
+    name.style.fontSize = 'clamp(12px, 2.5vw, 56px)'
+    name.style.whiteSpace = 'normal'
+    name.style.textWrap = 'balance'
+  }
+}
+
 // Extend the opaque title only. Both fades retain their original durations.
 export const titleHold = 3
 export function openingTitle(t: number, total: number) {
