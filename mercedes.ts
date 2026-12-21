@@ -294,6 +294,10 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       steerPivot.add(camberPivot)
       const spinPivot = new T.Group()
       spinPivot.name = `F1_SPIN_${wi}`
+      // Capture the unsteered tyre span before camber, wheel spin and body pose change its bounds.
+      const tyre = raw.getObjectByName(nodes.wheels[wi][1])
+      const tyreBounds = tyre && tyre !== wNode ? new T.Box3().setFromObject(tyre) : refBox
+      spinPivot.userData.tyreHalfWidth = (tyreBounds.max.x - tyreBounds.min.x) / 2
       camberPivot.add(spinPivot)
       steerPivot.updateMatrixWorld(true)
       spinPivot.attach(wNode)

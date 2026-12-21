@@ -16,6 +16,7 @@ import {
   formats,
   paceFor,
   performanceKit,
+  stockLook,
   type Round,
 } from './career.ts'
 import { cr, loadCareer, tour } from './tour.ts'
@@ -36,6 +37,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
+import { TrackLimits } from './track-limits.ts'
 import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
@@ -394,7 +396,8 @@ async function init() {
     if (!profile.owned.includes(6)) profile.owned.push(6)
   }
   const kit = () => profile.cars[fleet[selected].id]
-  const dress = cars.map((model, i) => model && styling(fleet[i].id, model.group, model.paint))
+  // Workshop parts are visible on creation. Only mount them when applying a saved kit.
+  const dress = new WeakMap<T.Group, ReturnType<typeof styling>>()
   let cfg = performanceKit(fleet[selected], tune, kit().fitted)
   let round = -1,
     event: Round | undefined,
@@ -480,7 +483,12 @@ async function init() {
     hero = cars[selected]!
     if ('wing' in hero) hero.wing(false)
     cfg = performanceKit(fleet[selected], tune, kit().fitted)
-    dress[selected]!(kit().look, kit().fitted[4])
+    let applyKit = dress.get(hero.group)
+    if (!applyKit) {
+      applyKit = styling(fleet[selected].id, hero.group, hero.paint)
+      dress.set(hero.group, applyKit)
+    }
+    applyKit(kit().look, kit().fitted[4])
     for (const model of cars) if (model) model.group.visible = model === hero
     hero.group.position.set(0, 0, 0)
     hero.group.rotation.set(0, 0, 0)
@@ -1098,8 +1106,10 @@ async function init() {
       scene.remove(old.group)
       scene.add(model.group)
       cars[i] = model
-      dress[i] = styling(fleet[i].id, model.group, model.paint)
-      if (selected === i) hero = model
+      if (selected === i) {
+        hero = model
+        if (state === 'menu') applyCar()
+      }
     }
   }
   void Promise.all([loadNext(), loadNext()]).then(() => {
@@ -1546,7 +1556,7 @@ async function init() {
   let lastSeenSectors: (number | null)[] = [null, null, null]
   let sectorColorState: ('' | 'sec-purple' | 'sec-green' | 'sec-yellow')[] = ['', '', '']
   let trackLimitCount = 0
-  let trackLimitCool = 0
+  const trackLimits = new TrackLimits()
   let jumpStartFlag = false
   let jumpHold = 0
   let fiaBannerUntil = 0
@@ -1750,6 +1760,7 @@ async function init() {
     return inCity() || course.id === 'bay' ? 0 : course.near(x, z, progress.distance).height
   }
   function place(d: number) {
+    trackLimits.reset()
     const p = course.point(d)
     angle = camAngle = course.yaw(d)
     if (mode === 3 && relay.index > 0) {
@@ -1820,7 +1831,6 @@ async function init() {
     lastSeenSectors = [null, null, null]
     sectorColorState = ['', '', '']
     trackLimitCount = 0
-    trackLimitCool = 0
     jumpStartFlag = false
     jumpHold = 0
     fiaBannerUntil = 0
@@ -2818,19 +2828,15 @@ async function init() {
       accumulator = fixed // The outer loop consumes this step after the grid reset.
       return
     }
-    // FIA Track Limits rule (mode 0 solo): 3 warnings (3rd = Black & White flag), then +5s penalty each cut.
-    if (trackLimitCool > 0) trackLimitCool = Math.max(0, trackLimitCool - fixed)
-    // Authentic FIA rule: ALL FOUR WHEELS must cross completely outside the white line (center > 8.6 + 1.1m car half-width).
+    hero.steerFront(handling.steer)
+    // One warning per excursion in solo GP, even for a long or low-speed cut.
     if (
       mode === 0 &&
       !onlineRace &&
       n &&
-      Math.abs(n.offset) > 9.7 &&
-      speed > 18 &&
-      trackLimitCool <= 0 &&
-      raceControl.snapshot().pitState === 'none'
+      trackLimits.crossed(course, n, q, angle, hero) &&
+      !['entry', 'servicing', 'exit'].includes(raceControl.snapshot().pitState)
     ) {
-      trackLimitCool = 2.8
       trackLimitCount++
       if (trackLimitCount <= 2) {
         showFiaBanner(
@@ -2901,7 +2907,6 @@ async function init() {
       hero.rearLight(wantStrobe && strobeOn, brake ? 1.45 : sky.wet > 0.2 ? 1.15 : 0.85)
     }
     for (const e of hero.exhaust) e.visible = boost
-    hero.steerFront(handling.steer)
     hero.wheels.forEach((wheel, i) => {
       const radius = fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37
       wheel.rotation.x -= (along * fixed * (i < 2 ? 1 : 1 + handling.wheelspin)) / radius
@@ -3646,6 +3651,8 @@ async function init() {
       const spec = fleet[i]
       // Each slot already has a team-coloured Formula model if both attempts failed.
       const loaded = cars[i]!
+      // The opener uses factory wings even for an upgraded player car. menu() restores the kit.
+      dress.get(loaded.group)?.(stockLook(), 0)
       const meta = f1TeamMeta[spec.name]
       const slot = showcaseList.length
       if (slot === 0) {

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { loadVCARB01, cloneF1 } from './mercedes.ts'
 import { Handling } from './handling.ts'
+import { TrackLimits } from './track-limits.ts'
 import { DriftChain } from './challenges.ts'
 import { fleet, setup } from './garage.ts'
 import { circuits, tunes } from './race.ts'
@@ -27,6 +28,12 @@ test('VCARB01 hubs follow both front tyres and deflectors steer without spinning
   const car = await loadVCARB01(new Texture())
   for (const model of [car, cloneF1(car)]) {
     assert.equal(model.wheels.length, 4)
+    const limits = new TrackLimits()
+    const track = circuits.find(c => c.id === 'suzuka')
+    for (const off of [10.28, 10.30]) {
+      const p = track.point(0, off)
+      assert.equal(limits.crossed(track, track.near(p.x, p.z, 0), p, track.yaw(0), model), off === 10.30)
+    }
     for (const [i, wheel] of model.wheels.entries()) {
       const rim = wheel.getObjectByName('VCARB_RIM_' + i + '_2')
       const tyre = wheel.children[0]
@@ -50,6 +57,63 @@ test('VCARB01 hubs follow both front tyres and deflectors steer without spinning
       }
     }
   }
+})
+
+function trackLimitFixture() {
+  const group = new Group(), wheels = []
+  for (const z of [-1.6, 1.6]) for (const x of [-0.8, 0.8]) {
+    const wheel = new Group()
+    group.add(wheel)
+    wheel.position.set(x, 0.37, z)
+    wheel.userData.tyreHalfWidth = 0.2
+    wheels.push(wheel)
+  }
+  const limits = new TrackLimits()
+  const car = { group, wheels }
+  function check(offset, yaw = 0, id = 'suzuka', d = 0) {
+    const course = circuits.find(c => c.id === id)
+    const p = course.point(d, offset)
+    return limits.crossed(course, course.near(p.x, p.z, d), p, course.yaw(d) + yaw, car)
+  }
+  return { check, limits, wheels }
+}
+
+test('track limits count once when the last tyre fully clears the paint on either side', () => {
+  for (const side of [-1, 1]) {
+    const { check, limits } = trackLimitFixture()
+    assert.equal(check(side * 9.8), false)
+    assert.equal(check(side * 10.42), false) // Inside edge of the tread touches the line.
+    assert.equal(check(side * 10.421), true)
+    for (let i = 0; i < 600; i++) assert.equal(check(side * 10.75), false)
+    assert.equal(check(side * 10.41), false)
+    assert.equal(check(side * 10.45), true)
+    limits.reset()
+    assert.equal(check(side * 10.45), true)
+  }
+})
+
+test('three tyres out is legal even when the car is at an angle or steering', () => {
+  const { check, wheels } = trackLimitFixture()
+  for (const yaw of [-0.45, 0.45]) {
+    assert.equal(check(10.85, yaw), false)
+    assert.equal(check(11.1, yaw), true)
+  }
+  wheels[0].rotation.y = -0.28
+  assert.equal(check(10.425), false)
+  wheels[0].rotation.y = 0
+  assert.equal(check(10.425), true)
+})
+
+test('track limits follow local painted edges through bends, crossings and wider Bay City', () => {
+  const { check } = trackLimitFixture()
+  assert.equal(check(-10.45, 0, 'monza', 660), false)
+  assert.equal(check(10.40, 0, 'monza', 660), true)
+  for (const d of [2340, 4711]) {
+    assert.equal(check(10.38, 0, 'suzuka', d), false)
+    assert.equal(check(10.46, 0, 'suzuka', d), true)
+  }
+  assert.equal(check(11.80, 0, 'bay'), false)
+  assert.equal(check(11.84, 0, 'bay'), true)
 })
 
 const dt = 1 / 60

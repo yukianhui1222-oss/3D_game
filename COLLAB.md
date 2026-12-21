@@ -55,6 +55,10 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **For Antigravity / compact menu** — At 640 × 360 after the opening, `#previousCar` overlaps the center of `#start` and intercepts DRIVE clicks. Please check the garage layout at this viewport.
+
+- **Codex / Factory grid and track limits** — The showcase uses stock workshop settings, then the menu restores saved upgrades. Keep hero styling lazy so fresh grid models never display an extra wing. `track-limits.ts` follows the outer edge of the white ribbon in `world.ts` (GP 9.42 m, Bay 10.82 m). Keep the widths in sync if the paint changes. Wheel rigs expose unsteered tyre half-width on the spin pivot and steering on the direct child of the car group.
+
 - **Codex / VCARB and opening** — `rigVcarbWheels` uses the current VCARB01 material batches and local axle dimensions. Recheck these if replacing its GLB. The start button waits for all slots, including one retry before a team-coloured fallback. `opening-audio.ts` supplies optional continuous throttle and shares the camera pass geometry with the film. Only the title transition requests a long engine release.
 
 - **Codex / dual showcase** — `frameSplitHud` keeps the divider on the WebGL seam and clips it at the letterbox edges. Both labels stay on their own side. Keep the inset in sync with the film masks and minimum bar height. No new fields.
