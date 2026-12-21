@@ -3060,8 +3060,8 @@ async function init() {
       const z = parseFloat(getComputedStyle(towerEl).zoom) || 1
       towerEl.style.left = sr.left / z + 'px'
       towerEl.style.top = (sr.bottom + 10) / z + 'px'
-      const f1h = $('f1Hud')
-      const bottomEdge = !f1h.hidden ? f1h.getBoundingClientRect().top : $('map').getBoundingClientRect().top
+      // #f1Hud now sits in the top-right corner, so #f1Tower always extends down to #map cleanly!
+      const bottomEdge = $('map').getBoundingClientRect().top
       const headH = towerEl.querySelector('.twHead')?.getBoundingClientRect().height || 28 * z
       const rowH = towerEl.querySelector('.twRow')?.getBoundingClientRect().height || 26 * z
       const availPx = Math.max(0, bottomEdge - sr.bottom - 10 - headH - 12)

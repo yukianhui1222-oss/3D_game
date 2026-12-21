@@ -5130,14 +5130,17 @@ main#menu {
   filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.85)) !important;
 }
 #stats {
-  background: rgba(6, 10, 22, 0.52) !important;
-  backdrop-filter: blur(6px) !important;
+  background: rgba(6, 10, 22, 0.24) !important;
+  backdrop-filter: blur(3px) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
   padding: 8px 14px !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 #f1Tower:not([hidden]) {
-  background: rgba(6, 10, 22, 0.52) !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  backdrop-filter: blur(6px) !important;
+  background: rgba(6, 10, 22, 0.24) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(3px) !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 #f1Hud {
   left: auto !important;
@@ -5147,12 +5150,13 @@ main#menu {
   width: clamp(248px, 18.5vw, 316px) !important;
   padding: 10px 14px !important;
   border-left: 3px solid #ff4fd8 !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  background: rgba(7, 10, 24, 0.56) !important;
-  backdrop-filter: blur(6px) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(7, 10, 24, 0.24) !important;
+  backdrop-filter: blur(3px) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22) !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 /* Hide duplicate LAP / timer row already shown in top-left #stats */
 #f1Hud .f1Top {
