@@ -4954,17 +4954,17 @@ body.filming #sound {
   white-space: nowrap;
 }
 
-/* ── Prevent #menu kicker from colliding with top header buttons on shorter screens ── */
-@media (max-height: 960px) {
+/* ── Prevent #menu kicker from colliding with top header buttons on shorter or narrow screens ── */
+@media (max-height: 960px), (max-aspect-ratio: 111/100) {
   header {
-    inset: 2.2vh 3.2vw auto !important;
+    inset: 2vh 3.2vw auto !important;
   }
   main#menu {
-    top: max(108px, 13vh) !important;
+    top: max(124px, 14vh) !important;
     transform: none !important;
   }
   main#menu h1 {
-    font-size: clamp(42px, 8.2vh, 84px);
+    font-size: clamp(42px, 8vh, 84px);
     margin: 0 0 1.2vh;
   }
   main#menu #ticks {
