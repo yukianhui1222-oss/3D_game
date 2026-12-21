@@ -4919,8 +4919,19 @@ body.filming #sound {
 }
 
 /* ── Fixed-width garage car selector so arrows & layout never jump between cars ── */
-#garage #vehicle {
+#garage {
   width: min(468px, calc(100vw - 32px));
+  box-sizing: border-box;
+  justify-content: space-between;
+}
+#garage > button {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+}
+#garage #vehicle {
+  width: 100%;
   box-sizing: border-box;
 }
 #vehicle #previousCar {
