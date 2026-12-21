@@ -2812,11 +2812,12 @@ async function init() {
     }
     // FIA Track Limits rule (mode 0 solo): 3 warnings (3rd = Black & White flag), then +5s penalty each cut.
     if (trackLimitCool > 0) trackLimitCool = Math.max(0, trackLimitCool - fixed)
+    // Authentic FIA rule: ALL FOUR WHEELS must cross completely outside the white line (center > 8.6 + 1.1m car half-width).
     if (
       mode === 0 &&
       !onlineRace &&
       n &&
-      Math.abs(n.offset) > 8.6 &&
+      Math.abs(n.offset) > 9.7 &&
       speed > 18 &&
       trackLimitCool <= 0 &&
       raceControl.snapshot().pitState === 'none'
