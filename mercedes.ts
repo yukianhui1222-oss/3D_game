@@ -791,6 +791,89 @@ function makeHaasNoseTexture(): T.CanvasTexture {
   return tex
 }
 
+function makeWilliamsSideTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 256
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, c.width, c.height)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = 'italic 900 154px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 18
+  ctx.strokeStyle = '#041338'
+  ctx.strokeText('WILLIAMS', 512, 134)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText('WILLIAMS', 512, 134)
+  // Crisp cyan underline accent
+  ctx.fillStyle = '#00c6ff'
+  ctx.fillRect(104, 210, 816, 12)
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+function makeWilliamsFinTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 220
+  const ctx = c.getContext('2d')!
+  // Iconic Williams copper-top Duracell airbox/fin strip on deep navy
+  ctx.fillStyle = '#061a4a'
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.fillStyle = '#d4954a'
+  ctx.fillRect(0, 0, 175, c.height)
+  ctx.fillStyle = '#00c6ff'
+  ctx.fillRect(0, c.height - 14, c.width, 14)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = '900 108px "Orbitron", "Arial Black", sans-serif'
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText('DURACELL', 208, 114)
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+function makeWilliamsNoseTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 768
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, c.width, c.height)
+  // Bold white/cyan #23
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = 'italic 900 156px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineWidth = 12
+  ctx.strokeStyle = '#041338'
+  ctx.strokeText('23', 128, 170)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText('23', 128, 170)
+  // Williams cyan diamond/stripe bars
+  ctx.fillStyle = '#00c6ff'
+  ctx.fillRect(58, 330, 140, 14)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(58, 354, 140, 8)
+  // Crisp Williams 'W' monogram near nose tip
+  ctx.font = 'italic 900 112px "Orbitron", "Arial Black", sans-serif'
+  ctx.lineWidth = 10
+  ctx.strokeStyle = '#041338'
+  ctx.strokeText('W', 128, 540)
+  ctx.fillStyle = '#00c6ff'
+  ctx.fillText('W', 128, 540)
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
 // Raycast-conformed curved 3D decal panel that hugs the exact W17 bodywork surface.
 function addConformedSideDecal(
   parent: T.Group,
@@ -968,17 +1051,28 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
     }
   })
 
-  // Attach raycast-conformed 3D sponsor decal panels matching the real Haas VF-26 photo!
-  if (name === 'Haas VF-26' && bodyTargets.length > 0) {
+  // Attach raycast-conformed 3D sponsor decal panels matching the real Haas VF-26 / Williams FW48!
+  if (bodyTargets.length > 0) {
     car.group.updateMatrixWorld(true)
-    const haasTex = makeHaasSideTexture()
-    const mgTex = makeMoneyGramFinTexture()
-    const noseTex = makeHaasNoseTexture()
-    for (const side of [-1, 1] as const) {
-      addConformedSideDecal(car.group, bodyTargets, haasTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4)
-      addConformedSideDecal(car.group, bodyTargets, mgTex, side, 0.34, 1.38, 0.69, 0.87, 0.015, 12, 3)
+    if (name === 'Haas VF-26') {
+      const haasTex = makeHaasSideTexture()
+      const mgTex = makeMoneyGramFinTexture()
+      const noseTex = makeHaasNoseTexture()
+      for (const side of [-1, 1] as const) {
+        addConformedSideDecal(car.group, bodyTargets, haasTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4)
+        addConformedSideDecal(car.group, bodyTargets, mgTex, side, 0.34, 1.38, 0.69, 0.87, 0.015, 12, 3)
+      }
+      addConformedTopDecal(car.group, bodyTargets, noseTex, 0.145, -2.18, -1.24, 0.014)
+    } else if (name === 'Williams FW48') {
+      const wilTex = makeWilliamsSideTexture()
+      const finTex = makeWilliamsFinTexture()
+      const noseTex = makeWilliamsNoseTexture()
+      for (const side of [-1, 1] as const) {
+        addConformedSideDecal(car.group, bodyTargets, wilTex, side, -0.15, 0.96, 0.34, 0.56, 0.015, 16, 4)
+        addConformedSideDecal(car.group, bodyTargets, finTex, side, 0.34, 1.38, 0.69, 0.87, 0.015, 12, 3)
+      }
+      addConformedTopDecal(car.group, bodyTargets, noseTex, 0.145, -2.18, -1.24, 0.014)
     }
-    addConformedTopDecal(car.group, bodyTargets, noseTex, 0.145, -2.18, -1.24, 0.014)
   }
   return car
 }
