@@ -4975,7 +4975,7 @@ main#menu {
 }
 @media (max-height: 1120px), (max-aspect-ratio: 111/100) {
   main#menu {
-    top: max(118px, 12.5vh) !important;
+    top: max(142px, 16vh) !important;
     transform: none !important;
   }
   main#menu h1 {
