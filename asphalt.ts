@@ -66,8 +66,8 @@ export function asphalt(root: T.Group) {
       if(fade<=0.) discard;
       float depth=dot(delta,heading);
       float side=abs(dot(delta,vec2(-heading.y,heading.x)));
-      float beam=lamps*smoothstep(1.5,3.,depth)*(1.-smoothstep(7.,36.,depth))*
-        (1.-smoothstep(.32,1.,abs(side-.86-depth*.05)/max(.3,.48+depth*.22)));
+      float beam=lamps*smoothstep(2.6,5.2,depth)*(1.-smoothstep(10.,44.,depth))*
+        (1.-smoothstep(.25,1.,abs(side-.22-depth*.03)/max(.55,.62+depth*.24)));
       float rear=wet*smoothstep(1.9,2.4,-depth)*(1.-smoothstep(2.8,6.2,-depth))*(1.-smoothstep(0.,.72,abs(side-.72)));
       float grain=noise(wp.xz*7.5);
       vec3 tint=vec3(.015,.022,.042)+grain*.012;
@@ -132,14 +132,14 @@ export function asphalt(root: T.Group) {
     normal.set(-grade * Math.sin(roadAngle), 1, grade * Math.cos(roadAngle)).normalize()
     mirror.quaternion.setFromUnitVectors(z, normal)
     for (const film of surfaces) film.visible = mirror.visible || lamps > 0.01
-    const [x, y, depth] = ignition?.lens ?? [0.74, 0.57, -2.36]
+    const [x, y, depth] = ignition?.lens ?? [0.24, 0.34, -2.72]
     bulbs.forEach((b, i) => {
       b.position
         .set(i ? x : -x, y, depth)
         .applyQuaternion(body.quaternion)
         .add(p)
-      b.scale.set(ignition ? 0.82 : 1.35, ignition ? 0.46 : 0.67, 1)
-      b.material.opacity = ignition ? ignition.lights[i] * 0.78 : lamps * 0.42
+      b.scale.set(ignition ? 0.82 : 0.95, ignition ? 0.46 : 0.48, 1)
+      b.material.opacity = ignition ? ignition.lights[i] * 0.78 : lamps * 0.22
       b.visible = b.material.opacity > 0.0042
     })
   }
