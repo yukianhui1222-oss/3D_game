@@ -4,7 +4,9 @@ export type Tyre = 'soft' | 'wet'
 export type PitStage = 'RACING' | 'PIT_ENTRY' | 'PIT_LIMITED' | 'APPROACHING_BOX' | 'STOPPED'
   | 'PENALTY_WAIT' | 'PIT_SERVICE' | 'RELEASE' | 'PIT_EXIT'
 export type Penalty = { id: number; kind: Sanction; lap: number; late: boolean; served: boolean }
-export type Traffic = { d: number; side: number; pace: number; team: number; held: boolean }
+export type Traffic = { d: number; side: number; pace: number; team: number; held: boolean; merging?:boolean }
+export type Load = { steer?:number; brake?:boolean; wet?:number }
+export const tyreWarning=30, tyreCritical=15
 export type Context = { blocked?: boolean; unsafe?: boolean; traffic?: boolean }
 export function surroundings(me: Traffic, field: Traffic[], length: number, l:PitLayout): Context {
   let blocked = false, unsafe = false, traffic = false
@@ -14,7 +16,8 @@ export function surroundings(me: Traffic, field: Traffic[], length: number, l:Pi
     const inBox = other.side*l.side>12 && (other.side*l.side-19.4)*l.garage>0 && Math.abs(station(other.d, length) - boxAt(me.team,l)) < 4
     if (inBox && (other.held || gap > 0)) blocked = true
     if (Math.abs(other.side*l.side-l.fast)<2.6 && gap > -Math.max(0, other.pace * .95) && gap < 6) unsafe = true
-    if (gap > -Math.max(6, other.pace * .6) && gap < 6 && other.side*l.side > 4 && other.side*l.side < 11) traffic = true
+    // A queue following the same exit cannot yield to the car behind.
+    if (!other.merging && gap > -Math.max(6, other.pace * .6) && gap < 6 && other.side*l.side > 4 && other.side*l.side < 11) traffic = true
   }
   return { blocked, unsafe, traffic }
 }
@@ -34,6 +37,41 @@ export class PitRun {
   stopped = 0
   serviceTime = 0
   visits = 0
+  wear = 0
+  changes = 0
+  declinedLap = 0
+  private wearDistance = 0
+  get merging() { return this.stage==='PIT_EXIT' || (this.visits>0 && this.s>this.layout.limitOut && this.s<this.layout.exit+32 && this.lastSide*this.layout.side>=7) }
+  get life() { return 100-Math.round(this.wear) }
+  get stopLap() { return Math.ceil(this.laps/2) }
+  get canBoxThisLap() {
+    return this.laps>1 && this.highLap<this.laps && !this.active && !this.special &&
+      this.lastD<this.highLap*this.length-this.layout.splitIn
+  }
+  get dueForTyres() {
+    return this.canBoxThisLap && (this.life<=tyreWarning || (!this.changes && this.highLap>=this.stopLap))
+  }
+  get autoBox() {
+    const toEntry=this.highLap*this.length-this.lastD-this.layout.entry
+    return this.dueForTyres && !this.requested && this.declinedLap!==this.highLap &&
+      toEntry<=Math.min(740,this.length*.36) && toEntry>=160
+  }
+  // Distances are unwrapped. A reset, reversing and parked wheelspin don't
+  // consume a second copy of a sector or recharge the tyres.
+  private wearStep(d:number,speed:number,load?:Load) {
+    const travel=d-this.wearDistance
+    if(travel<=0) return
+    this.wearDistance=d
+    if(this.active || speed<=0 || travel>10) return
+    const wet=load?.wet??0
+    const pace=Math.min(1,speed/90)
+    const stress=.88+.22*pace*pace+.14*Math.min(1,Math.abs(load?.steer??0))*pace+
+      (load?.brake ? .16*pace : 0)
+    const rubber=this.compound==='wet'?1.24-.32*wet:this.compound==='soft'?1.08+.13*wet:1
+    // Arcade scaling: the opening set reaches its window around mid-race.
+    const rate=this.laps===1 ? 24 : 76/this.stopLap
+    this.wear=Math.min(100,this.wear+rate*stress*rubber*travel/this.length)
+  }
   warning = ''
   note = ''
   noteTime = 0
@@ -73,6 +111,7 @@ export class PitRun {
   request(tyre: Tyre | null) {
     if (tyre && !this.canChoose) return false
     if (this.locked) return false
+    if(!tyre && this.requested) this.declinedLap=this.highLap
     this.requested = tyre
     return true
   }
@@ -95,7 +134,9 @@ export class PitRun {
     return this.addition
   }
   grip(wet: number) {
-    return this.compound === 'wet' ? .94 + .26 * wet : this.compound === 'soft' ? 1.09 - .22 * wet : 1
+    const loss = Math.max(0,(this.wear-45)/55)
+    const base = this.compound === 'wet' ? .94 + .26 * wet : this.compound === 'soft' ? 1.09 - .22 * wet : 1
+    return base * (1-.28*loss*loss)
   }
   speeding(excess: number) {
     if (this.over || excess <= .01) return
@@ -131,7 +172,8 @@ export class PitRun {
     if (this.active && s>l.splitOut && s<l.splitOut+(l.exit-l.splitOut)*.38 && side<10) return false
     return true
   }
-  step(dt: number, d: number, side: number, speed: number, traffic: Context = {}) {
+  step(dt: number, d: number, side: number, speed: number, traffic: Context = {},load?:Load) {
+    this.wearStep(d,speed,load)
     const prev = this.lastD, oldSide = this.lastSide, prevSpeed = this.previousSpeed
     const s = station(d, this.length), last = prev - (d - s)
     this.warning = ''
@@ -208,6 +250,8 @@ export class PitRun {
           return
         }
         this.compound = this.requested!
+        this.wear = 0
+        this.changes++
         this.requested = null
         this.servedHere = true
         this.stage = 'RELEASE'

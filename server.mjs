@@ -184,13 +184,13 @@ setInterval(() => {
 setInterval(()=>{
   const now = performance.now()
   for (const room of rooms.values()) {
-    if (!room.started || !room.grid.cars.length || now < room.green) continue
+    if (!room.started || now < room.green) continue
     const humans = room.players.filter(p=>!p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
     if (!humans.length) continue
     const until = Math.floor((now-room.green)*.06)
     const old = room.tick
     while (room.tick<Math.min(until,old+15)) room.grid.tick(1/60,++room.tick/60,humans)
-    if (old!==room.tick) broadcast(room,{type:'grid',cars:room.grid.snapshot()})
+    if (room.grid.cars.length && old!==room.tick) broadcast(room,{type:'grid',cars:room.grid.snapshot()})
   }
 },66)
 
@@ -405,7 +405,7 @@ wss.on('connection', (ws) => {
       const stage = race.run.stage, count = race.run.penalties.length, limited = race.run.limited
       const others = room.players.filter(p=>p!==player && !p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
       others.push(...room.grid.traffic())
-      if (!race.accept(msg,now,others)) {
+      if (!race.accept(msg,now,others,room.grid.wet)) {
         syncPit(room,player,true)
         return
       }

@@ -12,6 +12,7 @@ import { pitLayout,pathSide,station,teams,opening,boxAt } from './pit-rules.ts'
 import { PitDriver,guidePit } from './pit-drive.ts'
 import { buildPitLane } from './pit-scene.ts'
 import { backfill } from './pit-grid.ts'
+import { RaceControl } from './raceControl.ts'
 import { PitAuthority } from './pit-authority.ts'
 
 const dt = 1/60
@@ -28,6 +29,81 @@ const hold = (p,n=1,context={}) => {
   for (let i=0;i<n;i++) p.step(dt,p.length+p.box,p.layout.bay*p.layout.side,0,context)
 }
 const fresh = (laps=8,team=7)=>new PitRun('monza',5000,laps,team)
+
+test('wear follows pace and race distance without penalising a reset or stationary hold',()=>{
+  const lap=(laps,speed,load={},compound='standard')=>{
+    const p=fresh(laps)
+    p.compound=compound
+    for(let d=1;d<=5000;d++) p.step(dt,d,0,speed,{},load)
+    return p
+  }
+  const slow=lap(2,25), fast=lap(2,80), pushed=lap(2,80,{steer:.5,brake:true})
+  assert.ok(slow.wear<fast.wear && fast.wear<pushed.wear)
+  assert.ok(fast.grip(0)>pushed.grip(0))
+  assert.ok(lap(10,80).wear<lap(4,80).wear)
+  assert.ok(lap(2,80,{wet:1},'wet').wear<lap(2,80,{wet:0},'wet').wear)
+  const before=fast.wear
+  for(let i=0;i<120;i++) fast.step(dt,5000,0,0)
+  for(let d=4925;d<=5000;d++) fast.step(dt,d,0,80)
+  assert.equal(fast.wear,before)
+  for(let d=5001;d<=10000;d++) fast.step(dt,d,0,80)
+  assert.equal(fast.life,0)
+  assert.ok(fast.grip(0)>.6)
+  assert.ok(!fast.autoBox)
+})
+
+test('one normal automatic pit window at every race length, never during qualifying or after cancel',()=>{
+  const race=new RaceControl()
+  race.setLaps(8)
+  race.requestQualifying(true)
+  race.begin(circuits[0],'qualifying',0,true,true)
+  assert.ok(!race.pits.canBoxThisLap)
+  for(let laps=1;laps<=20;laps++){
+    const p=fresh(laps)
+    let calls=0
+    for(let d=0;d<laps*p.length;d+=5){
+      p.step(dt,d,0,60)
+      if(p.autoBox){
+        assert.equal(p.highLap,Math.ceil(laps/2))
+        assert.ok(p.request('soft'))
+        calls++
+        assert.ok(p.request(null))
+        assert.ok(!p.autoBox)
+        assert.ok(p.request('wet'))
+        break
+      }
+    }
+    assert.equal(calls,laps===1?0:1)
+  }
+  const fine=fresh(2)
+  fine.give('stop','TEST')
+  fine.step(dt,4400,0,70)
+  assert.ok(!fine.autoBox)
+})
+
+test('only a completed tyre swap resets wear, including the unsafe release hold',()=>{
+  for(const kind of ['drive','stop','five']){
+    const p=fresh(2)
+    for(let d=1;d<4500;d++) p.step(dt,d,0,71)
+    assert.ok(p.autoBox)
+    p.request('wet')
+    p.give(kind,'test')
+    enter(p)
+    const used=p.wear
+    hold(p,290)
+    assert.equal(p.wear,used)
+    assert.equal(p.changes,0)
+    hold(p,390,{unsafe:true})
+    if(kind==='five'){
+      assert.equal(p.life,100)
+      assert.equal(p.changes,1)
+      assert.equal(p.stage,'RELEASE')
+    }else{
+      assert.equal(p.wear,used)
+      assert.equal(p.changes,0)
+    }
+  }
+})
 
 test('unrequested transit, illegal divider crossings, reverse, wrong stall and occupied stall',()=>{
   const p=fresh()
@@ -254,7 +330,7 @@ test('crew rig leaves penalties untouched, lifts on service and restores model t
     if(lift) lifted=true
     if(wheels.every(w=>!w.visible)) removed=true
     for(const mesh of scene.children[0].children){
-      assert.ok(mesh.count<=mesh.instanceMatrix.count)
+      assert.ok(mesh.count<=mesh.instanceMatrix.count,mesh.geometry.type+" "+mesh.count+"/"+mesh.instanceMatrix.count)
       if(i%20===0) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
     }
     crew.clear()
@@ -315,6 +391,18 @@ test('server derives progress, rejects jumps, ignores forged service, pauses tim
   assert.equal(a.run.pending.length,0)
   assert.equal(a.run.compound,'wet')
 })
+test('a two-lap dry field completes the stop and clears the exit on every circuit',()=>{
+  for(const c of circuits){
+    const grid=backfill(c,2,1,21,2)
+    for(let i=1;i<26000 && !grid.cars.every(v=>v.finish>0);i++) grid.tick(dt,i*dt,[])
+    for(const {driver,finish} of grid.cars){
+      assert.equal(driver.run.changes,1,c.id)
+      assert.equal(driver.run.addition,0,c.id)
+      assert.ok(finish>0 && !driver.run.active,c.id)
+    }
+  }
+})
+
 test('21-car wet backfill drains the queue and shares all eleven boxes without deadlocks',()=>{
   const grid=backfill(circuits[0],3,1,21,1)
   for(let i=0;i<7000;i++){
@@ -364,10 +452,10 @@ test('the server classifies by actual crossing and applies outstanding sanctions
   assert.equal(a.finished,now/1000+30)
 })
 
-test('Rapier enters, stops, changes tyres and rejoins all circuits without resets',async()=>{
+for(const auto of [false,true]) test('Rapier enters from '+(auto?'opposite side at speed':'pit side')+', services and rejoins every circuit',async()=>{
   await R.init()
   for(const [idx,c] of circuits.entries()){
-    const lane=pitLayout(c.id), start=-lane.entry-30
+    const lane=pitLayout(c.id), start=-lane.entry-(auto?185:30)
     const physics=new R.World({x:0,y:0,z:0})
     physics.timestep=dt
     const walls=[], track = new Group()
@@ -380,11 +468,15 @@ test('Rapier enters, stops, changes tyres and rejoins all circuits without reset
     for(const {p} of walls) physics.createCollider(R.ColliderDesc.ball(1.17).setTranslation(p.x,0,p.z),barrier)
     const progress=new Progress(c,2)
     progress.distance=c.length+start
-    const p=c.point(start,6*lane.side), run=new PitRun(c.id,c.length,2,idx%11)
+    const p=c.point(start,(auto?-7:6)*lane.side), run=new PitRun(c.id,c.length,2,idx%11)
+    if(auto){
+      run.step(dt,progress.distance, -7*lane.side,96)
+      assert.ok(run.autoBox,c.id)
+    }
     run.request('soft')
     const body=physics.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x,0,p.z).lockRotations().setCcdEnabled(true))
     physics.createCollider(R.ColliderDesc.ball(1.16),body)
-    let v=43, angle=c.yaw(start)
+    let v=auto?96:43, angle=c.yaw(start)
     for(let k=0;k<3000 && progress.distance<c.length+lane.exit+8;k++){
       const pos=body.translation(), road=c.near(pos.x,pos.z,progress.distance)
       const s=station(progress.distance,c.length)

@@ -52,7 +52,7 @@ import { TrackLimits } from './track-limits.ts'
 import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
 import { PitDriver, guidePit, guiding } from './pit-drive.ts'
 import { teamIndex, insideRoad, station } from './pit-rules.ts'
-import { surroundings, type Traffic } from './pit.ts'
+import { surroundings, tyreWarning, tyreCritical, type Traffic } from './pit.ts'
 import { createCrews } from './pit-crew.ts'
 import { createPitAudio } from './pit-audio.ts'
 import { pitHUD } from './pit-hud.ts'
@@ -697,6 +697,8 @@ async function init() {
         local.compound = run.compound
         local.requested = run.requested
         local.remaining = run.remaining
+        local.wear = run.wear ?? local.wear
+        local.changes = run.changes ?? local.changes
       }
       if (correction) {
         body.setTranslation({x:correction.x,y:0,z:correction.z},true)
@@ -1253,6 +1255,7 @@ async function init() {
   const engineer = new RaceEngineer()
   let nextRadioSample = 0
   let finalLapReported = false
+  let tyreReport = 0
   let drsOpenLast = false
 
   const shuffleAiF1Grid = (ordered=false) => {
@@ -2123,6 +2126,7 @@ async function init() {
     engineer.reset()
     nextRadioSample = 0
     finalLapReported = drsOpenLast = false
+    tyreReport = 0
     boost = false
     warning = ''
     place(0)
@@ -3067,13 +3071,21 @@ async function init() {
     if (course.id === 'suzuka') body.collider(0).setCollisionGroups(course.collisionGroups(progress.distance))
     const pit = raceControl.pits
     const s = station(progress.distance,course.length)
+    if (mode===0 && road && !raceControl.qualifying && pit.autoBox) {
+      const tyre=sky.wet>.35?'wet':'soft'
+      if (raceControl.requestPit(tyre)) {
+        if (onlineRace) net.requestPit(tyre)
+        message(lang==='zh'?'本圈进站 · 可取消':'BOX THIS LAP · CANCEL TO STAY OUT')
+        radioSpeak(tyre==='wet'?'pitWet':'pitSoft',lang,sound,audio,1500)
+      }
+    }
     const assisted = mode === 0 && road && guiding(pit,s,road.offset)
     const servicing = pit.locked || (onlineRace && (net.waiting() || progress.finished))
-    const mine: Traffic = {d:progress.distance,side:road?.offset ?? 0,pace:speed,team:pit.team,held:pit.locked}
+    const mine: Traffic = {d:progress.distance,side:road?.offset ?? 0,pace:speed,team:pit.team,held:pit.locked,merging:pit.merging}
     const carsAI = pitCars
-    const pitField = onlineRace ? [...net.traffic.values(), ...net.grid] : pitDrivers.map(({run},i) => {
+    const pitField = onlineRace ? [...net.traffic.values(), ...net.grid] : pitDrivers.map(({run,routing},i) => {
       const {d,side,pace} = carsAI[i]
-      return {d,side,pace,team:run.team,held:run.locked}
+      return {d,side,pace,team:run.team,held:run.locked,merging:routing}
     })
     const neighbors = surroundings(mine,pitField,course.length,pit.layout)
     pitField.push(mine)
@@ -3092,7 +3104,7 @@ async function init() {
     const curSpeed = Math.hypot(velocity.x, velocity.z)
     let autoBraking = false
     if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 32 && mode === 0) {
-      const decel = 31 * brakingFactor(sky.wet)
+      const decel = 31 * brakingFactor(sky.wet) * Math.min(1,pit.grip(sky.wet))
       const isF1 = isFormulaId(fleet[selected].id)
       // Look far enough ahead (up to 128m) so high-speed entries into big hairpins always brake in time,
       // while keeping generous margins on gentle fast bends so small corners never over-brake.
@@ -3393,7 +3405,8 @@ async function init() {
         syncOnline(fixed,q,measured,handling.steer,boosted,!!brake)
       }
       // Online movement is predicted, but only the server can advance a locked timer.
-      if (!onlineRace || !pit.locked) pit.step(onlineRace ? 0 : fixed,progress.distance,n.offset,measured,neighbors)
+      if (!onlineRace || !pit.locked) pit.step(onlineRace ? 0 : fixed,progress.distance,n.offset,measured,neighbors,
+        {steer:handling.steer,brake:!!brake,wet:sky.wet})
       if (limited && !pit.limited) manualLimit = false
       if (pit.limited && autoLimit && measured > pit.limit/3.6) {
         const scale = pit.limit / (3.6*measured)
@@ -3826,6 +3839,14 @@ async function init() {
       if (hasDrs) {
         text('f1Drs', tr(lang, snap.drs === 'open' ? 'drsOpen' : 'drsArmed'))
         $('f1Drs').classList.toggle('open', snap.drs === 'open')
+      }
+      const stint=raceControl.pits
+      if (stint.life>tyreWarning) tyreReport=0
+      const level=stint.life<=tyreCritical ? 2 : stint.life<=tyreWarning ? 1 : 0
+      if (level>tyreReport && snap.phase==='race' && !stint.active && !stint.requested && !stint.special && sound) {
+        const warning=lang==='zh' ? '轮胎寿命还剩'+stint.life+'%，注意抓地力。' :
+          'Tyre life at '+stint.life+' percent. Watch your grip.'
+        if (radioSpeak('tyreLife'+level,lang,sound,audio,12000,warning)) tyreReport=level
       }
       if (!finalLapReported && lapCount > 1 && snap.lap === lapCount && snap.phase === 'race' && sound)
         finalLapReported = radioSpeak('finalLap', lang, sound, audio, 60000)

@@ -110,7 +110,7 @@ export class RaceControl {
     this.valid = true
     this.previous = [0, 0, 0, course.yaw(0)]
     this.recording = [this.previous]
-    this.pits = new PitRun(course.id, course.length, this.laps, team)
+    this.pits = new PitRun(course.id, course.length, this.qualifying ? 1 : this.laps, team)
     this.field.reset(Math.floor(Math.random() * 4294967296))
   }
 
@@ -226,6 +226,8 @@ export class RaceControl {
         this.pits.requested ? 'requested' : 'none',
       pitSeconds: this.pits.remaining,
       compound: this.pits.compound,
+      tyreLife: this.pits.life,
+      tyreChanges: this.pits.changes,
       requestedCompound: this.pits.requested,
     }
   }

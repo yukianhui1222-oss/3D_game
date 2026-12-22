@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { PitRun } from './pit.ts'
+import { teams } from './pit-rules.ts'
 
 import { cornerPose, ramp, servicePose, timing } from './pit-sequence.ts'
 
@@ -17,16 +18,16 @@ function rig(parent:T.Object3D) {
   group.name='Pit team'
   parent.add(group)
   const material=new T.MeshStandardMaterial({roughness:.69,metalness:.08})
-  function batch(geometry:T.BufferGeometry,capacity:number) {
-    const mesh=new T.InstancedMesh(geometry,material,capacity)
+  function batch(geometry:T.BufferGeometry,capacity:number,finish=material) {
+    const mesh=new T.InstancedMesh(geometry,finish,capacity)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
     mesh.count=0
     group.add(mesh)
     return mesh
   }
-  const sphere=batch(new T.SphereGeometry(.5,12,8),384)
-  const block=batch(new T.BoxGeometry(),128)
+  const sphere=batch(new T.SphereGeometry(.5,12,8),448)
+  const block=batch(new T.BoxGeometry(),240)
   const tube=batch(new T.CylinderGeometry(.5,.5,1,10),416)
   const tread=batch(new T.CylinderGeometry(.5,.5,1,28).rotateZ(Math.PI/2),96)
   const ring=batch(new T.TorusGeometry(.45,.022,5,32).rotateY(Math.PI/2),40)
@@ -35,9 +36,68 @@ function rig(parent:T.Object3D) {
   function profile(points:number[][]) {
     return batch(new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),16),16)
   }
-  const jacket=profile([[0,0],[.174,0],[.174,.16],[.164,.28],[.21,.68],[.229,.88],[.21,1],[.113,1.12],[0,1.12]])
-  const shell=profile([[0,-.155],[.135,-.143],[.151,-.072],[.155,.022],[.153,.079],[.132,.12],[.092,.149],[.045,.164],[0,.168]])
-  const batches=[sphere,block,tube,tread,ring,shade,jacket,shell]
+  const jacket=profile([[0,0],[.164,0],[.17,.11],[.164,.16],[.179,.208],[.163,.28],[.174,.31],[.191,.51],[.202,.67],[.215,.79],[.221,.92],[.199,1],[.127,1.074],[.097,1.09],[0,1.09]])
+  // Tapered fabric with gathered cuffs. Vertex shading keeps the folds
+  // readable in flat ambient light without an extra pass per mechanic.
+  const folds=[[.32,-.56],[.44,-.48],[.47,-.38],[.43,-.34],[.49,-.30],[.46,-.25],
+    [.51,-.21],[.48,-.14],[.527,.02],[.52,.18],[.54,.22],[.51,.27],[.553,.32],[.54,.435],[.43,.51],[.27,.55]]
+  const cloth=new T.LatheGeometry(folds.map(([r,y])=>new T.Vector2(r,y)),10)
+  const shades:number[]=[]
+  for(let i=0;i<cloth.attributes.position.count;i++){
+    const j=i%folds.length, v=[0,3,5,7,11,15].includes(j)?.62:1
+    shades.push(v,v,v)
+  }
+  cloth.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+  const fabric=batch(cloth,128,new T.MeshStandardMaterial({roughness:.91,vertexColors:true}))
+  const enamel=new T.MeshStandardMaterial({roughness:.24,metalness:.18})
+  const helmetGeo=new T.LatheGeometry([[0,-.136],[.108,-.131],[.127,-.114],[.133,-.051],
+    [.138,.026],[.131,.073],[.114,.106],[.083,.133],[.048,.147],[0,.152]].map(([r,y])=>new T.Vector2(r,y)),24)
+  // Extend the lower front of the shell into a chin guard.
+  const p=helmetGeo.attributes.position
+  for(let i=0;i<p.count;i++){
+    const z=Math.max(0,p.getZ(i))
+    p.setZ(i,p.getZ(i)+z*z*2.7*(1-ramp(p.getY(i),-.102,-.025)))
+  }
+  helmetGeo.computeVertexNormals()
+  const shell=batch(helmetGeo,16,enamel)
+  const visorGeo=new T.LatheGeometry([[-.058,.136],[-.047,.144],[-.022,.15],[.031,.149],[.052,.142],[.059,.135]]
+    .map(([y,r])=>new T.Vector2(r,y)),22,-1.39,2.78)
+  const tint:number[]=[]
+  for(let i=0;i<visorGeo.attributes.position.count;i++){
+    const color=new T.Color([0x060910,0x0c1722,0x192c38,0x3b6278,0x9bc8d6,0x071421][i%6])
+    tint.push(color.r,color.g,color.b)
+  }
+  visorGeo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  const visor=batch(visorGeo,16,new T.MeshStandardMaterial({roughness:.15,metalness:.36,vertexColors:true}))
+  const boots=batch(new T.CapsuleGeometry(.5,.91,3,10).rotateX(Math.PI/2),64)
+  const badges=backPrint()
+  const batches=[sphere,block,tube,tread,ring,shade,jacket,shell,fabric,visor,boots,...(badges?[badges.mesh]:[])]
+  function backPrint(){
+    if(typeof document==='undefined') return
+    const label=document.createElement('canvas')
+    label.width=384;label.height=144
+    const ctx=label.getContext('2d')
+    if(!ctx) return
+    const map=new T.CanvasTexture(label)
+    map.colorSpace=T.SRGBColorSpace
+    const arc=new T.LatheGeometry([new T.Vector2(.205,0),new T.Vector2(.228,.107)],16,Math.PI-.73,1.46)
+    const mesh=batch(arc,16,new T.MeshStandardMaterial({map,transparent:false,alphaTest:.23,roughness:.91}))
+    let team=-1
+    return {mesh,update(id:number){
+      if(team===id)return
+      team=id
+      ctx.clearRect(0,0,384,144)
+      ctx.fillStyle='#'+paint[id].toString(16).padStart(6,'0')
+      ctx.fillRect(14,6,356,8)
+      ctx.textAlign='center'
+      ctx.fillStyle='#fff'
+      ctx.font='italic 900 83px Arial'
+      ctx.fillText(teams[id]+'  //',192,91,350)
+      ctx.font='bold 36px Arial'
+      ctx.fillText('RACING TEAM',192,135)
+      map.needsUpdate=true
+    }}
+  }
   const tmp=new T.Object3D(), col=new T.Color(), up=vec(0,1,0)
   function shape(mesh:T.InstancedMesh,p:T.Vector3,w:number,h:number,d:number,tint:number,q?:T.Quaternion){
     tmp.position.copy(p)
@@ -53,6 +113,10 @@ function rig(parent:T.Object3D) {
     const h=axis.length()
     if(h<.001) return
     shape(tube,a.clone().lerp(b,.5),w,h,w,c,tmp.quaternion.setFromUnitVectors(up,axis.normalize()))
+  }
+  function sleeve(a:T.Vector3,b:T.Vector3,width:number,colour:number) {
+    const axis=a.clone().sub(b),len=axis.length()
+    if(len>.001) shape(fabric,a.clone().lerp(b,.5),width,len,width,colour,tmp.quaternion.setFromUnitVectors(up,axis.normalize()))
   }
   // Two-segment bend with a pole vector. Keep wrists locked to the tool and
   // boots on the ground as the shoulders and hips move through the stroke.
@@ -72,32 +136,40 @@ function rig(parent:T.Object3D) {
     const pitch=.22+.36*crouch+.31*lean
     const spine=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw+twist,-.09*twist,'YXZ'))
     const torso=(u:number,h:number,v:number)=>vec(u,h,v).applyQuaternion(spine).add(pelvis)
-    const chest=torso(0,.445,0)
+    const chest=torso(0,.455,0)
     const colour=role==='jack'?yellow:trim
-    shape(shade,at(0,.037,0),.65,1,.62,0x30353d)
-    shape(sphere,pelvis,.374,.257,.31,suit,q)
-    shape(jacket,pelvis,1,.45,.755,suit,spine)
-    rod(torso(0,.053,0),torso(0,.103,0),.35,carbon)
-    shape(block,torso(0,.335,-.155),.32,.103,.024,trim,spine)
-    shape(block,torso(0,.338,-.169),.204,.027,.012,white,spine)
-    shape(block,torso(0,.371,.157),.314,.057,.024,trim,spine)
-    shape(block,torso(0,.296,.152),.138,.029,.018,white,spine)
-    const head=torso(0,.654,.036)
-    rod(chest,head,.194,carbon)
-    const helmet=new T.Quaternion().setFromEuler(new T.Euler(.12+.25*lean+.09*crouch,yaw+twist*1.2,0,'YXZ'))
+    shape(shade,at(0,.037,0),.67,1,.68,0x30353d)
+    shape(sphere,pelvis,.362,.247,.296,suit,q)
+    shape(jacket,pelvis,1,.465,.753,suit,spine)
+    shape(sphere,torso(0,.058,0),.357,.11,.283,carbon,spine)
+    shape(block,torso(0,.06,.14),.081,.051,.012,graphite,spine)
+    shape(block,torso(0,.28,.151),.014,.304,.017,carbon,spine)
+    shape(block,torso(.083,.391,.149),.082,.042,.024,white,spine)
+    shape(block,torso(-.083,.385,.147),.095,.052,.019,trim,spine)
+    if(badges) shape(badges.mesh,torso(0,.305,0),1,1,.782,white,spine)
+    // The neck sits inside a raised collar. Aim the visor towards the tool
+    // rather than rotating it rigidly with the upper torso.
+    const gaze=hands[0].clone().lerp(hands[1],.5)
+    const head=torso(0,.64,.054)
+    rod(chest,head,.171,carbon)
+    rod(torso(0,.47,0),torso(0,.521,0),.209,suit)
+    const gazePitch=Math.atan2(head.y-gaze.y,Math.max(.16,Math.hypot(gaze.x-head.x,gaze.z-head.z)))
+    const helmet=new T.Quaternion().setFromEuler(new T.Euler(.06+gazePitch*.55,yaw+twist*1.16,0,'YXZ'))
     const hat=(u:number,h:number,v:number)=>vec(u,h,v).applyQuaternion(helmet).add(head)
-    shape(shell,head,1,1,1.11,colour,helmet)
-    shape(sphere,hat(0,.007,.061),.319,.151,.276,0x071220,helmet)
-    shape(sphere,hat(0,.043,.075),.283,.031,.257,0x547694,helmet)
-    shape(sphere,hat(0,-.093,.084),.283,.105,.253,colour,helmet)
-    shape(block,hat(0,-.10,.207),.098,.026,.01,carbon,helmet)
-    shape(sphere,hat(0,.088,-.014),.092,.168,.303,carbon,helmet)
-    shape(block,hat(0,-.053,-.161),.14,.04,.024,white,helmet)
+    shape(shell,head,1,1,1.12,colour,helmet)
+    shape(visor,head,1,1,1.14,white,helmet)
+    shape(block,hat(0,-.092,.188),.104,.032,.013,carbon,helmet)
+    for(const v of [-.007,.007]) shape(block,hat(0,-.092+v,.195),.087,.004,.006,graphite,helmet)
+    shape(sphere,hat(0,.087,-.011),.054,.139,.265,carbon,helmet)
+    shape(block,hat(0,-.048,-.145),.112,.036,.016,carbon,helmet)
+    shape(block,hat(0,-.048,-.154),.083,.011,.01,white,helmet)
     // Assign grips by their position in the mechanic's frame to avoid crossed arms.
     const reverse=(hands[0].x-hands[1].x)*fz>(hands[0].z-hands[1].z)*fx
     for(const k of [-1,1]){
-      shape(sphere,hat(k*.151,-.016,0),.048,.123,.111,carbon,helmet)
-      shape(sphere,hat(k*.172,-.016,0),.023,.076,.077,trim,helmet)
+      shape(sphere,hat(k*.133,-.016,0),.041,.093,.088,carbon,helmet)
+      shape(sphere,hat(k*.151,-.016,0),.024,.071,.069,graphite,helmet)
+      shape(sphere,hat(k*.159,-.016,0),.009,.031,.031,silver,helmet)
+      shape(block,torso(k*.175,.284,.047),.024,.189,.045,trim,spine)
       const hip=at(.103*k,pelvis.y,.085*lean-.056*crouch)
       // Kneeling gunners rock over a planted shin. Carriers lead with the
       // inside foot and lift the trailing boot while passing the wheel.
@@ -106,26 +178,32 @@ function rig(parent:T.Object3D) {
       const ankle=at(.165*k,.117+(k<0?.066:.03)*step,(k<0?-.14-.28*crouch:.115+.151*crouch)-back)
       const knee=joint(hip,ankle,vec(fx+.28*k*fz,0,fz-.28*k*fx),.429)
       if(k<0) knee.lerp(at(-.181,.132,.16-back),ramp(crouch,.58,1))
-      rod(hip,knee,.187,suit)
-      rod(hip.clone().lerp(knee,.2),hip.clone().lerp(knee,.27),.19,trim)
-      shape(sphere,knee,.193,.203,.197,graphite)
-      rod(knee,ankle,.145,suit)
-      rod(knee.clone().lerp(ankle,.79),ankle,.148,carbon)
-      shape(sphere,ankle.clone().add(vec(.065*fx,-.014,.065*fz)),.168,.149,.322,carbon,q)
-      shape(sphere,ankle.clone().add(vec(.085*fx,-.052,.085*fz)),.166,.057,.308,graphite,q)
+      sleeve(hip,knee,.193,suit)
+      rod(hip.clone().lerp(knee,.24),hip.clone().lerp(knee,.295),.225,trim)
+      shape(sphere,knee,.187,.193,.184,suit)
+      shape(sphere,knee.clone().add(vec(.061*fx,-.015,.061*fz)),.15,.172,.105,graphite,q)
+      sleeve(knee,ankle,.141,suit)
+      rod(knee.clone().lerp(ankle,.73),ankle,.141,carbon)
+      const boot=ankle.clone().add(vec(.052*fx,-.01,.052*fz))
+      shape(boots,boot,.15,.132,.147,carbon,q)
+      shape(boots,boot.clone().add(vec(0,-.057,0)),.154,.039,.152,0x0a0b0f,q)
+      shape(block,boot.clone().add(vec(.055*fx,.047,.055*fz)),.118,.018,.036,trim,q)
       const shoulder=torso(.201*k,.415,0)
       const hand=hands[Number((k>0)!==reverse)]
       const elbow=joint(shoulder,hand,vec(fz*k*.56-fx*.24,-.86,-fx*k*.56-fz*.24),.326)
-      shape(sphere,shoulder,.169,.18,.183,trim,spine)
-      rod(shoulder,elbow,.145,suit)
-      rod(shoulder.clone().lerp(elbow,.15),shoulder.clone().lerp(elbow,.36),.152,trim)
-      rod(shoulder.clone().lerp(elbow,.40),shoulder.clone().lerp(elbow,.46),.15,white)
-      shape(sphere,elbow,.14,.148,.14,graphite)
-      rod(elbow,hand,.12,suit)
-      rod(elbow.clone().lerp(hand,.71),hand,.129,carbon)
-      rod(elbow.clone().lerp(hand,.73),elbow.clone().lerp(hand,.81),.134,trim)
-      shape(sphere,hand,.137,.137,.151,carbon,q)
-      shape(sphere,hand.clone().addScaledVector(up,.052),.102,.043,.101,trim,q)
+      shape(sphere,shoulder,.182,.178,.195,suit,spine)
+      sleeve(shoulder,elbow,.151,suit)
+      rod(shoulder.clone().lerp(elbow,.13),shoulder.clone().lerp(elbow,.29),.18,trim)
+      rod(shoulder.clone().lerp(elbow,.34),shoulder.clone().lerp(elbow,.4),.17,white)
+      shape(sphere,elbow,.143,.151,.141,suit)
+      sleeve(elbow,hand,.126,suit)
+      rod(elbow.clone().lerp(hand,.68),hand,.125,carbon)
+      rod(elbow.clone().lerp(hand,.72),elbow.clone().lerp(hand,.78),.131,trim)
+      const wrist=hand.clone().sub(elbow).normalize()
+      const glove=new T.Quaternion().setFromUnitVectors(up,wrist)
+      shape(sphere,hand,.119,.159,.108,carbon,glove)
+      shape(sphere,hand.clone().add(vec(-.046*k*fz,.017,.046*k*fx)),.059,.093,.06,graphite,glove)
+      shape(sphere,hand.clone().addScaledVector(up,.044),.085,.028,.073,trim,q)
     }
   }
   function wheel(p:T.Vector3,width:number,color:number){
@@ -148,6 +226,7 @@ function rig(parent:T.Object3D) {
     group.visible=true
     group.position.copy(marks?.position??car.group.position)
     group.quaternion.copy(marks?.rotation??car.group.quaternion)
+    badges?.update(stop.team)
     trim=paint[stop.team]
     suit=[0,1,4,6,9].includes(stop.team)?0x182131:trim
     const after=marks && stop.serviceTime>0 && !stop.requested

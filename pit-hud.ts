@@ -1,5 +1,5 @@
 import { labels, teams, rules } from './pit-rules.ts'
-import type { PitRun } from './pit.ts'
+import { tyreWarning, tyreCritical, type PitRun } from './pit.ts'
 
 const byId = (id: string) => document.getElementById(id)!
 const zhLabels: typeof labels = { five: '罚时 5 秒', ten: '罚时 10 秒', drive: '通过维修道', stop: '停车处罚 10 秒' }
@@ -24,7 +24,27 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
   const active = (auto && run.limited) || manual
   const committed = run.active || !!run.special || !!run.requested
   const l = run.layout
-  const near = run.s < -l.splitIn && run.s >= -l.entry-220
+  const near = run.s < -l.splitIn && run.s >= -l.entry-(run.requested ? 740 : 220)
+  const health=byId('tyreHealth')
+  health.hidden=!race
+  if(race){
+    const life=run.life
+    const level=life<=tyreCritical?'critical':life<=tyreWarning?'low':'good'
+    if(health.dataset.level!==level) health.dataset.level=level
+    line('tyreLife',say('LIFE ','剩余 ')+life+'%')
+    line('tyreWear',say('WEAR ','磨损 ')+(100-life)+'%')
+    const fill=byId('tyreFill')
+    if(fill.style.width!==life+'%') fill.style.width=life+'%'
+    let plan=''
+    if(!run.active && !run.special && !run.requested && run.laps>1){
+      if(run.canBoxThisLap && run.declinedLap===run.highLap) plan=say('STAY OUT · MANUAL PIT','已取消 · 可手动进站')
+      else if (run.canBoxThisLap && life<=tyreWarning) plan=say('BOX THIS LAP','本圈换胎')
+      else if (life<=tyreWarning) plan=say('LOW GRIP','抓地力下降')
+      else if (!run.changes && run.canBoxThisLap) plan=say('AUTO PIT · LAP ','自动进站 · 第 ')+Math.max(run.highLap,run.stopLap)+(zh?' 圈':'')
+      else if (run.changes) plan=say('STOPS · ','已换胎 ')+run.changes+(zh?' 次':'')
+    }
+    line('tyrePlan',plan)
+  }
   const can = race && !run.requested && run.canChoose && (run.highLap < run.laps || run.active)
   byId('pitSoft').hidden = byId('pitWet').hidden = !can
   byId('pitCancel').hidden = !run.requested || run.locked || !!run.special

@@ -572,6 +572,41 @@ kbd {
   padding-top: .46em;
   border-top: 1px solid var(--trim);
 }
+#tyreHealth {
+  --condition: #65edd2;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: .28em .5em;
+  align-items: center;
+  font-size: .86em;
+  font-weight: 700;
+  letter-spacing: .035em;
+  color: #dae6f4;
+}
+#tyreHealth[data-level="low"] { --condition: #ffcb56 }
+#tyreHealth[data-level="critical"] { --condition: #ff7484 }
+#tyreLife { color: var(--condition) }
+#tyreWear { text-align: right }
+.tyreTrack, #tyrePlan { grid-column: 1 / -1 }
+.tyreTrack {
+  height: 5px;
+  background: linear-gradient(to right, #ff657333 15%, #ffca5340 15% 30%, #ffffff23 30%);
+  position: relative;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.tyreTrack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 15%, #091322 15% calc(15% + 2px), transparent 0 30%, #091322 30% calc(30% + 2px), transparent 0);
+}
+#tyreFill { height: 100%; background: var(--condition) }
+#tyrePlan { font-size: .94em; color: var(--condition) }
+@media (max-height: 550px) {
+  #f1Hud .f1Sectors, #f1Hud #f1Aero { display: none }
+  #f1Hud.inPit #tyreHealth { display: none }
+}
 #f1Hud.inPit { background: rgb(5 15 28 / 78%) }
 @media (max-height: 560px) {
   #f1Hud.inPit .f1Sectors, #f1Hud.inPit #f1Aero { display: none }

@@ -26,18 +26,18 @@ export class PitAuthority {
     this.last = this.start = start
   }
   get traffic(): Traffic {
-    return {d:this.run.lastD,side:this.run.lastSide,pace:this.frame.speed,team:this.run.team,held:this.run.locked}
+    return {d:this.run.lastD,side:this.run.lastSide,pace:this.frame.speed,team:this.run.team,held:this.run.locked,merging:this.run.merging}
   }
   resume(now:number) {
     this.last = Math.max(this.start,now)
     this.stopped = false
   }
-  accept(frame: Frame, now:number, others:Traffic[]) {
+  accept(frame: Frame, now:number, others:Traffic[], wet=0) {
     const {run,course,frame:old} = this
     if (this.finished || run.dsq || now < this.start) return false
     const l = run.layout
     const {x,z,speed,yaw,steer} = frame
-    if (![x,z,speed,yaw,steer].every(Number.isFinite) || Math.abs(steer)>3 || speed < 0 || speed > 180)
+    if (![x,z,speed,yaw,steer].every(Number.isFinite) || !Number.isFinite(steer) || Math.abs(steer)>3 || speed < 0 || speed > 180)
       return false
     const dt = (now-this.last)/1000
     const motion = Math.hypot(x-old.x,z-old.z)
@@ -76,7 +76,7 @@ export class PitAuthority {
     const crossing = run.active && run.s < -l.limitIn && s >= -l.limitIn
     const minimum = crossing ? Math.max(0, (this.approach - 1) / ((now-this.elapsedAtLine)/1000+.085) - 6) : 0
     const measured = stationary ? 0 : Math.max(speed,.16,minimum)
-    run.step(credit,d,n.offset,measured,context)
+    run.step(credit,d,n.offset,measured,context,{wet,steer:frame.steer,brake:frame.brake})
     this.frame = {x,z,yaw,steer,speed:measured,boost:!!frame.boost,brake:!!frame.brake}
     if (d >= course.length*run.laps) {
       this.finished = (now-this.start)/1000 + run.finish()

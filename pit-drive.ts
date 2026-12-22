@@ -8,10 +8,16 @@ const brakeTo = (distance: number, target = 0, decel = 14) =>
 
 export function guiding(run: PitRun, s: number, side: number) {
   const l = run.layout
-  return run.active || (s>=-l.entry && s < -l.splitIn && side*l.side>9) ||
+  return run.active || autoApproach(run,s) || (s>=-l.entry && s < -l.splitIn && side*l.side>9) ||
     (s>=-l.entry-50 && s < -l.splitIn && side*l.side>5 && !!(run.requested || run.special))
 }
 
+// Give the assisted entry enough distance to line up even from the
+// opposite edge. A cancelled call before commitment returns steering.
+function autoApproach(run:PitRun,s:number) {
+  const l=run.layout
+  return !!run.requested && !run.special && s>=-l.entry-185 && s< -l.splitIn
+}
 function boxTarget(run: PitRun, s: number) {
   if (run.needsBox && s < run.box + 1.6) return run.box
   // Keep the exit angle continuous after the jack drops.
@@ -21,8 +27,8 @@ function boxTarget(run: PitRun, s: number) {
 function ceiling(run: PitRun, s: number, traffic: Context, auto: boolean) {
   if (run.locked) return 0
   const l = run.layout
-  let target = Infinity
-  if (s < -l.limitIn && auto) target = brakeTo(-l.limitIn-s-3,run.limit/3.6-.4,21)
+  let target = autoApproach(run,s) ? brakeTo(-l.entry-s,39,23) : Infinity
+  if (s < -l.limitIn && auto) target = Math.min(target,brakeTo(-l.limitIn-s-3,run.limit/3.6-.4,21))
   if (s >= -l.limitIn && s < l.limitOut && auto) target = run.limit/3.6
   if (run.needsBox && s <= run.box+1.6 && s >= -l.limitIn) {
     const gap = run.box - s - (traffic.blocked ? 8 : 0)
@@ -73,7 +79,7 @@ export class PitDriver {
   routing = false
   constructor(id:string, length:number, laps:number, team:number, index:number) {
     this.run = new PitRun(id, length, laps, team)
-    this.strategy = laps > 2 || index % 3 === 0 ? 1 + index % Math.max(1,laps-1) : Infinity
+    this.strategy = laps<2 ? Infinity : Math.max(1,this.run.stopLap-(laps>=5 && index%3===1 ? 1:0))
   }
   tick(car: Bot, me: Traffic, field: Traffic[], dt:number, wet:number, elapsed:number) {
     const run = this.run
@@ -81,13 +87,13 @@ export class PitDriver {
     const s = station(car.d, run.length)
     const lap = Math.round(car.d / run.length)
     if (!this.routing && !car.finish && s < -l.entry-122 && s >= -l.entry-158 && lap >= 1) {
-      if (!run.visits && lap < run.laps && (lap === this.strategy || wet > .5))
+      if (lap < run.laps && ((!run.changes && (lap >= this.strategy || wet > .5)) || run.life<=20))
         run.request(wet > .35 ? 'wet' : 'soft')
       this.routing = !!(run.special || run.requested)
     }
     const context = this.routing ? surroundings(me, field, run.length,l) : {}
     if (!this.routing) {
-      if (!car.finish) run.step(dt,car.d,car.side,car.pace)
+      if (!car.finish) run.step(dt,car.d,car.side,car.pace,{}, {wet})
       return false
     }
     const bay = boxTarget(run,s)
@@ -112,7 +118,7 @@ export class PitDriver {
     car.sideVel = (car.side-prev)/dt
     car.yawKick = Math.atan2(car.sideVel,Math.max(car.pace,1))
     car.d += distance
-    run.step(dt,car.d,car.side,car.pace,context)
+    run.step(dt,car.d,car.side,car.pace,context,{wet})
     if (!car.finish && car.d >= run.laps*run.length)
       car.finish = elapsed + run.finish()
     if (next >= l.exit+32) this.routing = false
