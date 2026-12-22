@@ -1,0 +1,114 @@
+import { lane, pathSide, station } from './pit-rules.ts'
+import { PitRun, surroundings, type Context, type Traffic } from './pit.ts'
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+const approach = (v: number, target: number, step: number) => v + clamp(target - v, -step, step)
+const brakeTo = (distance: number, target = 0, decel = 14) =>
+  Math.sqrt(target * target + Math.max(0, distance) * 2 * decel)
+
+export function guiding(run: PitRun, s: number, side: number) {
+  return run.active || (s >= -lane.start && s < -lane.split && side > 9) ||
+    (s >= -180 && s < -lane.split && side > 5 && !!(run.requested || run.special))
+}
+
+function boxTarget(run: PitRun, s: number) {
+  if (run.needsBox && s < run.box + 1.6) return run.box
+  // Keep the exit angle continuous after the jack drops.
+  if (run.active && run.stopped && s >= run.box - 1.6 && s < run.box + 18) return run.box
+}
+
+function ceiling(run: PitRun, s: number, traffic: Context, auto: boolean) {
+  if (run.locked) return 0
+  let target = Infinity
+  if (s < -lane.limit && auto) target = brakeTo(-lane.limit - s - 3, run.limit / 3.6 - .4, 21)
+  if (s >= -lane.limit && s < lane.limit && auto) target = run.limit / 3.6
+  if (run.needsBox && s <= run.box + 1.6 && s >= -lane.limit) {
+    const gap = run.box - s - (traffic.blocked ? 8 : 0)
+    target = Math.min(target, brakeTo(gap - .04))
+  }
+  if (s > lane.limit && s < 126 && traffic.traffic) target = Math.min(target, brakeTo(114 - s))
+  return target
+}
+
+// Change velocity only. Rapier still resolves contacts and integrates every metre.
+export function guidePit(run: PitRun, s: number, side: number, yaw: number, speed: number,
+  move: {x:number; z:number; angle:number}, steer: number, dt: number,
+  auto: boolean, manual: boolean, traffic: Context) {
+  const guided = guiding(run,s,side)
+  if (!guided && !manual) return
+  const reversing = move.x*Math.sin(yaw)-move.z*Math.cos(yaw) < 0
+  let v = guided && reversing ? 0 : Math.hypot(move.x, move.z)
+  if (manual || (auto && run.limited)) v = Math.min(v, run.limit / 3.6)
+  if (guided) {
+    const target = ceiling(run, s, traffic, auto)
+    const close = run.needsBox && Math.abs(run.box - s) < 1
+    v = Math.min(v, Math.max(target, speed - 30*dt))
+    if (close && !reversing && !traffic.blocked && Math.abs(side - lane.bay) > 1.25) v = Math.min(2, speed + 4*dt)
+    if (run.locked || Math.cos(move.angle-yaw) < 0) v = 0
+    const bay = boxTarget(run,s)
+    const look = clamp(v*.28, 2, 9)
+    const aim = pathSide(s+look, bay)
+    const adjust = clamp((aim-side)/look, -.48, .48)
+    const heading = yaw + Math.atan(adjust) + steer*(close ? .01 : .085)
+    const error = Math.atan2(Math.sin(heading-move.angle), Math.cos(heading-move.angle))
+    move.angle += clamp(error,-dt*2,dt*2)
+    move.x = Math.sin(heading)*v
+    move.z = -Math.cos(heading)*v
+  } else {
+    const scale = v / Math.max(.001, Math.hypot(move.x,move.z))
+    move.x *= scale
+    move.z *= scale
+  }
+}
+
+type Bot = { d:number; side:number; pace:number; sideVel:number; yawKick:number; finish:number }
+export class PitDriver {
+  run: PitRun
+  strategy: number
+  routing = false
+  constructor(id:string, length:number, laps:number, team:number, index:number) {
+    this.run = new PitRun(id, length, laps, team)
+    this.strategy = laps > 2 || index % 3 === 0 ? 1 + index % Math.max(1,laps-1) : Infinity
+  }
+  tick(car: Bot, me: Traffic, field: Traffic[], dt:number, wet:number, elapsed:number) {
+    const run = this.run
+    const s = station(car.d, run.length)
+    const lap = Math.round(car.d / run.length)
+    if (!this.routing && !car.finish && s < -315 && s >= -345 && lap >= 1) {
+      if (!run.visits && lap < run.laps && (lap === this.strategy || wet > .5))
+        run.request(wet > .35 ? 'wet' : 'soft')
+      this.routing = !!(run.special || run.requested)
+    }
+    const context = this.routing ? surroundings(me, field, run.length) : {}
+    if (!this.routing) {
+      if (!car.finish) run.step(dt,car.d,car.side,car.pace)
+      return false
+    }
+    const bay = boxTarget(run,s)
+    let target = Math.min(55, ceiling(run,s,context,true))
+    if (s > -160 && s < 125) {
+      for (const other of field) {
+        if (other === me) continue
+        const gap = station(other.d - car.d, run.length)
+        if (gap > 0 && gap < 28 && Math.abs(other.side-car.side) < 2.9)
+          target = Math.min(target, brakeTo(gap - 6,other.pace,12))
+      }
+    }
+    car.pace = approach(car.pace, target, dt * (target < car.pace ? 28 : 9))
+    if (run.locked) car.pace = 0
+    if (run.limited) car.pace = Math.min(car.pace, run.limit / 3.6)
+    const distance = car.pace*dt
+    const next = s + distance
+    const goal = next > lane.start ? 7 * clamp((170-next)/32,0,1) : pathSide(next,bay)
+    const prev = car.side
+    car.side = approach(prev, goal, Math.min(10*dt, distance*.38))
+    car.sideVel = (car.side-prev)/dt
+    car.yawKick = Math.atan2(car.sideVel,Math.max(car.pace,1))
+    car.d += distance
+    run.step(dt,car.d,car.side,car.pace,context)
+    if (!car.finish && car.d >= run.laps*run.length)
+      car.finish = elapsed + run.finish()
+    if (next >= 170) this.routing = false
+    return true
+  }
+}

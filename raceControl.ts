@@ -2,8 +2,7 @@ import { clamp, type Circuit } from './race.ts'
 import { qualifyingTimes, RivalField, type Rival } from './rivals.ts'
 
 type Phase = 'idle' | 'qualifying' | 'race' | 'finished'
-type Tyre = 'soft' | 'wet'
-type Pit = 'none' | 'requested' | 'entry' | 'servicing' | 'exit'
+import { PitRun, type Tyre } from './pit.ts'
 type Splits = [number | null, number | null, number | null]
 type Sample = [time: number, distance: number, offset: number, angle: number]
 const empty = (): Splits => [null, null, null]
@@ -66,10 +65,7 @@ export class RaceControl {
   private recording: Sample[] = []
   private replay: Sample[] = []
   private best: number | null = null
-  private pit: Pit = 'none'
-  private remaining = 0
-  private requested: Tyre | null = null
-  private compound: Tyre | 'standard' = 'standard'
+  pits = new PitRun('', 1, 2, 0)
 
   get qualifying() {
     return this.phase === 'qualifying'
@@ -92,13 +88,10 @@ export class RaceControl {
     this.phase = 'idle'
     this.qualify = false
     this.grid = []
-    this.pit = 'none'
-    this.requested = null
-    this.remaining = 0
-    this.compound = 'standard'
+    this.pits = new PitRun('', 1, this.laps, 0)
   }
 
-  begin(course: Circuit, setup: string, wet: number, solo: boolean, fresh: boolean) {
+  begin(course: Circuit, setup: string, wet: number, solo: boolean, fresh: boolean, team = 0) {
     const key = 'neon.ghost.v1.' + course.id + '.' + setup
     if (key !== this.key || fresh || !solo) this.grid = []
     this.phase = solo && (this.qualify || (!fresh && this.qualifying)) ? 'qualifying' : 'race'
@@ -117,10 +110,7 @@ export class RaceControl {
     this.valid = true
     this.previous = [0, 0, 0, course.yaw(0)]
     this.recording = [this.previous]
-    this.pit = 'none'
-    this.requested = null
-    this.remaining = 0
-    this.compound = 'standard'
+    this.pits = new PitRun(course.id, course.length, this.laps, team)
     this.field.reset(Math.floor(Math.random() * 4294967296))
   }
 
@@ -133,65 +123,15 @@ export class RaceControl {
     car.side = gap % 2 ? -3.8 : 3.8
   }
 
-  requestPit(tyre: Tyre) {
-    if (
-      this.phase !== 'race' ||
-      this.lap !== 1 ||
-      this.pit === 'servicing' ||
-      this.compound !== 'standard' ||
-      this.previous[1] > this.length - 20
-    )
-      return false
-    this.requested = tyre
-    this.pit = 'requested'
-    return true
-  }
-
-  cancelPit() {
-    if (this.pit !== 'entry' && this.pit !== 'requested') return
-    this.pit = 'none'
-    this.requested = null
-  }
+  requestPit(tyre: Tyre) { return this.phase === 'race' && this.pits.request(tyre) }
+  cancelPit() { this.pits.request(null) }
 
   resetCar() {
     this.field.overtaking.resetPlayer()
     this.valid = false
     this.recording = []
-    this.pit = 'none'
-    this.requested = null
-    this.remaining = 0
   }
-
-  service(dt: number, distance: number, offset: number, speed: number) {
-    if (this.phase !== 'race') return false
-    const toLine = this.length - distance
-    if (this.requested && this.pit !== 'servicing') {
-      if (toLine < 20) this.cancelPit()
-      else if (toLine <= 150) {
-        this.pit = 'entry'
-        if (offset >= 4 && speed < 5) {
-          this.pit = 'servicing'
-          this.remaining = 3
-        }
-      } else this.pit = 'requested'
-    }
-    if (this.pit === 'exit' && toLine <= 0) this.pit = 'none'
-    if (this.pit !== 'servicing') return false
-    this.remaining -= dt
-    if (this.remaining <= 1e-8) {
-      this.remaining = 0
-      this.compound = this.requested!
-      this.requested = null
-      this.pit = 'exit'
-    }
-    return true
-  }
-
-  grip(wet: number) {
-    if (this.compound === 'wet') return 0.94 + 0.26 * wet
-    if (this.compound === 'soft') return 1.09 - 0.22 * wet
-    return 1
-  }
+  grip(wet: number) { return this.pits.grip(wet) }
 
   private record(sample: Sample) {
     if (!this.valid || this.recording.length >= sampleLimit) return
@@ -207,6 +147,7 @@ export class RaceControl {
   // cannot repeat an already completed split. Return true only on grid release.
   update(t: number, d: number, offset: number, angle: number, penalty: number) {
     if (this.phase !== 'race' && !this.qualifying) return false
+    if (offset > 12) this.valid = false
     const current: Sample = [t, d, offset, angle]
     const prev = this.previous
     this.previous = current
@@ -240,8 +181,6 @@ export class RaceControl {
       this.phase = 'finished'
       return true
     }
-    this.cancelPit()
-    this.pit = 'none'
     if (this.lap >= this.totalLaps) {
       this.previous = end
       this.phase = 'finished'
@@ -283,10 +222,11 @@ export class RaceControl {
       lastSectors: [...this.last],
       ghost,
       gridPosition: this.grid.length === 5 ? this.grid.indexOf(4) + 1 : null,
-      pitState: this.pit,
-      pitSeconds: this.remaining,
-      compound: this.compound,
-      requestedCompound: this.requested,
+      pitState: this.pits.locked ? 'servicing' : this.pits.active ? (this.pits.s >= 76 ? 'exit' : 'entry') :
+        this.pits.requested ? 'requested' : 'none',
+      pitSeconds: this.pits.remaining,
+      compound: this.pits.compound,
+      requestedCompound: this.pits.requested,
     }
   }
 }

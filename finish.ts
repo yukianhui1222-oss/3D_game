@@ -1,3 +1,4 @@
+import { pathSide, pitLimit } from './pit-rules.ts'
 import { MathUtils, type PerspectiveCamera } from 'three'
 import { clamp, type Circuit } from './race.ts'
 import { gripFactor } from './weather.ts'
@@ -33,12 +34,14 @@ export class CooldownLap {
   view: number
   private shotStart = 0
   private offset: number
+  private startD: number
   private yawError: number
 
   constructor(course: Circuit, d: number, side: number, speed: number, angle: number, cinematic: boolean) {
     this.course = course
     this.distance = d
     this.offset = this.side = side
+    this.startD = d
     this.speed = speed
     this.heading = angle
     const error = angle - course.yaw(d)
@@ -69,9 +72,13 @@ export class CooldownLap {
     const seconds = dt * rate
     const target = Math.min(34, this.course.pace(this.distance, 0) * 0.84) * Math.sqrt(gripFactor(wet))
     this.speed += clamp(target - this.speed, -18 * seconds, 6 * seconds)
+    const fromPit = this.offset > 12 && this.distance - this.startD < 170
+    if (fromPit && this.distance - this.startD < 76) this.speed = Math.min(this.speed, pitLimit(this.course.id)/3.6)
     this.distance += this.speed * seconds
     const blend = MathUtils.smoothstep(this.age, 0, 3.2)
-    this.side = this.offset * (1 - blend)
+    const s = this.distance - this.startD
+    this.side = fromPit ? (pathSide(s) + (this.offset - 17) * (1-MathUtils.smoothstep(s,0,19))) *
+      (1-MathUtils.smoothstep(s,138,170)) : this.offset * (1 - blend)
     const yaw = this.course.yaw(this.distance)
     this.heading = yaw + this.yawError * (1 - MathUtils.smoothstep(this.age, 0, 1.25))
     return seconds

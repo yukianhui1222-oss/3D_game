@@ -149,9 +149,19 @@ Click the current weather beside the handling preset in the garage. Select **Dyn
 
 The HUD reports the current sky and road state in changing or adverse weather. Pavement takes time to get wet and dry out. Wet tyres have less lateral grip and braking force. Rivals and the racing line adjust to match. Wetness is shared across the course. Puddles use local planar reflections updated every other frame. Headlights come on in darkness and low visibility. Weather sounds include wind, rainfall and thunder after lightning.
 
+## Pit lane
+
+Choose **PIT SOFT** or **PIT WET** before the final lap. Slow down and move to the right side of the straight about 180 m before the line. Follow the cyan arrows through the gap. Keep applying throttle to drive along the lane. The guide brakes to a stop at your team board, holds the car through any time penalty and tyre change, then releases it when the lane is clear. Without a request you can drive straight through. Reset only straightens the car inside the lane.
+
+The HUD button cycles automatic, manual off and manual on. **B** engages manual limiting and toggles it on subsequent presses. Rebind it in Controls. Speed is checked at the entry stripe before automatic limiting. Limits are 80 km/h by default, 60 at Monaco, Zandvoort, Singapore and Bay City. All 25 lanes follow the game's start straight and share an approximate layout.
+
+[2026 FIA sporting regulations, Section B](https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_06_-_2026-04-28.pdf#page=15) inform the penalty types. Game settings live in `pit-rules.ts`. Entry excesses over 0, 5, 15 and 30 km/h trigger 5 seconds, 10 seconds, a drive-through or a 10-second stop-and-go respectively. Ordinary time penalties precede tyre service or count at the finish. Mandatory passes exclude service. Enter before a third crossing of the timing line. Unserved mandatory penalties issued in the last three laps convert to 20 or 30 seconds at the flag. Earlier unserved mandatory penalties cause disqualification.
+
+Run `npm run server` with Node 22.18+ for multiplayer. The server validates the route, box occupancy, stationary time, penalties and finish. A dropped connection reserves the slot for 25 seconds. Reconnecting to the running race restores the last confirmed position and remaining service. Leaving deliberately forfeits the slot.
+
 ## Circuit scenery
 
-The venues use original procedural models, with approximate placement and proportions for the widened road. The pit lanes, stands and buildings are scenery. Five pairs of start lights follow the existing three-second countdown.
+The venues use original procedural models, with approximate placement and proportions for the widened road. The stands and buildings are scenery. The right-hand pit lane is driveable in circuit races. Five pairs of start lights follow the existing three-second countdown.
 
 - [Monza](https://www.formula1.com/en/latest/article/engines-espresso-and-tifosi-passion-the-ultimate-fan-guide-to-monza.1rkB3TtIgupczEs1naB0C8) features a projecting podium, parkland and a crossing beneath the historic oval.
 - [Silverstone](https://www.hilton.com/en-gb/hotels/bhxssgi-hilton-garden-inn-silverstone/) pairs the Wing with a hotel and footbridge on Hamilton Straight.

@@ -557,6 +557,25 @@ kbd {
 }
 #f1PitBar button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 32%, transparent) }
 #f1PitState { color: var(--aqua); order: -1 }
+#f1PitBar button { min-width: 0; font-size: .86em; letter-spacing: .015em }
+#pitLimiter[aria-pressed="true"] { --accent: var(--aqua) }
+#pitSpeed, #pitStage, #pitFine, #pitNotice {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  line-height: 1.17;
+}
+#pitSpeed, #pitNotice { color: var(--aqua) }
+#pitFine, #pitNotice.danger { color: #ffcf64 }
+#pitStage {
+  font-family: var(--display);
+  font-size: .87em;
+  padding-top: .46em;
+  border-top: 1px solid var(--trim);
+}
+#f1Hud.inPit { background: rgb(5 15 28 / 78%) }
+@media (max-height: 560px) {
+  #f1Hud.inPit .f1Sectors, #f1Hud.inPit #f1Aero { display: none }
+}
 #f1Aero {
   order: 1;
   border-top: 1px solid var(--trim);

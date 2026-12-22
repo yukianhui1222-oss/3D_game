@@ -216,11 +216,6 @@ export function venue(course: Circuit, group: T.Group, box: Box, random: () => n
     block(25.8, 7, z, 0.3, 0.14, 10, snow)
     block(35, 10.35, z, 22, 0.65, 10, snow)
     block(23.94, 10.35, z, 0.13, 0.49, 10, accent)
-    if (i % 3 === 0) {
-      block(15.2, 1.1, z, 2, 2.3, 6.8, ink)
-      block(15.2, 2.6, z, 2.85, 0.22, 7.1, 0xb3bcc4)
-      for (let k = -1; k <= 1; k++) block(14.13, 1.56, z + 2 * k, 0.12, 0.74, 1.45, 0x517693)
-    }
     if (gulf && i % 2 === 0) tent(35, 10.8, z, 11, 10)
     if (!gulf && !silver && i % 4 === 0) flags(26, 10.6, z)
     if (spa) {

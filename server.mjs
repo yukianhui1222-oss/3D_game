@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { circuits } from './race.ts'
+import { PitAuthority } from './pit-authority.ts'
 import { WebSocketServer } from 'ws'
 
 const PORT = Number(process.env.PORT || 5185)
@@ -26,6 +29,18 @@ function broadcast(room, msg, exceptId = '') {
   }
 }
 
+function syncPit(room,player,correct=false) {
+  const a = player.race
+  const data = { type:'pitSync', id:player.id, traffic:a.traffic, pit:a.run }
+  if (correct) send(player.ws,{ ...data, correction:a.frame })
+  else send(player.ws,data)
+  broadcast(room,data,player.id)
+}
+function results(room,player) {
+  const a = player.race
+  const place = 1 + room.players.filter(p => p !== player && p.finish && p.finish < player.finish).length
+  broadcast(room,{type:'finish',id:player.id,time:player.finish,added:a.run.addition,place,dsq:a.run.dsq})
+}
 function roomSnapshot(room) {
   return {
     type: 'room',
@@ -81,6 +96,24 @@ wss.on('connection', (ws) => {
       return
     }
 
+    if (!msg || typeof msg !== 'object') return
+    if (msg.type === 'resume' && !ws.roomCode) {
+      const room = rooms.get(msg.code)
+      const p = room?.players.find(p=>p.resumeKey && p.resumeKey === msg.key)
+      if (!room?.started || !p?.grace) return send(ws,{type:'expired'})
+      clearTimeout(p.grace)
+      p.grace = null
+      p.ws.roomCode = null
+      p.ws = ws
+      ws.roomCode = room.code
+      ws.playerId = p.id
+      p.race.resume(performance.now())
+      send(ws,{...roomSnapshot(room),type:'resumed',id:p.id})
+      syncPit(room,p,true)
+      for (const other of room.players) if (other!==p) syncPit(room,other)
+      if (p.finish || p.race.run.dsq) results(room,p)
+      return
+    }
     if (msg.type === 'create') {
       removePlayer(ws)
       const code = makeCode()
@@ -104,7 +137,8 @@ wss.on('connection', (ws) => {
       }
       rooms.set(code, room)
       ws.roomCode = code
-      send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id })
+      player.resumeKey = randomUUID()
+      send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id, key:player.resumeKey })
       return
     }
 
@@ -132,7 +166,8 @@ wss.on('connection', (ws) => {
       }
       room.players.push(player)
       ws.roomCode = code
-      send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id })
+      player.resumeKey = randomUUID()
+      send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id, key:player.resumeKey })
       broadcast(room, roomSnapshot(room), player.id)
       return
     }
@@ -158,22 +193,29 @@ wss.on('connection', (ws) => {
       return
     }
 
-    if (msg.type === 'start' && room.hostId === player.id) {
+    if (msg.type === 'start' && !room.started && room.hostId === player.id) {
       const allReady = room.players.every((p) => p.ready || p.id === room.hostId)
       if (!allReady) return send(ws, { type: 'error', message: 'Waiting for all players to be ready' })
+      if (!Number.isInteger(room.track) || !circuits[room.track]) return
+      room.laps = Math.min(20,Math.max(1,Math.round(Number(msg.laps)||2)))
       room.started = true
-      for (const p of room.players) p.finish = 0
+      const green = performance.now()+6000
+      for (const p of room.players) {
+        p.finish = 0
+        p.race = new PitAuthority(circuits[room.track],room.laps,p.carId,p.slot,green)
+      }
       broadcast(room, {
         type: 'start',
         track: room.track,
         weather: room.weather,
-        startAt: Date.now() + 800,
+        startAt: Date.now() + 6000, laps:room.laps,
         players: roomSnapshot(room).players,
       })
       return
     }
 
     if (msg.type === 'lobby' && room.hostId === player.id) {
+      if (room.players.some(p=>!p.finish && !p.race?.run.dsq)) return
       room.started = false
       for (const p of room.players) {
         p.finish = 0
@@ -183,31 +225,32 @@ wss.on('connection', (ws) => {
       return
     }
 
-    if (msg.type === 'state') {
-      broadcast(
-        room,
-        {
-          type: 'state',
-          id: player.id,
-          x: msg.x,
-          y: msg.y,
-          z: msg.z,
-          yaw: msg.yaw,
-          speed: msg.speed,
-          steer: msg.steer,
-          boost: !!msg.boost,
-          brake: !!msg.brake,
-          d: msg.d,
-        },
-        player.id,
-      )
+    const race = room.started && player.race
+    if (race && !player.finish && !race.run.dsq && msg.type === 'pit') {
+      if (['soft','wet',null].includes(msg.tyre)) race.run.request(msg.tyre)
+      syncPit(room,player)
       return
     }
-
-    if (msg.type === 'finish') {
-      player.finish = Number(msg.time) || 0
-      broadcast(room, { type: 'finish', id: player.id, time: player.finish })
-      broadcast(room, roomSnapshot(room))
+    if (race && !player.finish && !race.run.dsq && msg.type === 'state') {
+      const now = performance.now()
+      const stage = race.run.stage, count = race.run.penalties.length, limited = race.run.limited
+      const others = room.players.filter(p=>p!==player && !p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
+      if (!race.accept(msg,now,others)) {
+        syncPit(room,player,true)
+        return
+      }
+      const d = race.run.lastD
+      broadcast(room,{type:'state',id:player.id,...race.frame,d,y:race.course.profile.height(d)},player.id)
+      if (stage!==race.run.stage || count!==race.run.penalties.length || limited!==race.run.limited ||
+          !player.syncAt || now-player.syncAt >= (race.run.active ? 95 : 500) || race.run.dsq || race.finished) {
+        player.syncAt = now
+        syncPit(room,player)
+      }
+      if (race.finished || race.run.dsq) {
+        player.finish = race.run.dsq ? 0 : race.finished
+        results(room,player)
+        broadcast(room,roomSnapshot(room))
+      }
       return
     }
 
@@ -216,7 +259,12 @@ wss.on('connection', (ws) => {
     }
   })
 
-  ws.on('close', () => removePlayer(ws))
+  ws.on('close', () => {
+    const room = rooms.get(ws.roomCode)
+    const p = room?.players.find(p => p.ws===ws)
+    if (!room?.started || !p) return removePlayer(ws)
+    p.grace = setTimeout(()=>removePlayer(ws),25000)
+  })
 })
 
 console.log(`Neon Rush multiplayer server listening on ws://0.0.0.0:${PORT}`)

@@ -1,0 +1,225 @@
+import { boxAt, lane, labels, pitLimit, rules, station, type Sanction } from './pit-rules.ts'
+
+export type Tyre = 'soft' | 'wet'
+export type PitStage = 'RACING' | 'PIT_ENTRY' | 'PIT_LIMITED' | 'APPROACHING_BOX' | 'STOPPED'
+  | 'PENALTY_WAIT' | 'PIT_SERVICE' | 'RELEASE' | 'PIT_EXIT'
+export type Penalty = { id: number; kind: Sanction; lap: number; late: boolean; served: boolean }
+export type Traffic = { d: number; side: number; pace: number; team: number; held: boolean }
+export type Context = { blocked?: boolean; unsafe?: boolean; traffic?: boolean }
+export function surroundings(me: Traffic, field: Traffic[], length: number): Context {
+  let blocked = false, unsafe = false, traffic = false
+  for (const other of field) {
+    if (other === me) continue
+    const gap = station(other.d - me.d, length)
+    const inBox = other.side > 19.4 && Math.abs(station(other.d, length) - boxAt(me.team)) < 4
+    if (inBox && (other.held || gap > 0)) blocked = true
+    if (other.side > 12 && other.side < 19.6 && gap > -Math.max(7, other.pace * .9) && gap < 6) unsafe = true
+    if (gap > -Math.max(6, other.pace * .6) && gap < 6 && other.side > 4 && other.side < 11) traffic = true
+  }
+  return { blocked, unsafe, traffic }
+}
+const mandatory = (p: Penalty) => p.kind === 'drive' || p.kind === 'stop'
+export class PitRun {
+  length: number
+  laps: number
+  team: number
+  limit: number
+  stage: PitStage = 'RACING'
+  compound: Tyre | 'standard' = 'standard'
+  requested: Tyre | null = null
+  penalties: Penalty[] = []
+  dsq = false
+  remaining = 0
+  stopped = 0
+  serviceTime = 0
+  visits = 0
+  warning = ''
+  note = ''
+  noteTime = 0
+  lastD = 0
+  lastSide = 0
+  highLap = 1
+  limited = false
+  private visitId = 0
+  private waitId = 0
+  private invalid = false
+  private over = false
+  private lineFault = false
+  private released = false
+  private servedHere = false
+  private startStop = 0
+  private previousSpeed = 0
+  constructor(id: string, length: number, laps: number, team: number) {
+    this.length = length
+    this.laps = laps
+    this.team = team
+    this.limit = pitLimit(id)
+  }
+  get box() { return boxAt(this.team) }
+  get active() { return this.stage !== 'RACING' }
+  get locked() { return ['STOPPED','PENALTY_WAIT','PIT_SERVICE','RELEASE'].includes(this.stage) }
+  get pending() { return this.penalties.filter(p => !p.served) }
+  get special() { return this.pending.find(mandatory) }
+  get due() { return this.penalties.find(p => p.id === this.visitId && !p.served) }
+  get needsBox() { return this.due?.kind === 'stop' || (!this.due && !!this.requested && !this.servedHere) }
+  get addition() { return this.pending.reduce((t, p) => t + rules.seconds[p.kind], 0) }
+  get s() { return station(this.lastD, this.length) }
+  get gap() { return this.box - this.s }
+  get stoppedAtBox() { return Math.abs(this.gap) <= 1.6 && Math.abs(this.lastSide - lane.bay) <= 1.35 }
+  get canChoose() { return !this.locked && !this.released && !this.servedHere && !this.special && (!this.active || this.gap > -1.6) }
+  request(tyre: Tyre | null) {
+    if (tyre && !this.canChoose) return false
+    if (this.locked) return false
+    this.requested = tyre
+    return true
+  }
+  notify(msg: string) { this.note = msg; this.noteTime = 3.5 }
+  give(kind: Sanction, reason: string) {
+    this.penalties.push({ id: this.penalties.length + 1, kind, lap: this.highLap,
+      late: this.laps - this.highLap < rules.lateLaps, served: false })
+    this.notify(reason + ' · ' + labels[kind])
+  }
+  violation(reason: string) {
+    if (!this.lineFault) this.give(rules.illegal, reason)
+    this.lineFault = true
+    this.invalid = true
+  }
+  get mustDisqualify() {
+    return rules.disqualify && this.pending.some(p => mandatory(p) && !p.late)
+  }
+  finish() {
+    if (this.mustDisqualify) this.dsq = true
+    return this.addition
+  }
+  grip(wet: number) {
+    return this.compound === 'wet' ? .94 + .26 * wet : this.compound === 'soft' ? 1.09 - .22 * wet : 1
+  }
+  private nextTask() {
+    const wait = this.due?.kind === 'stop' ? this.due : this.pending.find(p => !mandatory(p))
+    if (wait && !this.servedHere) {
+      this.waitId = wait.id
+      this.remaining = wait.kind === 'stop' ? rules.stopGo : rules.seconds[wait.kind]
+      this.stage = 'PENALTY_WAIT'
+    } else if (this.requested && !this.servedHere) {
+      this.stage = 'PIT_SERVICE'
+      this.serviceTime = rules[this.requested] + rules.variance * ((this.team * 13 + this.visits * 7) % 11) / 10
+      this.remaining = this.serviceTime
+    } else this.stage = 'RELEASE'
+  }
+  // Validate a swept interval. A visit is committed only at the nose of the divider.
+  legal(d: number, side: number) {
+    const s = station(d, this.length)
+    const delta = d - this.lastD
+    if (this.active && delta < -.001) return false
+    if (Math.abs(s) <= lane.split && side > lane.divider && !this.active)
+      return s - delta < -lane.split && s - delta >= -lane.start && this.lastSide >= 10
+    if (Math.abs(s) <= lane.split && (side > lane.divider) !== this.active) return false
+    if (!this.active && s > lane.split && s < lane.start && side > 11) return false
+    if (this.active && s < lane.start && s > lane.split && side < 8 && s < 114) return false
+    return true
+  }
+  step(dt: number, d: number, side: number, speed: number, traffic: Context = {}) {
+    const prev = this.lastD, oldSide = this.lastSide, prevSpeed = this.previousSpeed
+    const s = station(d, this.length), last = prev - (d - s)
+    this.warning = ''
+    this.noteTime = Math.max(0, this.noteTime - dt)
+    if (!this.noteTime) this.note = ''
+    this.lastD = d
+    this.lastSide = side
+    this.previousSpeed = speed
+    if (last < -lane.split && s >= -lane.split && s <= lane.split && side > lane.divider) {
+      this.stage = 'PIT_ENTRY'
+      this.visits++
+      this.invalid = this.over = this.released = this.servedHere = false
+      this.stopped = this.serviceTime = this.remaining = 0
+      this.visitId = this.special?.id ?? 0
+      if (this.visitId) this.requested = null
+      if (last < -lane.start || oldSide < 10) this.violation('ILLEGAL ENTRY')
+    }
+    if (Math.abs(s) > lane.start) this.lineFault = false
+    this.highLap = Math.max(this.highLap, Math.floor(d / this.length) + 1)
+    if (rules.disqualify && this.pending.some(p => mandatory(p) && !p.late &&
+      p.id !== this.visitId && this.highLap - p.lap > rules.crossings)) this.dsq = true
+    if (!this.active) return
+    if (d < prev - .15) this.violation('NO REVERSING')
+    if (s >= lane.start || (s >= 114 && side < 9)) {
+      if (this.due?.kind === 'stop' && !this.servedHere) this.invalid = true
+      if (this.due && this.invalid) this.give(rules.invalid, 'INVALID PENALTY PASS')
+      if (this.due && !this.invalid && (this.due.kind === 'drive' || this.servedHere)) {
+        this.due.served = true
+        this.notify('PENALTY SERVED')
+      }
+      this.stage = 'RACING'
+      this.visitId = 0
+      this.requested = null
+      this.limited = this.released = this.servedHere = false
+      return
+    }
+    this.limited = s >= -lane.limit && s < lane.limit
+    if (!this.limited) {
+      if (s >= lane.limit) this.stage = 'PIT_EXIT'
+      if (traffic.traffic && s > 80) this.warning = 'TRAFFIC · HOLD RIGHT'
+      return
+    }
+    const entering = last < -lane.limit
+    const fraction = entering ? (-lane.limit - last) / (s - last) : 1
+    const excess = Math.max(speed, prevSpeed + (speed - prevSpeed) * fraction) * 3.6 - this.limit
+    if (!this.over && excess > .01) {
+      this.over = true
+      this.invalid = true
+      this.give(rules.speeding.find(([above]) => excess > above)?.[1] ?? 'five', 'PIT SPEEDING')
+    }
+    if (this.due?.kind === 'drive') {
+      this.stage = 'PIT_LIMITED'
+      if (speed < .15 && !traffic.blocked) this.invalid = true
+      if (this.invalid) this.warning = 'INVALID DRIVE-THROUGH'
+      return
+    }
+    if (this.locked) {
+      if (!this.stoppedAtBox || speed > .12 || Math.abs(d - this.startStop) > .14) {
+        this.stage = 'APPROACHING_BOX'
+        this.stopped = this.remaining = 0
+        this.give(rules.invalid, 'STOP INTERRUPTED')
+        return
+      }
+      this.stopped += dt
+      if (this.stage === 'STOPPED') this.nextTask()
+      if (this.stage === 'PENALTY_WAIT' || this.stage === 'PIT_SERVICE') {
+        this.remaining = Math.max(0, this.remaining - dt)
+        if (this.remaining > 1e-7) return
+        this.remaining = 0
+        if (this.stage === 'PENALTY_WAIT') {
+          const fine = this.penalties[this.waitId - 1]
+          if (fine.kind === 'stop') this.servedHere = true
+          else fine.served = true
+          this.nextTask()
+          return
+        }
+        this.compound = this.requested!
+        this.requested = null
+        this.servedHere = true
+        this.stage = 'RELEASE'
+      }
+      if (this.stage === 'RELEASE') {
+        if (traffic.unsafe) { this.warning = 'UNSAFE RELEASE · HOLD'; return }
+        this.released = true
+        this.stage = 'PIT_LIMITED'
+        this.notify('PIT RELEASED')
+      }
+      return
+    }
+    this.stage = 'PIT_LIMITED'
+    if (this.released && oldSide >= 19.4 && side < 19.4) {
+      if (traffic.unsafe) this.give(rules.unsafe, 'UNSAFE RELEASE')
+      this.released = false
+    }
+    if (!this.needsBox) return
+    if (this.gap < -1.6) { this.warning = 'BOX MISSED · CONTINUE'; return }
+    if (this.gap <= 45) this.stage = 'APPROACHING_BOX'
+    if (traffic.blocked) { this.warning = 'BOX OCCUPIED'; return }
+    if (this.stoppedAtBox && speed <= .08) {
+      this.startStop = d
+      this.stage = 'STOPPED'
+    } else if (speed < .2 && side > 19.4) this.warning = 'WRONG BOX'
+  }
+}

@@ -1,3 +1,5 @@
+import { buildPitLane } from './pit-scene.ts'
+import { lane, opening, station } from './pit-rules.ts'
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import { scenery } from './scenery.ts'
@@ -393,6 +395,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         const a = sections[i],
           b = sections[(i + 1) % count],
           d = (i * length) / count
+        if (s === 1 && opening(station(d, length))) continue
         let wall = 0xb0b6b8
         if (Math.abs(course.delta(d, 0)) < 180) wall = 0xd5d4cb
         else if (location) wall = location.wall[Math.floor(d / 12) % location.wall.length]
@@ -496,6 +499,14 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         const p = point(d, s * offset)
         p.y += h
         return p
+      }
+      if (s === 1 && Math.abs(station(d, length)) <= lane.start) {
+        if (!opening(station(d, length))) {
+          const p = at(lane.divider, .42)
+          wallPositions.push({ p, groups: course.collisionGroups(d, true) })
+          if (bay) box(p, .65, .84, length / count * 1.34, 0x18132d, ang)
+        }
+        continue
       }
       const marker = markers.get(course.boards.get(i) ?? 0)
       if (marker) {
@@ -635,6 +646,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       void c
     }
   }
+  const pitSignal = buildPitLane(course, track, box, canvas, wallPositions)
   flush(track)
   const drops: number[] = []
   for (let i = 0; i < 2000; i++) {
@@ -735,7 +747,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
       }
       for (const texture of textures) texture.dispose()
     },
-    wallPositions,
+    wallPositions, pitSignal,
     buildings,
     environment,
     openCity: (open: boolean) => {

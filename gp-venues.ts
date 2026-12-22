@@ -225,12 +225,6 @@ export function buildGrandPrix(...[course, group, box, random, canvas]: Paramete
     part(34, 10, z, 22, 0.7, 10, white)
     part(22.95, 10, z, 0.15, 0.56, 10, accent)
     if (i % 3 === 0) {
-      part(14.9, 1.15, z, 2.1, 2.3, 6, dark)
-      part(14.9, 2.5, z, 2.7, 0.2, 6.4, team)
-      for (let j = -1; j <= 1; j++) {
-        part(13.8, 1.5, z + 1.9 * j, 0.12, 0.8, 1.6, 0x5b919a)
-        part(20, 0.05, z + 2.8 * j, 4, 0.03, 0.14, team)
-      }
       part(29, 13, z, 0.1, 6, 0.1, steel)
       part(29, 15.1, z + 1.42, 0.09, 1.6, 2.8, style.wall[0])
       part(29, 15.1, z + 1.42, 0.12, 0.48, 2.8, style.wall[1])

@@ -67,6 +67,7 @@ export class RivalField {
     scale: number,
     accelerating = false,
     totalLaps = 2,
+    pitControlled: boolean[] = [],
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
@@ -170,6 +171,7 @@ export class RivalField {
       const car = rivals[i],
         move = next[i]
       for (let j = i + 1; j < traffic.length; j++) {
+        if (pitControlled[i] || pitControlled[j]) continue
         const other = traffic[j],
           future = next[j] ?? other
         const gap = course.delta(other.d, car.d)
@@ -187,6 +189,7 @@ export class RivalField {
       }
     }
     rivals.forEach((car, i) => {
+      if (pitControlled[i]) return
       Object.assign(car, next[i])
       car.d += car.pace * dt
       if (!car.finish && car.d >= course.length * totalLaps)

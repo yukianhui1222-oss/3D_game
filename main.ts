@@ -40,6 +40,10 @@ import { circuits, clamp, Progress, tunes, modes } from './race.ts'
 import { Handling } from './handling.ts'
 import { TrackLimits } from './track-limits.ts'
 import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
+import { PitDriver, guidePit, guiding } from './pit-drive.ts'
+import { teamIndex, insideRoad, station, lane } from './pit-rules.ts'
+import { surroundings, type Traffic } from './pit.ts'
+import { pitHUD } from './pit-hud.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
 import {
@@ -376,20 +380,41 @@ async function init() {
   )
   for (const model of cars) if (model) scene.add(model.group)
   const qualiCheck = $('qualiCheck') as HTMLInputElement
+  let pitDrivers: PitDriver[] = []
+  let pitCars: (typeof rivals[number] | typeof extraBots[number])[] = []
+  let autoLimit = get('manualPit') !== 1, manualLimit = false
+  function aiTyre(i:number) {
+    const tyre = pitDrivers[i]?.run.compound
+    return tyre === 'soft' ? 'S' : tyre === 'wet' ? 'W' : 'M'
+  }
+  function toggleLimiter() {
+    if (mode !== 0) return
+    if (autoLimit) {
+      autoLimit = false
+      manualLimit = raceControl.pits.limited
+    } else if (!manualLimit) manualLimit = true
+    else { manualLimit = false; autoLimit = true }
+    set('manualPit', Number(!autoLimit))
+    message(autoLimit ? 'PIT · AUTO' : manualLimit ? 'PIT · MANUAL ON' : 'PIT · MANUAL OFF')
+  }
+  $('pitLimiter').onclick = toggleLimiter
   $('pitSoft').onclick = () => {
     if (raceControl.requestPit('soft')) {
+      if (onlineRace) net.requestPit('soft')
       message(lang === 'zh' ? '进站换软胎' : 'BOX FOR SOFT TYRES')
       radioSpeak('pitSoft', lang, sound, audio, 1500)
     }
   }
   $('pitWet').onclick = () => {
     if (raceControl.requestPit('wet')) {
+      if (onlineRace) net.requestPit('wet')
       message(lang === 'zh' ? '进站换雨胎' : 'BOX FOR WET TYRES')
       radioSpeak('pitWet', lang, sound, audio, 1500)
     }
   }
   $('pitCancel').onclick = () => {
     raceControl.cancelPit()
+    if (onlineRace) net.requestPit(null)
     message(lang === 'zh' ? '已取消进站' : 'PIT CANCELLED')
     radioSpeak('pitCancel', lang, sound, audio, 1500)
   }
@@ -591,7 +616,32 @@ async function init() {
       )
       .join('')
   }
+  let savedLaps = 2
   const net = createNet({
+    onPit: (run,correction) => {
+      if (!onlineRace || (state !== 'drive' && state !== 'paused')) return
+      const local = raceControl.pits
+      // Ignore a pre-entry snapshot still in flight, unless it is a correction.
+      if (!correction && local.active && !run.visits && !run.dsq) return
+      if (correction || run.stage === 'STOPPED' || run.dsq || local.locked || run.lastD >= progress.distance-.15) {
+        Object.assign(local,run)
+      } else {
+        local.penalties = run.penalties
+        local.compound = run.compound
+        local.requested = run.requested
+        local.remaining = run.remaining
+      }
+      if (correction) {
+        body.setTranslation({x:correction.x,y:0,z:correction.z},true)
+        body.setLinvel({x:0,y:0,z:0},true)
+        progress.distance = run.lastD
+        progress.high = Math.min(progress.high,run.lastD)
+        angle = correction.yaw
+        handling.reset()
+      }
+      if (run.dsq) disqualified()
+    },
+    onExpired: () => { if (onlineRace) dialog('DISCONNECTED','Room expired',true) },
     onStatus: (ok) => {
       text('netStatus', ok ? 'Server connected' : 'Offline · Run npm run server')
       $('netStatus').classList.toggle('on', ok)
@@ -602,6 +652,9 @@ async function init() {
     },
     onStart: async (payload) => {
       onlineDialog.close()
+      savedLaps = lapCount
+      lapCount = payload.laps
+      syncLapConfig()
       onlineRace = true
       mode = 0
       choice = payload.track
@@ -622,8 +675,7 @@ async function init() {
     text('onlineError', '')
     net.connect()
     if (net.room()?.started) {
-      if (net.room()?.hostId === net.selfId()) net.backToLobby()
-      else net.leave()
+      net.leave()
     }
     onlineDialog.showModal()
   }
@@ -643,7 +695,7 @@ async function init() {
   }
   $('lobbyStart').onclick = () => {
     net.setReady(true, driverName(), fleet[selected].id, garagePaint[selected])
-    net.startRace()
+    net.startRace(lapCount)
   }
   $('lobbyLeave').onclick = () => net.leave()
   $('copyCode').onclick = () => {
@@ -1625,6 +1677,7 @@ async function init() {
   function applyMenu() {
     clearRadio()
     raceControl.clear()
+    if (onlineRace) { net.leave(); lapCount = savedLaps; syncLapConfig() }
     onlineRace = false
     leaveResults()
     loadCourse()
@@ -1801,6 +1854,14 @@ async function init() {
   }
   function reset() {
     if (clock < 0 || state !== 'drive') return
+    if (raceControl.pits.active || onlineRace) {
+      if (!raceControl.pits.locked) {
+        angle = course.yaw(progress.distance)
+        body.setLinvel({x:0,y:0,z:0},true)
+        handling.reset()
+      }
+      return
+    }
     engineer.reset()
     run.reset++
     if (mode === 0) {
@@ -1873,12 +1934,14 @@ async function init() {
     boost = false
     warning = ''
     place(0)
-    if (mode === 0 && !onlineRace) {
+    manualLimit = false
+    if (mode === 0) {
       const setup = [fleet[selected].id, tune, ...kit().fitted, weather].join('.')
-      raceControl.begin(course, setup, sky.wet, !event, preview)
+      raceControl.begin(course, setup, sky.wet, !event && !onlineRace, preview, teamIndex(fleet[selected].id))
     } else raceControl.clear()
     if (onlineRace) {
       const gridD = -4 * onlineSlot
+      progress.distance = raceControl.pits.lastD = gridD
       const gridSide = onlineSlot % 2 ? -3.8 : 3.8
       const gp = course.point(gridD, gridSide)
       body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
@@ -1994,6 +2057,12 @@ async function init() {
         pose(vis.group, heading, heading, course.laneGrade(eb.d, eb.side))
       })
     }
+    pitCars = [...rivals,...extraBots]
+    pitDrivers = mode === 0 && !onlineRace && !raceControl.qualifying ?
+      pitCars.slice(0,aiCount).map((b,i) => {
+        const team = Object.keys(f1TeamMeta).findIndex(name=>name===b.model.group.name || name.endsWith(b.model.group.name) && !!b.model.group.name)
+        return new PitDriver(course.id,course.length,lapCount,team < 0 ? i%11 : team,i)
+      }) : []
     if (preview && films) beginFilm('grid')
     else drive()
   }
@@ -2032,7 +2101,7 @@ async function init() {
       results.push('Traps  ' + traps().filter(Boolean).length + '/' + (event?.[4] ?? route.length))
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
     text('detail', [msg, results.join('  ·  ')].filter(Boolean).join('\n'))
-    const showBoard = end && mode === 0 && !onlineRace
+    const showBoard = end && mode === 0 && !onlineRace && !raceControl.pits.dsq
     $('overlay').classList.toggle('hasBoard', showBoard)
     show('finishTeam', showBoard)
     show('finishMetrics', showBoard)
@@ -2052,7 +2121,6 @@ async function init() {
       const pTagRaw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
       const pCode = pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
       const pTyre = fSnap.compound === 'soft' ? 'S' : fSnap.compound === 'wet' ? 'W' : 'M'
-      const aiComps = ['S', 'M', 'S', 'H', 'M', 'S', 'H', 'M']
       const board: { code: string; color: string; d: number; tyre: string; you: boolean }[] = [
         { code: pCode, color: pMeta.color, d: progress.distance, tyre: pTyre, you: true },
       ]
@@ -2061,7 +2129,7 @@ async function init() {
           code: rivalMeta[i].code,
           color: rivalMeta[i].color,
           d: bots[i].d,
-          tyre: sky.wet > 0.35 ? 'W' : aiComps[i % aiComps.length],
+          tyre: aiTyre(i),
           you: false,
         })
       }
@@ -2071,7 +2139,7 @@ async function init() {
             code: rivalMeta[4 + k].code,
             color: rivalMeta[4 + k].color,
             d: eb.d,
-            tyre: sky.wet > 0.35 ? 'W' : aiComps[(4 + k) % aiComps.length],
+            tyre: aiTyre(4+k),
             you: false,
           })
       })
@@ -2112,7 +2180,7 @@ async function init() {
         })
         .join('')
     }
-    text('again', end ? (lang === 'zh' ? '再来一局' : 'RACE AGAIN') : lang === 'zh' ? '继续比赛' : 'RESUME')
+    text('again', end && onlineRace ? (lang === 'zh' ? '返回主页' : 'HOME') : end ? (lang === 'zh' ? '再来一局' : 'RACE AGAIN') : lang === 'zh' ? '继续比赛' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('backTour', !!event)
     show('receipt', !!event)
@@ -2129,7 +2197,7 @@ async function init() {
         metres: miles,
         escaped: mode === 2 && elapsed >= 60 && caught < 5,
       })
-      const award = end ? settle(profile, round, run) : undefined
+      const award = end && !raceControl.pits.dsq ? settle(profile, round, run) : undefined
       const tasks = goals(event, run)
       if (award) {
         hub.save()
@@ -2165,7 +2233,7 @@ async function init() {
           ' resets'
       }
     }
-    show('reset', !end)
+    show('reset', !end && !onlineRace)
     show('pauseKeys', !end)
     $('again').focus({ preventScroll: true })
   }
@@ -2202,8 +2270,8 @@ async function init() {
   $('map').onclick = () => {
     if (inCity()) pause()
   }
-  $('reset').onclick = () => start()
-  $('again').onclick = () => (state === 'paused' ? resume() : start())
+  $('reset').onclick = () => { if (!onlineRace) start() }
+  $('again').onclick = () => (state === 'paused' ? resume() : onlineRace ? menu() : start())
   addEventListener('keydown', (e) => {
     if (
       state === 'finished' &&
@@ -2231,6 +2299,10 @@ async function init() {
       else pause()
     } else if (action === 'camera') switchCamera()
     else if (action === 'reset') reset()
+    else if (action === 'limiter') {
+      if (autoLimit) { autoLimit = false; manualLimit = true; set('manualPit', 1) }
+      else manualLimit = !manualLimit
+    }
     else if (action === 'upshift') shift(1)
     else if (action === 'downshift') shift(-1)
     else if (action === 'racingLine' && !inCity()) {
@@ -2355,7 +2427,7 @@ async function init() {
         wheel.rotation.x -= (r.speed * dt) / (rv.carId === 2 ? 0.352 : 0.37)
     }
     netSendAt += dt
-    if (netSendAt >= 0.033) {
+    if (!net.waiting() && (netSendAt >= 0.033 || progress.finished)) {
       netSendAt = 0
       net.sendState({
         x: pos.x,
@@ -2371,16 +2443,29 @@ async function init() {
     }
   }
 
+  function disqualified() {
+    raceControl.pits.dsq = true
+    line.hide()
+    dialog(lang === 'zh' ? '取消比赛资格' : 'DISQUALIFIED',
+      lang === 'zh' ? '未在规定圈数内完成处罚' : 'Mandatory pit penalty not served in time',true)
+  }
   function finishCircuit(side: number) {
     if ('wing' in hero) hero.wing(false)
-    if (!onlineRace) elapsed = raceControl.finishTime ?? elapsed
+    if (!onlineRace) {
+      elapsed = raceControl.finishTime ?? elapsed
+      penalty += raceControl.pits.finish()
+      if (raceControl.pits.dsq) return disqualified()
+    } else {
+      if (!net.result) return
+      penalty = net.result.added
+      elapsed = net.result.total - penalty
+    }
     const total = elapsed + penalty
-    if (onlineRace) net.sendFinish(total)
     const { total: resTotal, place, label } = onlineRace
       ? {
           total,
-          place: rank(),
-          label: `FINISHED  ·  POS ${rank()} / ${onlinePlayers.length}`,
+          place: net.result!.place,
+          label: `FINISHED  ·  POS ${net.result!.place} / ${onlinePlayers.length}`,
         }
       : circuitResult(course, elapsed, penalty, [
           ...rivals.slice(0, aiCount), ...extraBots.filter(eb => eb.active),
@@ -2463,6 +2548,7 @@ async function init() {
     renderer.render(scene, camera)
   }
   function step() {
+    if (onlineRace && net.waiting()) { message('RECONNECTING…'); return }
     const before = Math.ceil(-clock)
     clock += fixed
     if (before > 0 && before <= 3 && Math.ceil(-clock) !== before && sound && audio)
@@ -2500,7 +2586,8 @@ async function init() {
           const grace = launchCharge > 0.08 ? 0.42 : 0.28
           if (jumpHold >= grace) {
             jumpStartFlag = true
-            penalty += 5
+            if (raceControl.qualifying) penalty += 5
+            else raceControl.pits.give('five','JUMP START')
             body.setLinvel({ x: Math.sin(angle) * 7.5, y: 0, z: -Math.cos(angle) * 7.5 }, true)
             showFiaBanner(
               'pen',
@@ -2567,11 +2654,25 @@ async function init() {
     const p = body.translation(),
       road = inCity() ? null : course.near(p.x, p.z, progress.distance)
     if (course.id === 'suzuka') body.collider(0).setCollisionGroups(course.collisionGroups(progress.distance))
-    const servicing = road && raceControl.service(fixed, progress.distance, road.offset, speed)
+    const pit = raceControl.pits
+    const s = station(progress.distance,course.length)
+    const assisted = mode === 0 && road && guiding(pit,s,road.offset)
+    const servicing = pit.locked || (onlineRace && (net.waiting() || progress.finished))
+    const mine: Traffic = {d:progress.distance,side:road?.offset ?? 0,pace:speed,team:pit.team,held:pit.locked}
+    const carsAI = pitCars
+    const pitField = onlineRace ? [...net.traffic.values()] : pitDrivers.map(({run},i) => {
+      const {d,side,pace} = carsAI[i]
+      return {d,side,pace,team:run.team,held:run.locked}
+    })
+    const neighbors = surroundings(mine,pitField,course.length)
+    pitField.push(mine)
+    const controlled = pitDrivers.map((driver,i) =>
+      driver.tick(carsAI[i],pitField[i],pitField,fixed,sky.wet,elapsed))
+    world.pitSignal(pit,elapsed,pitField.filter(v=>v.held).map(v=>v.team))
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     const manualBrake = !servicing && key('brake')
     const manualThrottle = !servicing && key('throttle')
-    const input = Number(key('right')) - Number(key('left'))
+    const input = servicing ? 0 : Number(key('right')) - Number(key('left'))
     const previousAngle = angle
     const velocity = body.linvel()
     const curSpeed = Math.hypot(velocity.x, velocity.z)
@@ -2598,7 +2699,7 @@ async function init() {
     const brake = manualBrake || autoBraking
     const throttle = autoBraking ? false : manualThrottle
     // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
-    const nitro = !autoBraking && key('nitro')
+    const nitro = !servicing && !assisted && !autoBraking && key('nitro')
     if (!nitro || fuel >= 15) waitingForRefill = false
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
     const boosted =
@@ -2617,7 +2718,7 @@ async function init() {
         sky.wet,
         event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.34 : 1.18,
         throttle && !brake && !key('drift') && aligned > 0.96,
-        lapCount,
+        lapCount, controlled,
       )
     }
     const pop = box.tick(fixed, forward, throttle, boosted, handling.wheelspin)
@@ -2632,15 +2733,18 @@ async function init() {
         turn: input,
         throttle,
         brake,
-        handbrake: key('drift'),
+        handbrake: !assisted && key('drift'),
         nitro: boosted,
       },
-      road,
+      assisted && road ? {...road, offset:0} : road,
       box,
       sky.wet,
       raceControl.grip(sky.wet),
       speedGain,
     )
+    if (mode === 0 && road) guidePit(pit,s,road.offset,road.angle,curSpeed,motion,input,
+      fixed,autoLimit,manualLimit,neighbors)
+    if (servicing) { motion.x = motion.z = 0; motion.angle = angle }
     const { along, side, slip } = motion
     angle = motion.angle
     boost = motion.boost
@@ -2648,8 +2752,7 @@ async function init() {
       fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? cfg.refill : 3), 0, cfg.capacity)
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
-    if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
-    else {
+    if (!onlineRace) {
       bots.forEach((_, i) => tickBot(i))
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
       // Upgrade top-4 F1 rivals to the real 2026 F1 cornering/braking/exit profile
@@ -2659,10 +2762,10 @@ async function init() {
         const wetBrake = brakingFactor(sky.wet)
         for (let i = 0; i < Math.min(4, aiCount); i++) {
           const bot = bots[i]
-          if (!bot.model.group.visible) continue
+          if (!bot.model.group.visible || controlled[i]) continue
           const grade = course.profile.grade(bot.d)
           const gravity = (9.81 * grade) / Math.hypot(1, grade)
-          const targetF1 = (f1Pace(course, bot.d, i) - gravity * 1.4) * wetGrip
+          const targetF1 = (f1Pace(course, bot.d, i) - gravity * 1.4) * wetGrip * pitDrivers[i].run.grip(sky.wet)
           // Don't accelerate into a car immediately ahead.
           let blockedAhead = false
           for (let j = 0; j < Math.min(4, aiCount); j++) {
@@ -2708,6 +2811,8 @@ async function init() {
         let desired = isF1Grid
           ? (f1Pace(course, eb.d, 4 + k) - gravity * 1.4) * (event ? paceFor(round) : 1)
           : course.pace(eb.d, k % 4) * (1.12 + (k % 5) * 0.032) * (event ? paceFor(round) : 1) - gravity * 1.5
+        if (!controlled[k+4]) {
+          desired *= pitDrivers[k+4]?.run.grip(sky.wet) ?? 1
         const selfTIdx = trafficRefs.findIndex((r) => r.kind === 'extra' && r.idx === k)
         const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, sky.wet)
         if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
@@ -2719,6 +2824,7 @@ async function init() {
         eb.d += eb.pace * fixed
         if (!eb.finish && eb.d >= course.length * lapCount)
           eb.finish = elapsed - (eb.d - course.length * lapCount) / Math.max(eb.pace, 1)
+        }
         const vis = isF1Grid ? eb.model : extraSportModels[k]
         const ep = course.point(eb.d, eb.side)
         vis.group.position.copy(ep)
@@ -2845,11 +2951,39 @@ async function init() {
     }
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z, progress.distance)
-    if ((n && Math.abs(n.offset) > 12) || !Number.isFinite(q.x + q.z)) {
+    const at = n ? station(n.d, course.length) : 0
+    const apron = mode === 0 && n && insideRoad(at,n.offset)
+    if (n && mode === 0 && (!pit.legal(progress.distance+course.delta(n.d,progress.distance),n.offset)
+        || (pit.active && !apron && at < 110) || (servicing && (p.x !== q.x || p.z !== q.z)))) {
+      body.setTranslation(p,true)
+      body.setLinvel({x:0,y:0,z:0},true)
+      if (!servicing && !onlineRace) pit.violation('PIT LINE')
+      if (!servicing) return
+      q.x=p.x; q.z=p.z
+      Object.assign(n,road)
+    }
+    if ((n && Math.abs(n.offset) > 12 && !apron) || !Number.isFinite(q.x + q.z)) {
       reset()
       return
     }
     if (n) progress.update(n.d)
+    if (n && mode === 0) {
+      const prev = pit.stage, limited = pit.limited
+      const v = body.linvel(), measured = Math.hypot(v.x,v.z)
+      if (onlineRace) syncOnline(fixed,q,measured,handling.steer,boosted,!!brake)
+      // Online movement is predicted, but only the server can advance a locked timer.
+      if (!onlineRace || !pit.locked) pit.step(onlineRace ? 0 : fixed,progress.distance,n.offset,measured,neighbors)
+      if (limited && !pit.limited) manualLimit = false
+      if (pit.limited && autoLimit && measured > pit.limit/3.6) {
+        const scale = pit.limit / (3.6*measured)
+        body.setLinvel({ x:v.x*scale, y:0, z:v.z*scale },true)
+      }
+      if (sound && audio && prev !== pit.stage) {
+        if (pit.locked && prev === 'APPROACHING_BOX') chime(audio,[490,330])
+        if (pit.stage === 'PIT_LIMITED' && pit.stopped) chime(audio,[690,990])
+      }
+      if (pit.dsq && !onlineRace) return disqualified()
+    }
     if (n && raceControl.update(elapsed, progress.distance, n.offset, angle, penalty)) {
       start()
       accumulator = fixed // The outer loop consumes this step after the grid reset.
@@ -2862,7 +2996,7 @@ async function init() {
       !onlineRace &&
       n &&
       trackLimits.crossed(course, n, q, angle, hero) &&
-      !['entry', 'servicing', 'exit'].includes(raceControl.snapshot().pitState)
+      !apron && !pit.active
     ) {
       trackLimitCount++
       if (trackLimitCount <= 2) {
@@ -2885,7 +3019,8 @@ async function init() {
         )
         if (sound && audio) chime(audio, [330, 260])
       } else {
-        penalty += 5
+        if (raceControl.qualifying) penalty += 5
+        else raceControl.pits.give('five','TRACK LIMITS')
         showFiaBanner(
           'pen',
           '+5S',
@@ -2903,7 +3038,7 @@ async function init() {
     }
     speed = Math.hypot(body.linvel().x, body.linvel().z)
     peak = Math.max(peak, Math.round(speed * 3.6))
-    const impact = Math.hypot(along, side) - speed > 6 || carHitStrength > 4.2
+    const impact = (!assisted && Math.hypot(along, side) - speed > 6) || carHitStrength > 4.2
     const score = chain.update(fixed, slip, impact)
     hero.group.position.set(q.x, n?.height ?? 0, q.z)
     if (impact && elapsed > impactUntil) {
@@ -3143,7 +3278,6 @@ async function init() {
       const playerCode = rawTag && rawTag !== 'DRI' ? rawTag : 'YOU'
       const playerCompound =
         snap.compound === 'soft' ? 'S' : snap.compound === 'wet' ? 'W' : 'M'
-      const aiCompounds = ['S', 'M', 'S', 'H', 'M', 'S', 'H', 'M']
       const rows: { code: string; color: string; d: number; you: boolean; tyre: string; fl: boolean }[] = [
         {
           code: playerCode,
@@ -3160,7 +3294,7 @@ async function init() {
           color: rivalMeta[i].color,
           d: bots[i].d,
           you: false,
-          tyre: sky.wet > 0.35 ? 'W' : aiCompounds[i % aiCompounds.length],
+          tyre: aiTyre(i),
           fl: false,
         })
       }
@@ -3171,7 +3305,7 @@ async function init() {
             color: rivalMeta[4 + k].color,
             d: eb.d,
             you: false,
-            tyre: sky.wet > 0.35 ? 'W' : aiCompounds[(4 + k) % aiCompounds.length],
+            tyre: aiTyre(4+k),
             fl: false,
           })
       })
@@ -3219,7 +3353,7 @@ async function init() {
       })
     }
     drawLensRain(sky.air.rain, speed * 3.6)
-    const showF1 = mode === 0 && !onlineRace && snap.phase !== 'idle'
+    const showF1 = mode === 0 && snap.phase !== 'idle'
     show('f1Hud', showF1)
     if (showF1) {
       const fmtS = (v: number | null) => (v === null ? '—' : v.toFixed(2))
@@ -3278,21 +3412,7 @@ async function init() {
       drsOpenLast = snap.drs === 'open'
       show('f1Draft', hasDraft)
       if (hasDraft) text('f1Draft', (lang === 'zh' ? '尾流 ' : 'DRAFT ') + Math.round(snap.draft * 100) + '%')
-      const pitBusy = snap.pitState !== 'none'
-      show('pitSoft', !pitBusy && snap.phase === 'race' && snap.lap < lapCount)
-      show('pitWet', !pitBusy && snap.phase === 'race' && snap.lap < lapCount)
-      show('pitCancel', snap.pitState === 'requested' || snap.pitState === 'entry')
-      show('f1PitState', pitBusy)
-      text(
-        'f1PitState',
-        snap.pitState === 'servicing'
-          ? (lang === 'zh' ? '换胎 ' : 'BOX ') + snap.pitSeconds.toFixed(1) + 's'
-          : snap.pitState === 'requested' || snap.pitState === 'entry'
-            ? (lang === 'zh' ? '进站 → ' : 'PIT → ') + (snap.requestedCompound ? tr(lang, snap.requestedCompound) : '')
-            : snap.pitState === 'exit'
-              ? (lang === 'zh' ? '驶出维修区' : 'PIT EXIT')
-              : '',
-      )
+      pitHUD(raceControl.pits,snap.phase === 'race',lang === 'zh',autoLimit,manualLimit,keys.primary('limiter'))
     }
     // Corner / chicane lookahead warning on circuits so big turns & S-bends never surprise the driver.
     const warnEl = $('cornerWarn')
@@ -4247,11 +4367,11 @@ async function init() {
       showResults(cooldown, dt)
     }
     if (sound && state === 'drive') {
-      const gas = (key('throttle') && clock >= 0) || (clock < 0 && key('throttle') && key('brake'))
+      const gas = (!raceControl.pits.locked && key('throttle') && clock >= 0) || (clock < 0 && key('throttle') && key('brake'))
       motor?.update(box, gas, boost || launchBoost > 0, sky, speed)
     }
     if (state === 'drive') {
-      if (useLine && !inCity()) line.show(course, progress.distance, speed, sky.wet, cfg)
+      if (useLine && !inCity() && !raceControl.pits.active) line.show(course, progress.distance, speed, sky.wet, cfg)
       else line.hide()
     }
     if (state === 'drive' || state === 'menu') {
