@@ -1292,41 +1292,43 @@ body.srCollapsed #tour.workshop > :is(#tourHead, #tourContent, #tourStatus) {
   transform: translateX(-28px);
   pointer-events: none !important;
 }
-#srToggleList {
-  position: absolute;
-  top: 50%;
-  right: -28px;
+#tour.workshop #srToggleList {
+  position: absolute !important;
+  top: 50% !important;
+  right: -28px !important;
   left: auto !important;
-  transform: translateY(-50%);
-  z-index: 30;
-  width: 28px;
-  height: 76px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 0 8px 8px 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-left: none;
-  background: rgba(11, 15, 23, 0.92);
-  color: #ffffff;
-  font-family: 'Orbitron', sans-serif;
-  font-size: 20px;
-  font-weight: 900;
-  line-height: 1;
+  bottom: auto !important;
+  margin: 0 !important;
+  transform: translateY(-50%) !important;
+  z-index: 30 !important;
+  width: 28px !important;
+  height: 76px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 0 8px 8px 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-left: none !important;
+  background: rgba(11, 15, 23, 0.92) !important;
+  color: #ffffff !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
   cursor: pointer;
   pointer-events: auto !important;
-  box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45);
+  box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45) !important;
   transition: background-color 0.16s var(--f1-ease), border-color 0.16s var(--f1-ease), color 0.16s var(--f1-ease);
 }
-body.srCollapsed #srToggleList {
-  position: fixed;
-  top: 50%;
+body.srCollapsed #tour.workshop #srToggleList {
+  position: fixed !important;
+  top: 50% !important;
   left: 0 !important;
-  right: auto;
-  transform: translateY(-50%);
-  border-left: none;
-  border-radius: 0 8px 8px 0;
-  border-right: 2px solid var(--f1-red);
+  right: auto !important;
+  transform: translateY(-50%) !important;
+  border-left: none !important;
+  border-radius: 0 8px 8px 0 !important;
+  border-right: 2px solid var(--f1-red) !important;
 }
 #srToggleList:hover {
   border-color: var(--f1-red);
