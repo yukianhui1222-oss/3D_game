@@ -579,11 +579,12 @@ async function init() {
     const isMatch = Boolean(room.isPublic && !room.started)
     show('matchBar', isMatch && room.matchCountdown != null)
     if (isMatch && room.matchCountdown != null) {
+      const aiLeft = Math.max(0, 22 - room.players.length)
       text(
         'matchStatusText',
         lang === 'zh'
-          ? `已匹配 ${room.players.length} / 4 人 · ${room.matchCountdown} 秒后自动发车`
-          : `MATCHED ${room.players.length} / 4 · LAUNCHING IN ${room.matchCountdown}s`,
+          ? `匹配中：${room.players.length} 玩家 + ${aiLeft} AI（共 22 车）· ${room.matchCountdown} 秒后发车`
+          : `MATCHING: ${room.players.length}P + ${aiLeft} AI (22 GRID) · ${room.matchCountdown}s`,
       )
     }
     const isHost = room.hostId === selfId
@@ -622,6 +623,10 @@ async function init() {
       onlinePlayers = payload.players
       const me = payload.players.find((p) => p.id === net.selfId())
       onlineSlot = me ? me.slot : 0
+      // Backfill remaining grid spots with AI so total grid is always 22 cars in matchmaking!
+      if (typeof payload.aiCount === 'number' && payload.aiCount > 0) {
+        aiCount = Math.min(21, payload.aiCount)
+      }
       await Promise.all(
         payload.players.filter((p) => p.id !== net.selfId()).map((rp) => ensureRemoteModel(rp)),
       )
@@ -665,11 +670,11 @@ async function init() {
         'matchStatusText',
         st.countdown != null
           ? lang === 'zh'
-            ? `已匹配 ${st.count} / ${st.max} 人 · ${st.countdown} 秒后自动发车`
-            : `MATCHED ${st.count} / ${st.max} · LAUNCHING IN ${st.countdown}s`
+            ? `匹配中：${st.count} 玩家 + ${st.aiCount} AI（共 ${st.max} 车）· ${st.countdown} 秒后发车`
+            : `MATCHING: ${st.count}P + ${st.aiCount} AI (${st.max} GRID) · ${st.countdown}s`
           : lang === 'zh'
-            ? `正在寻找真实玩家… ${st.count} / ${st.max}`
-            : `SEARCHING FOR PLAYERS… ${st.count} / ${st.max}`,
+            ? `正在寻找真实玩家… ${st.count} 玩家 + ${st.aiCount} AI`
+            : `SEARCHING… ${st.count}P + ${st.aiCount} AI`,
       )
     },
   })
@@ -1030,8 +1035,8 @@ async function init() {
     m.group.visible = false
     return m
   })
-  const extraBots = Array.from({ length: 15 }, (_, k) => {
-    const m = pickAiF1(4 + k, f1Colors[4 + k])
+  const extraBots = Array.from({ length: 17 }, (_, k) => {
+    const m = pickAiF1(4 + k, f1Colors[(4 + k) % f1Colors.length])
     scene.add(m.group)
     m.group.visible = false
     return {
@@ -1971,6 +1976,49 @@ async function init() {
         rv.b.setTranslation({ x: p.x, y: 0, z: p.z }, true)
         rv.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
       }
+      // Spawn AI backfill cars behind real players so matchmaking grid always has 22 cars total.
+      if (aiCount > 0) {
+        const isF1Grid = isFormulaId(fleet[selected].id)
+        if (isF1Grid && realF1Pool.length > 1) shuffleAiF1Grid()
+        const baseSlot = onlinePlayers.length
+        for (let i = 0; i < Math.min(4, aiCount); i++) {
+          const bot = bots[i]
+          const slot = baseSlot + i
+          bot.model = (isF1Grid ? f1Models[i] : sportModels[i]) as typeof bot.model
+          bot.model.group.visible = true
+          bot.d = -8 - 6 * slot
+          bot.side = slot % 2 ? -3.8 : 3.8
+          bot.pace = 0
+          bot.b.setEnabled(true)
+          const p = course.point(bot.d, bot.side)
+          bot.model.group.position.copy(p)
+          const h = course.yaw(bot.d)
+          pose(bot.model.group, h, h, course.laneGrade(bot.d, bot.side))
+          bot.b.setTranslation({ x: p.x, y: 0, z: p.z }, true)
+          bot.b.setNextKinematicTranslation({ x: p.x, y: 0, z: p.z })
+        }
+        const needExtra = Math.max(0, aiCount - 4)
+        extraBots.forEach((eb, k) => {
+          eb.active = k < needExtra
+          eb.model.group.visible = eb.active
+          if (!eb.active) return
+          const slot = baseSlot + 4 + k
+          eb.d = -8 - 6 * slot
+          eb.side = slot % 2 ? -3.8 : 3.8
+          eb.targetSide = eb.side
+          eb.pace = 0
+          eb.finish = 0
+          eb.sideVel = 0
+          eb.defendHold = 0
+          eb.defendCooldown = 0
+          eb.yawKick = 0
+          eb.tactic = 'line'
+          const p = course.point(eb.d, eb.side)
+          eb.model.group.position.copy(p)
+          const h = course.yaw(eb.d)
+          pose(eb.model.group, h, h, course.laneGrade(eb.d, eb.side))
+        })
+      }
     } else {
       for (const rv of remoteModels.values()) {
         rv.model.group.visible = false
@@ -2384,6 +2432,10 @@ async function init() {
         const rv = remoteModels.get(rp.id)
         if (rv && rv.d > progress.distance) ahead++
       }
+      if (aiCount > 0) {
+        ahead += rivals.slice(0, Math.min(4, aiCount)).filter((b) => b.d > progress.distance).length
+        ahead += extraBots.filter((eb) => eb.active && eb.d > progress.distance).length
+      }
       return 1 + ahead
     }
     const base = rivals.slice(0, aiCount).filter((b) => b.d > progress.distance).length
@@ -2713,8 +2765,14 @@ async function init() {
       fuel = clamp(fuel + fixed * (boost ? -28 : slip > 3 ? cfg.refill : 3), 0, cfg.capacity)
     if (fuel === 0) waitingForRefill = true
     body.setLinvel({ x: motion.x, y: 0, z: motion.z }, true)
-    if (onlineRace) syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
-    else {
+    if (onlineRace) {
+      syncOnline(fixed, p, forward, handling.steer, boosted, !!brake)
+      if (aiCount > 0) {
+        bots.forEach((_, i) => {
+          if (i < Math.min(4, aiCount)) tickBot(i)
+        })
+      }
+    } else {
       bots.forEach((_, i) => tickBot(i))
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
       // Upgrade top-4 F1 rivals to the real 2026 F1 cornering/braking/exit profile

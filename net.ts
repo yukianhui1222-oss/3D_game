@@ -33,6 +33,7 @@ export interface PublicRoomInfo {
 export interface MatchStatus {
   code: string | null
   count: number
+  aiCount: number
   max: number
   countdown: number | null
   started: boolean
@@ -65,6 +66,7 @@ export interface RemoteCar extends CarSnapshot {
 export interface StartPayload {
   track: number
   weather: number
+  aiCount?: number
   startAt: number
   players: RoomPlayer[]
 }
@@ -144,6 +146,7 @@ export function createNet(hooks: NetHooks) {
         hooks.onStart({
           track: msg.track,
           weather: msg.weather,
+          aiCount: typeof msg.aiCount === 'number' ? msg.aiCount : 0,
           startAt: msg.startAt,
           players: msg.players,
         })
@@ -188,7 +191,8 @@ export function createNet(hooks: NetHooks) {
         hooks.onMatch?.({
           code: msg.code ?? null,
           count: Number(msg.count) || 0,
-          max: Number(msg.max) || 4,
+          aiCount: Number(msg.aiCount) || 0,
+          max: Number(msg.max) || 22,
           countdown: msg.countdown ?? null,
           started: Boolean(msg.started),
         })

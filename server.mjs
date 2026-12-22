@@ -5,8 +5,9 @@ const wss = new WebSocketServer({ host: '0.0.0.0', port: PORT })
 
 /** @type {Map<string, any>} */
 const rooms = new Map()
-const MAX_PLAYERS = 4
-const MATCH_COUNTDOWN_SEC = 10
+const MAX_PLAYERS = 22
+const MATCH_GRID_SIZE = 22
+const MATCH_COUNTDOWN_SEC = 18
 
 function makeCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -58,7 +59,8 @@ function emitMatchStatus(room) {
     type: 'match_status',
     code: room.code,
     count: room.players.length,
-    max: MAX_PLAYERS,
+    aiCount: Math.max(0, MATCH_GRID_SIZE - room.players.length),
+    max: MATCH_GRID_SIZE,
     countdown: room.started ? null : (room.matchCountdown ?? null),
     started: room.started,
   })
@@ -72,6 +74,7 @@ function launchRoom(room) {
     type: 'start',
     track: room.track,
     weather: room.weather,
+    aiCount: room.isPublic ? Math.max(0, MATCH_GRID_SIZE - room.players.length) : 0,
     startAt: Date.now() + 800,
     players: roomSnapshot(room).players,
   })
@@ -127,7 +130,7 @@ function removePlayer(ws) {
   broadcastRoomList()
 }
 
-// Tick active quick-match countdowns every second so 2-3 players don't wait forever.
+// Tick active quick-match countdowns every second (fixed 18s window; AI backfills to 22 total cars).
 setInterval(() => {
   for (const room of rooms.values()) {
     if (!room.isPublic || room.started) continue
@@ -135,7 +138,7 @@ setInterval(() => {
       launchRoom(room)
       continue
     }
-    if (room.players.length >= 2) {
+    if (room.players.length >= 1) {
       if (room.matchCountdown == null) room.matchCountdown = MATCH_COUNTDOWN_SEC
       else room.matchCountdown--
       if (room.matchCountdown <= 0) {
@@ -144,9 +147,6 @@ setInterval(() => {
         emitMatchStatus(room)
         broadcastRoomList()
       }
-    } else if (room.matchCountdown != null) {
-      room.matchCountdown = null
-      emitMatchStatus(room)
     }
   }
 }, 1000)
@@ -215,7 +215,7 @@ wss.on('connection', (ws) => {
       if (room.players.length >= MAX_PLAYERS) {
         launchRoom(room)
       } else {
-        if (room.players.length >= 2 && room.matchCountdown == null) {
+        if (room.matchCountdown == null) {
           room.matchCountdown = MATCH_COUNTDOWN_SEC
         }
         emitMatchStatus(room)
