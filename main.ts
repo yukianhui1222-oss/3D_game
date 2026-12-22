@@ -1022,6 +1022,7 @@ async function init() {
   const tourEl = $('tour')
   tourEl.addEventListener('pointerdown', (e) => {
     if (state !== 'menu' || !hub.preview() || !e.isPrimary || e.target !== tourEl) return
+    e.preventDefault()
     tourEl.setPointerCapture(e.pointerId)
     shopDragX = e.clientX
     shopDragY = e.clientY
@@ -4091,7 +4092,7 @@ async function init() {
       showroomLookPos.lerp(targetLook, 1 - Math.exp(-dt * 6.5))
       const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
       const dist = portrait ? 7.8 : 6.9
-      const viewTheta = showroomFocusAngle + (relAngle - 0.94) * 0.42
+      const viewTheta = showroomFocusAngle - (relAngle - 0.94) * 0.65
       camera.position.set(
         showroomLookPos.x + Math.sin(viewTheta) * dist,
         showroomY + (portrait ? 2.55 : 2.05),
