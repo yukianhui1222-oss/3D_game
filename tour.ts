@@ -75,7 +75,22 @@ type Hooks = {
 }
 export function tour(p: Career, hooks: Hooks) {
   const panel = $('tour') as HTMLDialogElement,
-    body = $('tourContent')
+    body = $('tourContent'),
+    srToggle = $('srToggleList') as HTMLButtonElement | null
+  let srCollapsed = false
+  const syncSrToggle = () => {
+    const inShop = tab === 1 && panel.open
+    document.body.classList.toggle('srCollapsed', inShop && srCollapsed)
+    if (!srToggle) return
+    srToggle.hidden = !inShop
+    srToggle.textContent = srCollapsed ? '› SHOW LIST' : '‹ HIDE LIST'
+  }
+  if (srToggle) {
+    srToggle.onclick = () => {
+      srCollapsed = !srCollapsed
+      syncSrToggle()
+    }
+  }
   let tab = 0,
     screen = 0,
     focus = 0,
@@ -122,6 +137,8 @@ export function tour(p: Career, hooks: Hooks) {
   }
   $('closeTour').onclick = () => panel.close()
   panel.onclose = () => {
+    srCollapsed = false
+    syncSrToggle()
     if (!launching) hooks.exit()
   }
   function render(keep = false) {
@@ -130,6 +147,8 @@ export function tour(p: Career, hooks: Hooks) {
       keep && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.do : ''
     panel.classList.toggle('workshop', tab === 1)
     document.body.classList.toggle('inWorkshop', tab === 1)
+    if (tab !== 1) srCollapsed = false
+    syncSrToggle()
     panel
       .querySelectorAll<HTMLElement>('[data-tab]')
       .forEach((el, i) => el.setAttribute('aria-pressed', String(i === tab)))

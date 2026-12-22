@@ -1136,6 +1136,59 @@ dialog button:focus-visible,
   margin-top: auto;
 }
 
+/* ── Showroom Hide/Show List floating toggle (top-layer safe inside dialog) ─ */
+#tour.workshop {
+  overflow: visible !important;
+  transition: background-color 0.24s var(--f1-ease), border-color 0.24s var(--f1-ease), box-shadow 0.24s var(--f1-ease);
+}
+#tour.workshop > :is(#tourHead, #tourContent, #tourStatus) {
+  transition: opacity 0.2s var(--f1-ease), transform 0.24s var(--f1-ease);
+}
+body.srCollapsed #tour.workshop {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+body.srCollapsed #tour.workshop > :is(#tourHead, #tourContent, #tourStatus) {
+  opacity: 0;
+  transform: translateX(-28px);
+  pointer-events: none !important;
+}
+#srToggleList {
+  position: fixed;
+  top: 22px;
+  left: 22px;
+  z-index: 30;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-left: 3px solid var(--f1-red);
+  background: rgba(9, 12, 18, 0.88);
+  color: #ffffff;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  pointer-events: auto !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: left 0.26s var(--f1-ease), border-color 0.16s var(--f1-ease), background-color 0.16s var(--f1-ease);
+}
+body.inWorkshop:not(.srCollapsed) #srToggleList {
+  left: calc(min(36vw, 480px) + 18px);
+}
+#srToggleList:hover {
+  border-color: var(--f1-cyan);
+  background: rgba(0, 229, 255, 0.16);
+}
+#srToggleList[hidden] {
+  display: none !important;
+}
+
 /* Respect accessibility motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
