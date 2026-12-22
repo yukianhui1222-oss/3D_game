@@ -84,7 +84,7 @@
     </div>
     <header>
       <div class="brand"><b class="slashes"></b><strong>NR</strong>
-        <button id="openTour" aria-haspopup="dialog">Career</button>
+        <button id="openTour" aria-haspopup="dialog">Season</button>
         <button id="openOnline" aria-haspopup="dialog">Online</button>
         <button id="openProfile" aria-haspopup="dialog">Profile</button>
       </div>
@@ -164,10 +164,10 @@
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>
-    <dialog id="tour" aria-label="Career and workshop">
+    <dialog id="tour" aria-label="F1 Season and Setup">
       <div id="tourHead">
-        <nav aria-label="Career">
-          <button data-tab="0">Tour</button><button data-tab="1">Workshop</button><button data-tab="2">Driver</button>
+        <nav aria-label="Season">
+          <button data-tab="0">Season</button><button data-tab="1">Setup</button><button data-tab="2">Ranked</button>
         </nav>
         <div id="wallet"></div><button id="closeTour" aria-label="Return to arcade">×</button>
       </div>
@@ -231,7 +231,7 @@
           <div class="profGroup">
             <div class="profGroupTitle">CAREER TELEMETRY</div>
             <div class="profGrid profGrid2">
-              <div class="profCard tone-rose"><small>WINS (CAREER)</small><strong id="profWins">0</strong></div>
+              <div class="profCard tone-rose"><small>SEASON WINS</small><strong id="profWins">0</strong></div>
               <div class="profCard tone-blue"><small>PEAK KM/H</small><strong id="profPeak">0</strong></div>
               <div class="profCard tone-teal"><small>BEST DRIFT</small><strong id="profDrift">0</strong></div>
               <div class="profCard tone-slate"><small>ACTIVE CAR</small><strong id="profCar">—</strong></div>
@@ -361,7 +361,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
         </svg>
-        <span>Workshop</span>
+        <span>Setup</span>
       </button>
     </aside>
     <footer id="help">
@@ -502,7 +502,7 @@
         </div>
         <p id="detail"></p>
         <div id="receipt" hidden></div>
-        <button id="backTour" hidden>Career ›</button>
+        <button id="backTour" hidden>Season ›</button>
         <button
           id="pauseKeys"
           aria-label="Driving controls and key bindings"

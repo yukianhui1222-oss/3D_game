@@ -40,6 +40,13 @@ import { palette, swatches, decals } from './styling.ts'
 import { drawAtlas } from './atlas.ts'
 import { route } from './challenges.ts'
 
+const readRankedStat = (key: string) => {
+  try {
+    return Number(localStorage.getItem('nr.' + key)) || 0
+  } catch {
+    return 0
+  }
+}
 const $ = (id: string) => document.getElementById(id)!
 export const cr = (n: number) => n.toLocaleString('en-US') + ' CR'
 const num = (n: number) => String(n + 1).padStart(2, '0')
@@ -87,7 +94,9 @@ export function tour(p: Career, hooks: Hooks) {
     }
   }
   function status() {
-    $('wallet').innerHTML = '<span>★ ' + stars(p) + '/60</span> ' + cr(p.credits)
+    const rPts = readRankedStat('f1Points')
+    $('wallet').innerHTML =
+      '<span class="rankedPill">PTS ' + rPts + '</span> <span>★ ' + stars(p) + '/60</span> ' + cr(p.credits)
     $('tourStatus').textContent = persistent ? message : 'Session only · Browser storage unavailable'
   }
   function open(page = 0, id = p.driver, round = -1) {
@@ -144,7 +153,7 @@ export function tour(p: Career, hooks: Hooks) {
           : hooks.time(rec.best / 100)
     const entry = hooks.available(selected.id)
     body.innerHTML = `
-      <div class="headliner"><div><small>NEON RUSH &nbsp; / &nbsp; WORLD TOUR</small><h3>${chapters[chapter]}</h3></div>
+      <div class="headliner"><div><small>F1 2026 &nbsp; / &nbsp; SEASON CHAMPIONSHIP</small><h3>${chapters[chapter]}</h3></div>
       <div class="chapterScore">${clears(p, chapter)} / 4 cleared${progress(clears(p, chapter), 4)}</div></div>
       <div class="chapters">${chapters
         .map(
@@ -163,7 +172,7 @@ export function tour(p: Career, hooks: Hooks) {
         </button>`,
         )
         .join('')}
-        <button class="tourCar" data-do="garage"><span><small>CAREER CAR · ${tunes[hooks.tune()].name}</small>${selected.name}</span> Change ›</button>
+        <button class="tourCar" data-do="garage"><span><small>RACE CAR · ${tunes[hooks.tune()].name}</small>${selected.name}</span> Change ›</button>
       </div>
       <div class="brief">
         <div class="venue"><div><small>${formats[e[1]]} &nbsp; / &nbsp; ${skies[e[3]][1]}</small>
@@ -221,10 +230,10 @@ export function tour(p: Career, hooks: Hooks) {
        ${palette.map((tone, i) => `<button data-do="${type}:${i}" aria-label="${name} ${swatches[i]}" aria-pressed="${look[type] === i}" style="--chip:${tone || 'transparent'}">${!i ? '×' : ''}</button>`).join('')}</div>`
     body.innerHTML = `<div class="shopPane">
       <div class="chooseCar"><button aria-label="Previous model" data-do="car:-1">‹</button>
-      <div><small>${car.role} &nbsp; / &nbsp; ${active ? 'Career car' : owned ? 'Owned' : 'Showroom'}</small>
+      <div><small>${car.role} &nbsp; / &nbsp; ${active ? 'Active race car' : owned ? 'In garage' : 'Showroom'}</small>
       <strong>${car.name}</strong></div><button aria-label="Next model" data-do="car:1">›</button></div>
-      ${active ? '' : `<button class="purchase" data-do="select" ${cost > p.credits && !owned ? 'disabled' : ''}>${owned ? 'Use in career' : cost > p.credits ? 'Buy car · Need ' + cr(cost - p.credits) + ' more' : 'Buy & drive · ' + cr(cost)}</button>`}
-      <div class="seg">${['Performance', 'Style'].map((name, i) => `<button data-do="screen:${i}" aria-pressed="${screen === i}">${name}</button>`).join('')}</div>
+      ${active ? '' : `<button class="purchase" data-do="select" ${cost > p.credits && !owned ? 'disabled' : ''}>${owned ? 'Select for season' : cost > p.credits ? 'Unlock car · Need ' + cr(cost - p.credits) + ' more' : 'Unlock & drive · ' + cr(cost)}</button>`}
+      <div class="seg">${['Aero & Setup', 'Livery & Trim'].map((name, i) => `<button data-do="screen:${i}" aria-pressed="${screen === i}">${name}</button>`).join('')}</div>
       ${
         screen === 0
           ? `<div class="partList">${parts
@@ -263,8 +272,12 @@ export function tour(p: Career, hooks: Hooks) {
   function driver() {
     const cleared = p.results.filter((r) => r.mask).length
     const elite = p.results.filter((r) => r.mask === 7).length
+    const rPts = readRankedStat('f1Points')
+    const rMatches = readRankedStat('rankedMatches')
+    const rWins = readRankedStat('rankedWins')
+    const rBest = readRankedStat('rankedBest')
     const badges = [
-      ['First flag', 'Clear a tour event', cleared, 1],
+      ['First flag', 'Clear a season round', cleared, 1],
       ['Podium club', 'Finish in the top three', p.podiums, 3],
       ['Velocity', 'Reach 330 km/h', p.peak, 330],
       ['Sideways', 'Bank 10,000 drift points', p.drift, 10000],
@@ -272,16 +285,22 @@ export function tour(p: Career, hooks: Hooks) {
       ['Collector', 'Own the full fleet', p.owned.length, fleet.length],
       [
         'Chief engineer',
-        'Max out a car',
+        'Max out a car setup',
         Math.max(...Object.values(p.cars).map((c) => c.purchased.reduce((a, b) => a + b, 0))),
         21,
       ],
-      ['Champion', 'Win the finale', Number(!!p.results.at(-1)?.mask), 1],
-      ['Perfect season', 'Three stars in every event', elite, events.length],
+      ['Champion', 'Win the season finale', Number(!!p.results.at(-1)?.mask), 1],
+      ['Perfect season', 'Three stars in every round', elite, events.length],
     ] as const
-    body.innerHTML = `<div class="headliner"><div><small>DRIVER &nbsp; / &nbsp; ${p.runs} STARTS</small>
-      <h3>${stars(p) === 60 ? 'Legend' : p.results.at(-1)?.mask ? 'Champion' : stars(p) >= 30 ? 'Elite' : stars(p) >= 12 ? 'Pro' : stars(p) >= 5 ? 'Challenger' : 'Rookie'}</h3></div>
-      <div>${cleared} / 20 cleared · ${p.wins} wins<br>${cr(p.earned)} earned</div></div>
+    body.innerHTML = `<div class="headliner"><div><small>RANKED &nbsp; / &nbsp; 22-CAR GRID</small>
+      <h3>${rPts >= 250 ? 'World Champion' : rPts >= 120 ? 'Contender' : rPts >= 50 ? 'Points Scorer' : stars(p) >= 30 ? 'Elite' : stars(p) >= 12 ? 'Pro' : 'Rookie'}</h3></div>
+      <div>${cleared} / 20 rounds · ${p.wins} season wins<br>${cr(p.earned)} earned</div></div>
+      <div class="rankedSummary">
+        <div><small>RANKED PTS</small><strong>${rPts}</strong></div>
+        <div><small>MATCHES</small><strong>${rMatches}</strong></div>
+        <div><small>WINS</small><strong>${rWins}</strong></div>
+        <div><small>BEST FINISH</small><strong>${rBest > 0 ? 'P' + rBest : '—'}</strong></div>
+      </div>
       <div class="badges">${badges
         .map(
           ([name, desc, n, total]) => `<div class="${n >= total ? 'won' : ''}">

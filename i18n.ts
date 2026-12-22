@@ -2,10 +2,10 @@ export type Lang = 'en' | 'zh'
 
 const dict: Record<Lang, Record<string, string>> = {
   en: {
-    openTour: 'Career',
+    openTour: 'Season',
     openOnline: 'Online',
     openProfile: 'Profile',
-    openShop: 'Workshop',
+    openShop: 'Setup',
     pickTrackLabel: 'TRACK ›',
     controlsLabel: 'Controls',
     qualiLabel: 'Qualifying lap',
@@ -59,10 +59,10 @@ const dict: Record<Lang, Record<string, string>> = {
     autoBrakeLabel: 'Auto brake',
   },
   zh: {
-    openTour: '生涯',
+    openTour: '赛季',
     openOnline: '联机',
     openProfile: '个人资料',
-    openShop: '改装工坊',
+    openShop: '调校',
     pickTrackLabel: '赛道 ›',
     controlsLabel: '控制',
     qualiLabel: '排位赛单圈',

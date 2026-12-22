@@ -5215,3 +5215,49 @@ header { inset: 22px 3.2vw auto; }
   color: #ff9cb2;
   flex-shrink: 0;
 }
+
+/* ── F1 Season / Setup / Ranked hub accents ── */
+#wallet .rankedPill {
+  display: inline-block;
+  padding: 2px 9px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.52);
+  color: #fde047;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.rankedSummary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.rankedSummary > div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.12), rgba(16, 185, 129, 0.08));
+  border: 1px solid rgba(250, 204, 21, 0.36);
+}
+.rankedSummary small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+.rankedSummary strong {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffffff;
+}
+@media (max-width: 600px) {
+  .rankedSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
