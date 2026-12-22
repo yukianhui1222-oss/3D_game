@@ -3974,11 +3974,24 @@ async function init() {
       resize()
     }
   }
+  let lastResizeW = 0,
+    lastResizeH = 0,
+    lastResizeDpr = 0
   function resize() {
-    camera.aspect = innerWidth / innerHeight
+    const w = innerWidth,
+      h = innerHeight,
+      dpr = scale * Math.min(devicePixelRatio || 1, 2)
+    camera.aspect = w / h
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(scale * Math.min(devicePixelRatio || 1, 2))
-    renderer.setSize(innerWidth, innerHeight, false)
+    if (w !== lastResizeW || h !== lastResizeH || dpr !== lastResizeDpr) {
+      lastResizeW = w
+      lastResizeH = h
+      lastResizeDpr = dpr
+      renderer.setPixelRatio(dpr)
+      renderer.setSize(w, h, false)
+      // Repaint synchronously so resizing or zooming never flashes a cleared black frame
+      renderer.render(scene, camera)
+    }
   }
   addEventListener('resize', resize)
   resize()
