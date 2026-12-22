@@ -5,6 +5,7 @@ import { cameraD, openingRev, packSound, passSpacing, passSpeed, passStart } fro
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import './paddock.css'
+import './f1-ui.css'
 import {
   events,
   durationFor,
