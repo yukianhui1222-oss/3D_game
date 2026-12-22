@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Opening launch** — `opening-launch.ts` owns the grid offsets, wheel travel, camera and timing. Zero seconds is clutch release, shared with `packSound` in `opening-audio.ts`. Use `passTime(slot)` for flyby cues so edits to the acceleration curve stay in sync. These poses and smoke samples run only during the opener.
+
 - **Tyre life** — `PitRun.wear` is percent used, `changes` counts completed services. Both travel in `pitSync`. `pit-hud.ts` owns `#tyreHealth`, `#tyreLife`, `#tyreWear`, `#tyrePlan` and `#tyreFill` inside the timing panel. The first stop is suggested near half distance in races of 2+ laps. Keep the existing tyre buttons, cancel and limiter. Automatic requests use the same network command as a manual selection.
 
 - **Codex / pit lane** — `pit-rules.ts` defines the signed entry side, entry and exit distances, speed lines, garage spacing and architectural palette per circuit. `pit-sequence.ts` shares corner timings between the crew poses in `pit-crew.ts` and the driver-only stereo effects in `pit-audio.ts`. Feed the pit audio the same service clock, cancel active sounds on pause/mute, and reset the cursor on restart. No new network fields or controls. Keep pit distances in signed metres around the lap line. `PitRun` in `pit.ts` owns box locks, compounds, stop timers and individual sanctions. `raceControl.pits` is the driver's instance. Keep the existing pit buttons and mount `#pitStage`, `#pitFine`, `#pitSpeed`, `#pitNotice` and `#pitLimiter` in `#f1Hud`. WebSocket `pit` commands carry tyre requests only. Server `pitSync` snapshots own service and penalties. Keep the shared simulation free of DOM and renderer imports.

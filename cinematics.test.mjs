@@ -4,7 +4,8 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { duration, opening, grid, filmCamera } from './cinematics.ts'
 import { circuits, modes } from './race.ts'
 import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
-import { openingRev, packSound, passSpacing, passSpeed, passStart, cameraD } from './opening-audio.ts'
+import { openingRev, packSound } from './opening-audio.ts'
+import { aerialDur, burnoutDur, launchDur, launchCamera, launchPose, passTime, passCamera, gridD, gridLane } from './opening-launch.ts'
 
 test('opening throttle varies by shot and runs continuously into the approaching pack', () => {
   const rhythms = new Set()
@@ -16,14 +17,24 @@ test('opening throttle varies by shot and runs continuously into the approaching
   }
   assert.ok(rhythms.size >= 3)
   const { pop, ...idle } = openingRev(0, 1)
-  assert.deepEqual(packSound(-2.2, 11), idle)
+  assert.deepEqual(packSound(-aerialDur - burnoutDur, 11), idle)
+  let previous = idle
+  for (let t = -aerialDur - burnoutDur; t < launchDur; t += .01) {
+    const sample = packSound(t, 11)
+    assert.ok(sample.throttle >= 0 && sample.throttle <= 1 && sample.rev >= 0 && sample.rev <= 1)
+    assert.ok(Math.abs(sample.rev - previous.rev) < .03)
+    assert.ok(Math.abs(sample.throttle - previous.throttle) < .05)
+    assert.ok(Math.abs((4 + sample.distance) / (4 + previous.distance) - 1) < .04)
+    previous = sample
+  }
 })
 
 test('the last car recedes before the title without a second volume surge', () => {
-  const last = (cameraD - passStart + 10 * passSpacing) / passSpeed
+  const last = passTime(10)
+  assert.ok(last < launchDur - 1.15)
   const passing = packSound(last, 11)
   let previous = packSound(last + 0.25, 11)
-  for (let t = last + 0.26; t <= 2.65; t += 0.01) {
+  for (let t = last + 0.26; t <= launchDur - .55; t += 0.01) {
     const sample = packSound(t, 11)
     assert.ok(sample.distance >= previous.distance && sample.rev <= previous.rev)
     previous = sample
@@ -31,10 +42,52 @@ test('the last car recedes before the title without a second volume surge', () =
   assert.ok(previous.rev < passing.rev * 0.8 && previous.distance > passing.distance * 2)
 })
 
+test('burnout releases the same staggered grid, with continuous travel through the camera cut', () => {
+  for (let i = 0; i < 11; i++) {
+    const start = launchPose(0, i)
+    assert.equal(start.d, gridD(i))
+    assert.equal(start.rollAngle, 0)
+    assert.ok(start.extraSpin > 0)
+    assert.ok(Math.abs(launchPose(passTime(i), i).d - passCamera) < 1e-8)
+    if (i) assert.ok(passTime(i) > passTime(i-1))
+    let previous = start
+    for (let t = .01; t <= launchDur; t += .01) {
+      const car = launchPose(t, i)
+      assert.equal(car.lane, gridLane(i))
+      assert.ok(car.d >= previous.d && car.d - previous.d < .7)
+      assert.ok(car.extraSpin >= previous.extraSpin - 1e-8)
+      if (t >= 1) assert.equal(car.slip, 0)
+      previous = car
+    }
+  }
+})
+
+test('the launch keeps a car in frame across tracks and aspect ratios through the final pan', () => {
+  for (const aspect of [.48, 1, 1.78, 2.39]) {
+    const camera = new PerspectiveCamera(50, aspect, .1, 500)
+    for (const course of circuits) {
+      for (let frame = -75; frame <= 120; frame++) {
+        const t = frame / 30
+        launchCamera(camera, course, t, 11)
+        camera.updateMatrixWorld()
+        let seen = false
+        for (let i = 0; i < 11 && !seen; i++) {
+          const {d, lane} = launchPose(t, i)
+          const p = course.point(d, lane)
+          p.y += .55
+          p.project(camera)
+          seen = Math.abs(p.x) < 1 && Math.abs(p.y) < .8 && p.z > 0 && p.z < 1
+        }
+        assert.ok(seen, course.id + ' / ' + aspect + ' at ' + t)
+      }
+    }
+  }
+})
+
 test('Neon Rush and team marks hold three seconds longer without extending the flyby', () => {
   assert.equal(titleHold, 3)
   for (const shots of [1, 6, 11]) {
-    const originalEnd = shots * 2.2 + 2.2 + 3.2
+    const originalEnd = shots * 2.2 + aerialDur + burnoutDur + launchDur
     const total = originalEnd + titleHold
     assert.equal(openingTitle(originalEnd - 1.1, total).alpha, 0)
     assert.equal(openingTitle(originalEnd - 0.6, total).covered, false)

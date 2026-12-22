@@ -1,7 +1,8 @@
 import './style.css'
 import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
 import { mountOpeningTitle, teamMarks } from './opening-title.ts'
-import { cameraD, openingRev, packSound, passSpacing, passSpeed, passStart } from './opening-audio.ts'
+import { openingRev, packSound } from './opening-audio.ts'
+import { aerialDur, burnoutDur, launchDur, gridD, gridLane, launchCamera, launchPose } from './opening-launch.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import './paddock.css'
@@ -1204,7 +1205,8 @@ async function init() {
     pen.fillRect(0, 0, 64, 64)
     return new T.CanvasTexture(c)
   })()
-  const burnoutPuffs = Array.from({ length: 56 }, () => {
+  const showcaseOrder = Object.keys(f1Loaders).map(Number)
+  const burnoutPuffs = Array.from({ length: Math.max(56, showcaseOrder.length * 6) }, () => {
     const sp = new T.Sprite(
       new T.SpriteMaterial({ map: burnoutTex, transparent: true, opacity: 0, depthWrite: false }),
     )
@@ -1298,7 +1300,6 @@ async function init() {
   }
 
   // Keep two downloads active even when the other car is slow.
-  const showcaseOrder = Object.keys(f1Loaders).map(Number)
   let fleetReady = false
   const remainingF1Ids = showcaseOrder.filter(id => !loadedF1Map.has(id))
   const retried = new Set([initialCarId])
@@ -4399,10 +4400,36 @@ async function init() {
     caption = $('filmCaption'),
     broadcast = $('filmBroadcast')
   const progressBar = $('filmProgress')
-  const wheelAngles: number[] = []
+  // Three drifting puffs per tyre, sampled where the contact patch was
+  // at emission. Share the countdown pool without advancing its clock.
+  function launchSmoke(seconds: number, slot: number) {
+    const period = .32
+    for (let j = 0; j < 6; j++) {
+      const sp = burnoutPuffs[slot * 6 + j].sp
+      if (seconds >= 2) {
+        sp.visible = false
+        continue
+      }
+      const sign = j % 2 ? 1 : -1
+      const pulse = seconds / period - (slot * .37 + sign * .17)
+      const age = (pulse - Math.floor(pulse) + Math.floor(j / 2)) * period
+      const k = age / (3 * period)
+      const source = launchPose(seconds - age, slot)
+      sp.visible = source.slip > 0
+      if (!sp.visible) continue
+      const p = course.point(source.d - 1.7 - k * 2.5, source.lane + sign * (.83 + .36 * k))
+      sp.position.set(p.x, p.y + .21 + k * .96, p.z)
+      sp.scale.setScalar(1.35 + 2.9 * k)
+      sp.material.opacity = .95 * source.slip * T.MathUtils.smoothstep(k, 0, .15) * (1 - k ** 1.5) ** 2
+    }
+  }
   const setOpeningPack = (visible: boolean) => {
     if (!visible) {
+      for (const puff of burnoutPuffs) puff.sp.visible = false
       for (const item of showcaseList) {
+        item.model.wheels.forEach((wheel, i) => (wheel.rotation.x = item.wheelAngles[i]))
+        for (const jet of item.model.exhaust) jet.visible = false
+        if ('rearLight' in item.model) item.model.rearLight(false)
         if (item.group !== hero.group) item.group.visible = false
       }
       const slots = Math.min(19, f1Models.length + extraBots.length)
@@ -4416,7 +4443,7 @@ async function init() {
   let composite: ReturnType<typeof openingComposite> | undefined
   let releaseTitle: (() => void) | undefined
   let lastShowcaseIdx = -1
-  const showcaseList: { group: T.Group; model: typeof hero; name: string; color: string; tag: string }[] = []
+  const showcaseList: { group: T.Group; model: typeof hero; wheelAngles: number[]; name: string; color: string; tag: string }[] = []
   const buildShowcase = () => {
     setOpeningPack(false)
     showcaseList.length = 0
@@ -4432,23 +4459,14 @@ async function init() {
       dress.get(loaded.group)?.(stockLook(), 0)
       const meta = f1TeamMeta[spec.name]
       const slot = showcaseList.length
-      if (slot === 0) {
-        const p = course.point(0)
-        loaded.group.position.copy(p)
-        const h = course.yaw(0)
-        pose(loaded.group, h, h, course.profile.grade(0))
-      } else {
-        const d = -10 - (slot - 1) * 7.5
-        const side = (slot - 1) % 2 === 0 ? -3.8 : 3.8
-        const p = course.point(d, side)
-        loaded.group.position.copy(p)
-        const h = course.yaw(d)
-        pose(loaded.group, h, h, course.laneGrade(d, side))
-      }
+      const d = gridD(slot), side = gridLane(slot), h = course.yaw(d)
+      loaded.group.position.copy(course.point(d, side))
+      pose(loaded.group, h, h, course.laneGrade(d, side))
       loaded.group.visible = true
       showcaseList.push({
         group: loaded.group,
         model: loaded,
+        wheelAngles: loaded.wheels.map(wheel => wheel.rotation.x),
         name: spec.name.toUpperCase(),
         color: meta?.color ?? '#33f5ff',
         tag: slot === 0 ? 'P1 · POLE' : 'P' + (slot + 1) + ' · 2026 GRID',
@@ -4524,7 +4542,6 @@ async function init() {
     if (kind === 'opening') {
       releaseTitle = mountOpeningTitle(logo)
       box.reset(fleet[selected].id, cfg.boost)
-      hero.wheels.forEach((wheel, i) => (wheelAngles[i] = wheel.rotation.x))
       introStage = 'lights'
       lightsTime = 0
       lightsReady = false
@@ -4581,7 +4598,6 @@ async function init() {
       const h0 = course.yaw(0)
       pose(hero.group, h0, h0, course.profile.grade(0))
       hero.group.visible = true
-      hero.wheels.forEach((wheel, i) => (wheel.rotation.x = wheelAngles[i]))
       menuBgmArmed = true
       menu()
       if (realF1Pool.length > 1) shuffleAiF1Grid()
@@ -4600,9 +4616,6 @@ async function init() {
     smooth: number
     idx: number
   } | null = null
-  const aerialDur = 2.2
-  const burnoutDur = 4.4
-  const flybyDur = 3.2
   let showcaseShots: number[][] = []
   const buildShowcaseShots = () => {
     const n = showcaseList.length
@@ -4620,7 +4633,7 @@ async function init() {
     }
     return groups
   }
-  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + burnoutDur + flybyDur + titleHold
+  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + burnoutDur + launchDur + titleHold
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
@@ -4668,111 +4681,42 @@ async function init() {
       const aerialEnd = windowEnd + aerialDur
       const burnoutEnd = aerialEnd + burnoutDur
       if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
-        // Panoramic 11-car aerial pullout FIRST, showcasing the entire 2026 grid lined up
-        for (let i = 0; i < showcaseList.length; i++) {
-          const item = showcaseList[i]
-          if (i === 0) {
-            const p0 = course.point(0)
-            item.group.position.copy(p0)
-            const h0 = course.yaw(0)
-            pose(item.group, h0, h0, course.profile.grade(0))
-          } else {
-            const d0 = -10 - (i - 1) * 7.5
-            const s0 = (i - 1) % 2 === 0 ? -3.8 : 3.8
-            const p0 = course.point(d0, s0)
-            item.group.position.copy(p0)
-            const h0 = course.yaw(d0)
-            pose(item.group, h0, h0, course.laneGrade(d0, s0))
-          }
-          if (item.model && 'exhaust' in item.model) {
-            for (const jet of item.model.exhaust) jet.visible = false
-          }
+        for (const {model} of showcaseList) {
+          for (const jet of model.exhaust) jet.visible = false
+          if ('rearLight' in model) model.rearLight(false)
         }
         const fp = T.MathUtils.smoothstep(t, windowEnd, aerialEnd)
         const pFirst = showcaseList[0].group.position
         const pLast = showcaseList[showcaseList.length - 1].group.position
-        const midX = (pFirst.x + pLast.x) * 0.5
-        const midY = (pFirst.y + pLast.y) * 0.5
-        const midZ = (pFirst.z + pLast.z) * 0.5
+        // Bias the aerial towards pole: the near end of the grid fills more of the frame.
+        const center = T.MathUtils.lerp(.235, .36, fp)
+        const midX = T.MathUtils.lerp(pFirst.x, pLast.x, center)
+        const midY = T.MathUtils.lerp(pFirst.y, pLast.y, center)
+        const midZ = T.MathUtils.lerp(pFirst.z, pLast.z, center)
         const dirZ = Math.sign(pFirst.z - pLast.z) || 1
         camera.position.set(
           midX + T.MathUtils.lerp(14, 24, fp),
           midY + T.MathUtils.lerp(8.5, 22, fp),
           pFirst.z + dirZ * T.MathUtils.lerp(8, 22, fp),
         )
-        camera.fov = T.MathUtils.lerp(44, 52, fp)
+        camera.fov = T.MathUtils.lerp(48, 52, fp) + 24 * (1 - T.MathUtils.smoothstep(camera.aspect, .55, 1.55))
         camera.lookAt(midX, midY + 0.6, midZ)
         camera.updateProjectionMatrix()
-      } else if (t >= aerialEnd && t < burnoutEnd && showcaseList.length > 0) {
-        // Dramatic 11-car simultaneous grid burnout right after the aerial shot!
-        const bp = T.MathUtils.smoothstep(t, aerialEnd, burnoutEnd)
-        const doSmoke = (burnoutSpawn -= dt) <= 0
-        if (doSmoke) burnoutSpawn = 0.035
+      } else if (t >= aerialEnd && showcaseList.length > 0) {
+        const seconds = t - burnoutEnd
         for (let i = 0; i < showcaseList.length; i++) {
-          const item = showcaseList[i]
-          const d0 = i === 0 ? 0 : -10 - (i - 1) * 7.5
-          const s0 = i === 0 ? 0 : (i - 1) % 2 === 0 ? -3.8 : 3.8
-          const p0 = course.point(d0, s0)
-          const h0 = course.yaw(d0)
-          const jitter = Math.sin(t * 46 + i * 2.1) * 0.014
-          item.group.position.set(p0.x, p0.y + Math.abs(jitter) * 0.4, p0.z)
-          pose(item.group, h0 + jitter * 0.3, h0, course.laneGrade(d0, s0))
-          item.group.visible = true
-          if (item.model && 'wheels' in item.model) {
-            const ws = item.model.wheels
-            // Spin rear wheels aggressively for burnout while front brakes hold
-            for (let wi = Math.max(0, ws.length - 2); wi < ws.length; wi++) {
-              ws[wi].rotation.x -= dt * 44
-            }
-          }
-          if (item.model && 'exhaust' in item.model) {
-            for (const jet of item.model.exhaust) jet.visible = (i + Math.floor(t * 18)) % 3 === 0
-          }
-          if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
-            item.model.rearLight(Math.floor(t * 14 + i) % 2 === 0, 1.45)
-          }
-          if (doSmoke) {
-            emitAiSmoke(p0.x, p0.y, p0.z, h0, -0.82)
-            emitAiSmoke(p0.x, p0.y, p0.z, h0, 0.82)
-          }
+          const { group, model, wheelAngles } = showcaseList[i]
+          const { d, lane, rollAngle, extraSpin, pitch, slip } = launchPose(seconds, i)
+          const heading = course.yaw(d)
+          group.position.copy(course.point(d, lane))
+          pose(group, heading, heading, course.laneGrade(d, lane), 0, pitch)
+          model.wheels.forEach((wheel, wi) => {
+            wheel.rotation.x = wheelAngles[wi] - rollAngle - (wi >= 2 ? extraSpin : 0)
+          })
+          if ('rearLight' in model) model.rearLight(slip > .1, .65 + .35 * slip)
+          launchSmoke(seconds, i)
         }
-        tickAiSmoke(dt)
-        const camD = T.MathUtils.lerp(8.5, -20, bp)
-        const camP = course.point(camD, T.MathUtils.lerp(6.8, 8.0, bp))
-        const lookP = course.point(T.MathUtils.lerp(-14, -30, bp), 0)
-        camera.position.set(camP.x, camP.y + T.MathUtils.lerp(1.25, 1.85, bp), camP.z)
-        camera.fov = T.MathUtils.lerp(40, 44, bp)
-        camera.lookAt(lookP.x, lookP.y + 0.55, lookP.z)
-        camera.updateProjectionMatrix()
-      } else if (t >= burnoutEnd && showcaseList.length > 0) {
-        // Fixed low trackside camera FINALE as all 11 real 2026 F1 cars roar past into the NEON RUSH logo!
-        tickAiSmoke(dt)
-        const ft = t - burnoutEnd
-        const camP = course.point(cameraD, 6.2)
-        const lookP = course.point(-4, 0)
-        camera.position.set(camP.x, camP.y + 0.78, camP.z)
-        camera.fov = 48
-        camera.lookAt(lookP.x, lookP.y + 0.62, lookP.z)
-        camera.updateProjectionMatrix()
-        for (let i = 0; i < showcaseList.length; i++) {
-          const item = showcaseList[i]
-          const curD = passStart - i * passSpacing + ft * passSpeed
-          const lane = i % 2 === 0 ? -2.2 : 2.2
-          const cp = course.point(curD, lane)
-          const ch = course.yaw(curD)
-          item.group.position.copy(cp)
-          pose(item.group, ch, ch, course.laneGrade(curD, lane))
-          item.group.visible = true
-          if (item.model && 'wheels' in item.model) {
-            for (const w of item.model.wheels) w.rotation.x -= dt * 36
-          }
-          if (item.model && 'exhaust' in item.model) {
-            for (const jet of item.model.exhaust) jet.visible = (i + Math.floor(t * 14)) % 5 === 0
-          }
-          if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
-            item.model.rearLight(Math.floor(t * 12 + i) % 2 === 0, 1.35)
-          }
-        }
+        launchCamera(camera, course, seconds, showcaseList.length)
       } else if (entry) {
         if (idx !== lastShowcaseIdx) {
           lastShowcaseIdx = idx
@@ -4856,19 +4800,7 @@ async function init() {
         camera.updateProjectionMatrix()
       }
       if (sound) {
-        const shot =
-          t < windowEnd
-            ? blip
-            : t < aerialEnd
-              ? { rev: 0.24, throttle: 0.25, pop: false, distance: 12 }
-              : t < burnoutEnd
-                ? {
-                    rev: 0.74 + 0.16 * Math.sin(t * 26),
-                    throttle: 0.92,
-                    pop: Math.floor(t * 10) % 4 === 0,
-                    distance: 7,
-                  }
-                : packSound(t - burnoutEnd, showcaseList.length)
+        const shot = t < windowEnd ? blip : packSound(t - burnoutEnd, showcaseList.length)
         motor?.update(box, shot.throttle > 0.15, false, sky, 0, shot)
       }
       const inDualShot = Boolean(entryB && t < windowEnd)

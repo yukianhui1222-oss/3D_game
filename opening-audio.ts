@@ -1,4 +1,5 @@
 import { MathUtils } from 'three'
+import { aerialDur, burnoutDur, passTime } from './opening-launch.ts'
 
 const ease = MathUtils.smoothstep
 // [throttle opening, peak, return to idle, strength], in fractions of a shot.
@@ -22,20 +23,27 @@ export function openingRev(index: number, u: number) {
   return { rev, throttle, pop, distance: 5 }
 }
 
-// Share the camera pass times with the moving grid. Zero is the trackside cut.
-export const passSpeed = 64, passSpacing = 8.5, passStart = -18, cameraD = 14
+// Same clock as the car poses. Carry the revs through the camera cut.
 export function packSound(seconds: number, count: number) {
-  const first = (cameraD - passStart) / passSpeed
-  const last = first + (count - 1) * passSpacing / passSpeed
-  const build = ease(seconds, -1.65, 0.35)
-  const away = ease(seconds, last - 0.14, last + 0.92)
-  const approach = ease(seconds, -0.55, first)
-  const pulse = Math.sin((seconds - first) * 2 * Math.PI * passSpeed / passSpacing)
-  const passing = approach * (1 - ease(seconds, last - 0.08, last + 0.12))
+  const aerial = ease(seconds, -burnoutDur - aerialDur, -burnoutDur)
+  const burn = ease(seconds, -burnoutDur, -burnoutDur + .48)
+  const bite = ease(seconds, -.08, .21)
+  const load = ease(seconds, .21, 1.65)
+  const last = passTime(count - 1)
+  const away = ease(seconds, last - .04, last + .9)
+  const hold = burn * (1 - ease(seconds, -.55, 0))
+  const flutter = hold * (.047 * Math.sin(seconds * 8) + .015 * Math.sin(seconds * 19))
+  const shift = (at: number) => ease(seconds, at, at + .08) * (1 - ease(seconds, at + .08, at + .38))
+  const shifts = shift(1.64) + shift(2.64)
+  let pass = 0
+  for (let i = 0; i < count; i++) {
+    const offset = seconds - passTime(i)
+    pass += (i % 2 ? .48 : 1) * Math.exp(-55 * offset * offset)
+  }
   return {
-    rev: 0.07 + 0.82 * build - 0.25 * away + 0.025 * passing * pulse,
-    throttle: ease(seconds, -1.75, 0.05) * (1 - 0.77 * away),
-    distance: 5 + 14 * ease(seconds, -2.2, -0.75) - 14 * approach +
-      passing * (1 - pulse) + 19 * Math.max(0, seconds - last) ** 2,
+    rev: .07 + .17 * aerial + .56 * burn + flutter - .23 * bite + .35 * load -
+      .1 * shifts + .025 * pass - .33 * away,
+    throttle: (.25 * aerial + .66 * burn + flutter + .08 * bite - .21 * shifts) * (1 - .8 * away),
+    distance: 5 + 8 * aerial - 6 * burn - 1.1 * load - 1.8 * pass + 25 * Math.max(0, seconds - last) ** 2,
   }
 }
