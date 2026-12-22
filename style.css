@@ -4487,18 +4487,19 @@ body.filming #sound {
   color: #facc15 !important;
 }
 
-/* ── Premium F1 25 Super Licence redesign for #profileDialog ── */
+/* ── High-contrast Bright F1 Super Licence redesign for #profileDialog ── */
 #profileDialog {
-  width: min(860px, 94vw) !important;
-  max-height: 92vh !important;
-  padding: 34px 40px 32px !important;
-  border-radius: 20px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  width: min(820px, 94vw) !important;
+  max-height: 88vh !important;
+  padding: 24px 30px 22px !important;
+  border-radius: 22px !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
   background:
-    radial-gradient(ellipse at 12% 0%, rgba(51, 245, 255, 0.12) 0%, transparent 48%),
-    radial-gradient(ellipse at 92% 100%, rgba(255, 34, 68, 0.1) 0%, transparent 48%),
-    linear-gradient(160deg, rgba(11, 16, 32, 0.96) 0%, rgba(7, 10, 22, 0.98) 100%) !important;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(51, 245, 255, 0.08) inset !important;
+    radial-gradient(ellipse at 0% 0%, rgba(14, 165, 233, 0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, rgba(244, 63, 94, 0.08) 0%, transparent 45%),
+    linear-gradient(165deg, #f8fafc 0%, #eef2f7 100%) !important;
+  color: #0f172a !important;
+  box-shadow: 0 28px 80px rgba(2, 6, 23, 0.52), 0 1px 0 rgba(255, 255, 255, 0.9) inset !important;
   backdrop-filter: blur(18px) !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -4510,85 +4511,89 @@ body.filming #sound {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #ff2244 0%, #33f5ff 55%, #22e58a 100%);
+  height: 5px;
+  background: linear-gradient(90deg, #e11d48 0%, #0284c7 52%, #10b981 100%);
 }
 #profileDialog .pickerHeader {
-  margin-bottom: 18px !important;
-  padding-bottom: 14px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  margin-bottom: 14px !important;
+  padding-bottom: 10px !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1) !important;
 }
 #profileDialog #profileTitle {
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(26px, 2.8vw, 34px) !important;
+  font-size: clamp(22px, 2.4vw, 28px) !important;
   letter-spacing: 0.06em !important;
   text-transform: uppercase;
-  color: #ffffff !important;
+  color: #0f172a !important;
 }
 #profileDialog #cloudStatus {
   display: inline-block;
-  margin-top: 6px;
+  margin-top: 3px;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.14em !important;
-  color: rgba(51, 245, 255, 0.85) !important;
+  letter-spacing: 0.1em !important;
+  color: #0369a1 !important;
 }
 #profileDialog #closeProfile {
-  width: 40px !important;
-  height: 40px !important;
+  width: 38px !important;
+  height: 38px !important;
   font-size: 22px !important;
   border-radius: 50% !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
-  color: #fff !important;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
 }
 #profileDialog #closeProfile:hover {
-  background: rgba(255, 34, 68, 0.2) !important;
-  border-color: rgba(255, 34, 68, 0.65) !important;
+  background: #e11d48 !important;
+  border-color: #e11d48 !important;
+  color: #ffffff !important;
   transform: rotate(90deg);
 }
 #profileDialog .profHead {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 20px !important;
-  padding: 22px 26px !important;
-  border-radius: 16px !important;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(51, 245, 255, 0.04) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  margin-bottom: 18px !important;
+  gap: 16px !important;
+  padding: 15px 20px !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+  margin-bottom: 12px !important;
 }
 #profileDialog #profName {
   display: block;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(26px, 3vw, 34px) !important;
+  font-size: clamp(22px, 2.6vw, 28px) !important;
   font-weight: 900 !important;
-  letter-spacing: 0.04em !important;
-  color: #ffffff !important;
+  letter-spacing: 0.03em !important;
+  color: #0f172a !important;
   line-height: 1.15 !important;
 }
 #profileDialog #profEmail {
   display: block;
-  margin-top: 5px;
-  font-size: 15px !important;
-  color: rgba(255, 255, 255, 0.6) !important;
+  margin-top: 2px;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
 }
 #profileDialog .profBadge {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 8px !important;
-  padding: 8px 18px !important;
+  gap: 7px !important;
+  padding: 6px 14px !important;
   border-radius: 999px !important;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.14em !important;
-  color: #7efbf2 !important;
-  background: rgba(34, 229, 138, 0.12) !important;
-  border: 1px solid rgba(34, 229, 138, 0.45) !important;
-  box-shadow: 0 0 18px rgba(34, 229, 138, 0.18) !important;
+  letter-spacing: 0.12em !important;
+  color: #047857 !important;
+  background: #d1fae5 !important;
+  border: 1px solid #6ee7b7 !important;
+  box-shadow: none !important;
   white-space: nowrap;
 }
 #profileDialog .profBadge::before {
@@ -4596,120 +4601,159 @@ body.filming #sound {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #22e58a;
-  box-shadow: 0 0 8px #22e58a;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
 }
 #profileDialog .profRename {
   display: flex !important;
-  gap: 12px !important;
-  margin-bottom: 22px !important;
+  gap: 10px !important;
+  margin-bottom: 14px !important;
 }
 #profileDialog #profNameInput {
   flex: 1;
-  padding: 14px 20px !important;
-  border-radius: 12px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  background: rgba(4, 7, 16, 0.72) !important;
-  color: #ffffff !important;
-  font-size: 17px !important;
+  padding: 10px 16px !important;
+  border-radius: 10px !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 15px !important;
   font-weight: 600 !important;
   outline: none !important;
   transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
 }
+#profileDialog #profNameInput::placeholder {
+  color: #94a3b8;
+}
 #profileDialog #profNameInput:focus {
-  border-color: rgba(51, 245, 255, 0.7) !important;
-  box-shadow: 0 0 0 3px rgba(51, 245, 255, 0.14) !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18) !important;
 }
 #profileDialog #profSaveName {
-  padding: 0 26px !important;
-  border-radius: 12px !important;
-  border: 1px solid rgba(51, 245, 255, 0.45) !important;
-  background: rgba(51, 245, 255, 0.12) !important;
-  color: #33f5ff !important;
+  padding: 0 20px !important;
+  border-radius: 10px !important;
+  border: 1px solid #0284c7 !important;
+  background: #0284c7 !important;
+  color: #ffffff !important;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 16px !important;
+  font-size: 15px !important;
   font-weight: 700 !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease !important;
 }
 #profileDialog #profSaveName:hover {
-  background: #33f5ff !important;
-  color: #050a14 !important;
-  box-shadow: 0 0 20px rgba(51, 245, 255, 0.45) !important;
+  background: #0369a1 !important;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28) !important;
+  transform: translateY(-1px);
 }
-#profileDialog .profStats {
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  gap: 10px !important;
-  margin-bottom: 24px !important;
+#profileDialog .profSections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
 }
-#profileDialog .profStats > div {
+#profileDialog .profGroup {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+#profileDialog .profGroupRanked {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef9c3 55%, #ecfdf5 100%);
+  border: 1px solid #fcd34d;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.1);
+}
+#profileDialog .profGroupTitle {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #475569;
+  margin-bottom: 8px;
+  padding-left: 2px;
+}
+#profileDialog .profGroupRanked .profGroupTitle {
+  color: #92400e;
+}
+#profileDialog .profGrid {
+  display: grid;
+  gap: 10px;
+}
+#profileDialog .profGrid2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#profileDialog .profGrid3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#profileDialog .profCard {
   position: relative;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 20px !important;
-  padding: 16px 24px 16px 28px !important;
-  border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.035) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 14px 11px 18px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
   overflow: hidden;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
-#profileDialog .profStats > div::before {
+#profileDialog .profCard::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 10px;
-  bottom: 10px;
+  top: 0;
+  bottom: 0;
   width: 4px;
-  border-radius: 2px;
-  background: var(--stat-accent, #33f5ff);
+  background: var(--stat-accent, #0284c7);
 }
-#profileDialog .profStats > div:nth-child(1) { --stat-accent: #facc15; }
-#profileDialog .profStats > div:nth-child(2) { --stat-accent: #33f5ff; }
-#profileDialog .profStats > div:nth-child(3) { --stat-accent: #22e58a; }
-#profileDialog .profStats > div:nth-child(4) { --stat-accent: #ff5fa2; }
-#profileDialog .profStats > div:nth-child(5) { --stat-accent: #a855f7; }
-#profileDialog .profStats > div:nth-child(6) { --stat-accent: #e2e8f0; }
-#profileDialog .profStats > div:hover {
-  transform: translateX(4px);
-  background: rgba(255, 255, 255, 0.065) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
+#profileDialog .profCard:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.18);
 }
-#profileDialog .profStats small {
+#profileDialog .profCard.tone-amber { --stat-accent: #f59e0b; background: #fffbeb; border-color: #fde68a; }
+#profileDialog .profCard.tone-cyan { --stat-accent: #06b6d4; background: #ecfeff; border-color: #a5f3fc; }
+#profileDialog .profCard.tone-gold { --stat-accent: #eab308; background: #ffffff; border-color: #fde047; }
+#profileDialog .profCard.tone-emerald { --stat-accent: #10b981; background: #ffffff; border-color: #a7f3d0; }
+#profileDialog .profCard.tone-violet { --stat-accent: #8b5cf6; background: #ffffff; border-color: #ddd6fe; }
+#profileDialog .profCard.tone-rose { --stat-accent: #f43f5e; background: #fff1f2; border-color: #fecdd3; }
+#profileDialog .profCard.tone-blue { --stat-accent: #3b82f6; background: #eff6ff; border-color: #bfdbfe; }
+#profileDialog .profCard.tone-teal { --stat-accent: #14b8a6; background: #f0fdfa; border-color: #99f6e4; }
+#profileDialog .profCard.tone-slate { --stat-accent: #475569; background: #f8fafc; border-color: #cbd5e1; }
+#profileDialog .profCard small {
   display: block;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 15px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.18em !important;
-  color: rgba(255, 255, 255, 0.62) !important;
-  margin-bottom: 0 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+  color: #475569 !important;
   white-space: nowrap;
 }
-#profileDialog .profStats strong {
+#profileDialog .profCard strong {
   display: block;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(19px, 1.9vw, 24px) !important;
+  font-size: clamp(16px, 1.65vw, 21px) !important;
   font-weight: 800 !important;
-  color: #ffffff !important;
-  text-align: right;
+  color: #0f172a !important;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #profileDialog .lobbyFoot {
   display: grid !important;
   grid-template-columns: 1fr 1fr !important;
-  gap: 14px !important;
+  gap: 12px !important;
   margin-top: 0 !important;
 }
 #profileDialog #syncCloud,
 #profileDialog #signOutBtn {
-  height: 52px !important;
-  border-radius: 12px !important;
+  height: 44px !important;
+  border-radius: 10px !important;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: 15px !important;
+  font-size: 13px !important;
   font-weight: 800 !important;
   letter-spacing: 0.1em !important;
   text-transform: uppercase;
@@ -4717,39 +4761,54 @@ body.filming #sound {
   transition: transform 0.16s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
 }
 #profileDialog #syncCloud {
-  background: linear-gradient(90deg, rgba(51, 245, 255, 0.18), rgba(0, 224, 184, 0.14)) !important;
-  border: 1px solid rgba(51, 245, 255, 0.55) !important;
-  color: #33f5ff !important;
+  background: linear-gradient(90deg, #0284c7, #0d9488) !important;
+  border: 1px solid #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
 }
 #profileDialog #syncCloud:hover {
-  background: linear-gradient(90deg, #33f5ff, #00e0b8) !important;
-  color: #050a14 !important;
-  box-shadow: 0 0 24px rgba(51, 245, 255, 0.42) !important;
+  background: linear-gradient(90deg, #0369a1, #0f766e) !important;
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35) !important;
   transform: translateY(-1px);
 }
 #profileDialog #signOutBtn {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: rgba(255, 255, 255, 0.85) !important;
+  background: #ffffff !important;
+  border: 1px solid #fecdd3 !important;
+  color: #be123c !important;
 }
 #profileDialog #signOutBtn:hover {
-  background: rgba(255, 34, 68, 0.2) !important;
-  border-color: rgba(255, 34, 68, 0.65) !important;
-  color: #ff6b81 !important;
+  background: #e11d48 !important;
+  border-color: #e11d48 !important;
+  color: #ffffff !important;
   transform: translateY(-1px);
 }
 #profileDialog #authMsg:empty {
   display: none !important;
 }
 #profileDialog #authMsg {
-  margin-top: 10px !important;
+  margin-top: 8px !important;
+  color: #be123c !important;
+  font-weight: 700 !important;
 }
-@media (max-width: 560px) {
+/* Also keep login/signup view readable on the bright card */
+#profileDialog .onlineField {
+  color: #334155 !important;
+}
+#profileDialog .onlineField input {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+@media (max-width: 640px) {
   #profileDialog {
-    padding: 24px 20px 22px !important;
+    padding: 20px 16px 18px !important;
   }
-  #profileDialog .profStats > div {
-    padding: 13px 16px 13px 20px !important;
+  #profileDialog .profGrid2,
+  #profileDialog .profGrid3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  #profileDialog .profCard strong {
+    font-size: 16px !important;
   }
 }
 

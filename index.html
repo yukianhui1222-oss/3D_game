@@ -212,16 +212,31 @@
           <input id="profNameInput" maxlength="16" aria-label="Update driver name" placeholder="Driver name" />
           <button id="profSaveName">Update name</button>
         </div>
-        <div class="profStats">
-          <div><small>CREDITS</small><strong id="profCredits">0 CR</strong></div>
-          <div><small>STARS</small><strong id="profStars">0 / 60</strong></div>
-          <div><small>RANKED PTS</small><strong id="profRankedPts">0</strong></div>
-          <div><small>MATCHES / WINS</small><strong id="profRankedMatches">0 / 0</strong></div>
-          <div><small>BEST FINISH</small><strong id="profRankedBest">—</strong></div>
-          <div><small>WINS (CAREER)</small><strong id="profWins">0</strong></div>
-          <div><small>PEAK KM/H</small><strong id="profPeak">0</strong></div>
-          <div><small>BEST DRIFT</small><strong id="profDrift">0</strong></div>
-          <div><small>ACTIVE CAR</small><strong id="profCar">—</strong></div>
+        <div class="profSections">
+          <div class="profGroup">
+            <div class="profGroupTitle">WALLET &amp; PROGRESS</div>
+            <div class="profGrid profGrid2">
+              <div class="profCard tone-amber"><small>CREDITS</small><strong id="profCredits">0 CR</strong></div>
+              <div class="profCard tone-cyan"><small>STARS</small><strong id="profStars">0 / 60</strong></div>
+            </div>
+          </div>
+          <div class="profGroup profGroupRanked">
+            <div class="profGroupTitle">RANKED MATCH · 22 GRID</div>
+            <div class="profGrid profGrid3">
+              <div class="profCard tone-gold"><small>RANKED PTS</small><strong id="profRankedPts">0</strong></div>
+              <div class="profCard tone-emerald"><small>MATCHES / WINS</small><strong id="profRankedMatches">0 / 0</strong></div>
+              <div class="profCard tone-violet"><small>BEST FINISH</small><strong id="profRankedBest">—</strong></div>
+            </div>
+          </div>
+          <div class="profGroup">
+            <div class="profGroupTitle">CAREER TELEMETRY</div>
+            <div class="profGrid profGrid2">
+              <div class="profCard tone-rose"><small>WINS (CAREER)</small><strong id="profWins">0</strong></div>
+              <div class="profCard tone-blue"><small>PEAK KM/H</small><strong id="profPeak">0</strong></div>
+              <div class="profCard tone-teal"><small>BEST DRIFT</small><strong id="profDrift">0</strong></div>
+              <div class="profCard tone-slate"><small>ACTIVE CAR</small><strong id="profCar">—</strong></div>
+            </div>
+          </div>
         </div>
         <div class="lobbyFoot">
           <button id="syncCloud">Sync Now</button>
