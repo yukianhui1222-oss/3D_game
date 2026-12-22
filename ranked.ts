@@ -123,8 +123,26 @@ export const rankedTiers: RankedTier[] = [
 ]
 
 const tierKey = 'nr.rankedTier'
+const resetKey = 'nr.rankedResetV2'
+
+let resetChecked = false
+function ensureFreshSeasonOnce(): void {
+  if (resetChecked) return
+  resetChecked = true
+  try {
+    if (localStorage.getItem(resetKey) === '1') return
+    localStorage.setItem('nr.f1Points', '0')
+    localStorage.setItem('nr.rankedMatches', '0')
+    localStorage.setItem('nr.rankedWins', '0')
+    localStorage.setItem('nr.rankedBest', '0')
+    localStorage.setItem(tierKey, '0')
+    localStorage.setItem(resetKey, '1')
+  } catch {}
+}
+ensureFreshSeasonOnce()
 
 export function readRankedNum(key: string): number {
+  ensureFreshSeasonOnce()
   try {
     return Number(localStorage.getItem('nr.' + key)) || 0
   } catch {
@@ -133,6 +151,7 @@ export function readRankedNum(key: string): number {
 }
 
 export function loadRankedTier(): number {
+  ensureFreshSeasonOnce()
   try {
     const raw = Number(localStorage.getItem(tierKey)) || 0
     return Math.max(0, Math.min(rankedTiers.length - 1, Math.floor(raw)))
