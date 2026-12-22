@@ -122,14 +122,14 @@ dialog button:focus-visible,
 }
 
 #menu h1 {
-  margin: 0 0 6px !important;
+  margin: 0 0 8px !important;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(54px, 4.6vw, 88px) !important;
+  font-size: clamp(66px, 5.8vw, 112px) !important;
   font-weight: 900 !important;
   font-style: italic !important;
-  line-height: 0.94 !important;
+  line-height: 0.9 !important;
   letter-spacing: -0.02em !important;
-  padding-right: 0.22em !important;
+  padding-right: 0.24em !important;
   white-space: nowrap !important;
   overflow: visible !important;
   color: #ffffff !important;
