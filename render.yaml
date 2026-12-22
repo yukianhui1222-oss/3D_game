@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: neon-rush-multiplayer
+    env: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.mjs
+    envVars:
+      - key: PORT
+        value: 5185

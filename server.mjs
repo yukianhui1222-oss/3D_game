@@ -5,6 +5,8 @@ const wss = new WebSocketServer({ host: '0.0.0.0', port: PORT })
 
 /** @type {Map<string, any>} */
 const rooms = new Map()
+const MAX_PLAYERS = 4
+const MATCH_COUNTDOWN_SEC = 10
 
 function makeCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -26,6 +28,56 @@ function broadcast(room, msg, exceptId = '') {
   }
 }
 
+function publicRoomsSnapshot() {
+  const list = []
+  for (const room of rooms.values()) {
+    list.push({
+      code: room.code,
+      track: room.track,
+      weather: room.weather,
+      count: room.players.length,
+      max: MAX_PLAYERS,
+      started: room.started,
+      isPublic: Boolean(room.isPublic),
+      countdown: room.matchCountdown ?? null,
+    })
+  }
+  return { type: 'room_list', rooms: list }
+}
+
+function broadcastRoomList() {
+  const payload = JSON.stringify(publicRoomsSnapshot())
+  for (const client of wss.clients) {
+    if (client.readyState === 1) client.send(payload)
+  }
+}
+
+function emitMatchStatus(room) {
+  if (!room.isPublic) return
+  broadcast(room, {
+    type: 'match_status',
+    code: room.code,
+    count: room.players.length,
+    max: MAX_PLAYERS,
+    countdown: room.started ? null : (room.matchCountdown ?? null),
+    started: room.started,
+  })
+}
+
+function launchRoom(room) {
+  room.started = true
+  room.matchCountdown = null
+  for (const p of room.players) p.finish = 0
+  broadcast(room, {
+    type: 'start',
+    track: room.track,
+    weather: room.weather,
+    startAt: Date.now() + 800,
+    players: roomSnapshot(room).players,
+  })
+  broadcastRoomList()
+}
+
 function roomSnapshot(room) {
   return {
     type: 'room',
@@ -34,6 +86,8 @@ function roomSnapshot(room) {
     track: room.track,
     weather: room.weather,
     started: room.started,
+    isPublic: Boolean(room.isPublic),
+    matchCountdown: room.matchCountdown ?? null,
     players: room.players.map((p) => ({
       id: p.id,
       slot: p.slot,
@@ -57,27 +111,122 @@ function removePlayer(ws) {
   const [left] = room.players.splice(idx, 1)
   if (room.players.length === 0) {
     rooms.delete(code)
+    broadcastRoomList()
     return
   }
   if (room.hostId === left.id) {
     room.hostId = room.players[0].id
     room.players[0].ready = true
   }
+  if (room.isPublic && !room.started && room.players.length < 2) {
+    room.matchCountdown = null
+  }
   broadcast(room, { type: 'left', id: left.id })
   broadcast(room, roomSnapshot(room))
+  emitMatchStatus(room)
+  broadcastRoomList()
 }
+
+// Tick active quick-match countdowns every second so 2-3 players don't wait forever.
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (!room.isPublic || room.started) continue
+    if (room.players.length >= MAX_PLAYERS) {
+      launchRoom(room)
+      continue
+    }
+    if (room.players.length >= 2) {
+      if (room.matchCountdown == null) room.matchCountdown = MATCH_COUNTDOWN_SEC
+      else room.matchCountdown--
+      if (room.matchCountdown <= 0) {
+        launchRoom(room)
+      } else {
+        emitMatchStatus(room)
+        broadcastRoomList()
+      }
+    } else if (room.matchCountdown != null) {
+      room.matchCountdown = null
+      emitMatchStatus(room)
+    }
+  }
+}, 1000)
 
 let nextId = 1
 
 wss.on('connection', (ws) => {
   ws.playerId = 'p' + nextId++
   ws.roomCode = null
+  send(ws, publicRoomsSnapshot())
 
   ws.on('message', (raw) => {
     let msg
     try {
       msg = JSON.parse(String(raw))
     } catch {
+      return
+    }
+
+    if (msg.type === 'list_rooms') {
+      send(ws, publicRoomsSnapshot())
+      return
+    }
+
+    if (msg.type === 'match_join') {
+      removePlayer(ws)
+      // Find first open unstarted public matchmaking room
+      let room = null
+      for (const r of rooms.values()) {
+        if (r.isPublic && !r.started && r.players.length < MAX_PLAYERS) {
+          room = r
+          break
+        }
+      }
+      if (!room) {
+        const code = makeCode()
+        room = {
+          code,
+          hostId: ws.playerId,
+          track: Number(msg.track) || 0,
+          weather: Number(msg.weather) || 0,
+          started: false,
+          isPublic: true,
+          matchCountdown: null,
+          players: [],
+        }
+        rooms.set(code, room)
+      }
+      const used = new Set(room.players.map((p) => p.slot))
+      let slot = 0
+      while (used.has(slot)) slot++
+      const player = {
+        id: ws.playerId,
+        ws,
+        slot,
+        name: String(msg.name || `Driver ${slot + 1}`).slice(0, 16),
+        carId: Number(msg.carId) || 6,
+        paint: Number(msg.paint) || 0,
+        ready: true,
+        finish: 0,
+      }
+      room.players.push(player)
+      ws.roomCode = room.code
+      send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id })
+      broadcast(room, roomSnapshot(room), player.id)
+      if (room.players.length >= MAX_PLAYERS) {
+        launchRoom(room)
+      } else {
+        if (room.players.length >= 2 && room.matchCountdown == null) {
+          room.matchCountdown = MATCH_COUNTDOWN_SEC
+        }
+        emitMatchStatus(room)
+        broadcastRoomList()
+      }
+      return
+    }
+
+    if (msg.type === 'match_cancel') {
+      removePlayer(ws)
+      send(ws, { type: 'match_status', code: null, count: 0, max: MAX_PLAYERS, countdown: null, started: false })
       return
     }
 
@@ -100,11 +249,14 @@ wss.on('connection', (ws) => {
         track: Number(msg.track) || 0,
         weather: Number(msg.weather) || 0,
         started: false,
+        isPublic: msg.isPublic !== false,
+        matchCountdown: null,
         players: [player],
       }
       rooms.set(code, room)
       ws.roomCode = code
       send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id })
+      broadcastRoomList()
       return
     }
 
@@ -113,12 +265,11 @@ wss.on('connection', (ws) => {
       const room = rooms.get(code)
       if (!room) return send(ws, { type: 'error', message: 'Room not found' })
       if (room.started) return send(ws, { type: 'error', message: 'Race already in progress' })
-      if (room.players.length >= 4) return send(ws, { type: 'error', message: 'Room is full (max 4)' })
+      if (room.players.length >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room is full (max 4)' })
 
       removePlayer(ws)
       const used = new Set(room.players.map((p) => p.slot))
       let slot = 0
-      while (used.has(slot)) slot++
 
       const player = {
         id: ws.playerId,
@@ -134,6 +285,7 @@ wss.on('connection', (ws) => {
       ws.roomCode = code
       send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id })
       broadcast(room, roomSnapshot(room), player.id)
+      broadcastRoomList()
       return
     }
 

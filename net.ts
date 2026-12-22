@@ -14,7 +14,28 @@ export interface RoomState {
   track: number
   weather: number
   started: boolean
+  isPublic?: boolean
+  matchCountdown?: number | null
   players: RoomPlayer[]
+}
+
+export interface PublicRoomInfo {
+  code: string
+  track: number
+  weather: number
+  count: number
+  max: number
+  started: boolean
+  isPublic: boolean
+  countdown: number | null
+}
+
+export interface MatchStatus {
+  code: string | null
+  count: number
+  max: number
+  countdown: number | null
+  started: boolean
 }
 
 export interface CarSnapshot {
@@ -53,9 +74,17 @@ export interface NetHooks {
   onRoom: (room: RoomState | null, selfId: string) => void
   onStart: (payload: StartPayload) => void
   onError: (message: string) => void
+  onRooms?: (rooms: PublicRoomInfo[]) => void
+  onMatch?: (status: MatchStatus) => void
 }
 
 function defaultUrl() {
+  try {
+    const qp = new URLSearchParams(location.search).get('ws')
+    if (qp) return qp
+    const saved = localStorage.getItem('nr.wsUrl')
+    if (saved) return saved
+  } catch {}
   const host = location.hostname || '127.0.0.1'
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${proto}//${host}:5185`
@@ -78,6 +107,7 @@ export function createNet(hooks: NetHooks) {
     }
     ws.onopen = () => {
       hooks.onStatus(true)
+      send({ type: 'list_rooms' })
     }
     ws.onclose = () => {
       hooks.onStatus(false)
@@ -152,6 +182,16 @@ export function createNet(hooks: NetHooks) {
           cur.brake = !!msg.brake
           cur.seen = performance.now()
         }
+      } else if (msg.type === 'room_list') {
+        hooks.onRooms?.(Array.isArray(msg.rooms) ? msg.rooms : [])
+      } else if (msg.type === 'match_status') {
+        hooks.onMatch?.({
+          code: msg.code ?? null,
+          count: Number(msg.count) || 0,
+          max: Number(msg.max) || 4,
+          countdown: msg.countdown ?? null,
+          started: Boolean(msg.started),
+        })
       } else if (msg.type === 'error') {
         hooks.onError(String(msg.message || 'Server error'))
       }
@@ -191,6 +231,10 @@ export function createNet(hooks: NetHooks) {
       send({ type: 'create', name, carId, paint, track, weather }),
     joinRoom: (code: string, name: string, carId: number, paint: number) =>
       send({ type: 'join', code, name, carId, paint }),
+    quickMatch: (name: string, carId: number, paint: number, track: number, weather: number) =>
+      send({ type: 'match_join', name, carId, paint, track, weather }),
+    cancelMatch: () => send({ type: 'match_cancel' }),
+    listRooms: () => send({ type: 'list_rooms' }),
     setConfig: (track: number, weather: number) => send({ type: 'config', track, weather }),
     setReady: (ready: boolean, name: string, carId: number, paint: number) =>
       send({ type: 'ready', ready, name, carId, paint }),

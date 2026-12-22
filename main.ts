@@ -571,8 +571,21 @@ async function init() {
   function renderRoom(room: RoomState | null, selfId: string) {
     show('onlineEntry', !room)
     show('onlineLobby', !!room)
-    if (!room) return
+    if (!room) {
+      show('matchBar', false)
+      return
+    }
     text('lobbyCode', room.code)
+    const isMatch = Boolean(room.isPublic && !room.started)
+    show('matchBar', isMatch && room.matchCountdown != null)
+    if (isMatch && room.matchCountdown != null) {
+      text(
+        'matchStatusText',
+        lang === 'zh'
+          ? `已匹配 ${room.players.length} / 4 人 · ${room.matchCountdown} 秒后自动发车`
+          : `MATCHED ${room.players.length} / 4 · LAUNCHING IN ${room.matchCountdown}s`,
+      )
+    }
     const isHost = room.hostId === selfId
     lobbyTrack.value = String(room.track)
     lobbyWeather.value = String(room.weather)
@@ -617,10 +630,56 @@ async function init() {
       start(false)
     },
     onError: (msg) => text('onlineError', msg),
+    onRooms: (rooms) => {
+      const host = $('publicRooms')
+      if (!rooms.length) {
+        host.innerHTML = `<div class="pubRoomEmpty">${lang === 'zh' ? '暂无公开房间 · 点击「快速匹配」开启第一局' : 'No open rooms · Click Quick Match to start'}</div>`
+        return
+      }
+      host.innerHTML = rooms
+        .map((r) => {
+          const trackLabel = circuits[r.track]?.name || 'Circuit'
+          const disabled = r.started || r.count >= r.max
+          const btnLabel = r.started
+            ? (lang === 'zh' ? '比赛中' : 'RACING')
+            : r.count >= r.max
+              ? (lang === 'zh' ? '已满' : 'FULL')
+              : (lang === 'zh' ? '加入' : 'JOIN')
+          return `<div class="pubRoomRow"><span><b>${r.code}</b><small>${trackLabel} · ${r.count}/${r.max}</small></span><button type="button" data-code="${r.code}" ${disabled ? 'disabled' : ''}>${btnLabel}</button></div>`
+        })
+        .join('')
+      host.querySelectorAll('button[data-code]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const code = (btn as HTMLElement).dataset.code || ''
+          if (code) net.joinRoom(code, driverName(), fleet[selected].id, garagePaint[selected])
+        })
+      })
+    },
+    onMatch: (st) => {
+      if (!st.code || st.started) {
+        show('matchBar', false)
+        return
+      }
+      show('matchBar', true)
+      text(
+        'matchStatusText',
+        st.countdown != null
+          ? lang === 'zh'
+            ? `已匹配 ${st.count} / ${st.max} 人 · ${st.countdown} 秒后自动发车`
+            : `MATCHED ${st.count} / ${st.max} · LAUNCHING IN ${st.countdown}s`
+          : lang === 'zh'
+            ? `正在寻找真实玩家… ${st.count} / ${st.max}`
+            : `SEARCHING FOR PLAYERS… ${st.count} / ${st.max}`,
+      )
+    },
   })
   $('openOnline').onclick = () => {
     text('onlineError', '')
     net.connect()
+    net.listRooms()
+    text('quickMatch', lang === 'zh' ? '快速匹配' : 'Quick Match')
+    text('publicRoomsTitle', lang === 'zh' ? '公开房间列表' : 'Public Rooms')
+    text('matchCancel', lang === 'zh' ? '取消' : 'Cancel')
     if (net.room()?.started) {
       if (net.room()?.hostId === net.selfId()) net.backToLobby()
       else net.leave()
@@ -628,6 +687,12 @@ async function init() {
     onlineDialog.showModal()
   }
   $('closeOnline').onclick = () => onlineDialog.close()
+  $('quickMatch').onclick = () => {
+    text('onlineError', '')
+    net.quickMatch(driverName(), fleet[selected].id, garagePaint[selected], choice, weather)
+  }
+  $('matchCancel').onclick = () => net.cancelMatch()
+  $('refreshRooms').onclick = () => net.listRooms()
   $('createRoom').onclick = () =>
     net.createRoom(driverName(), fleet[selected].id, garagePaint[selected], choice, weather)
   $('joinRoom').onclick = () =>

@@ -231,15 +231,27 @@
         <label class="onlineField">Driver name
           <input id="playerName" maxlength="16" autocomplete="off" placeholder="Driver" />
         </label>
+        <button class="primary" id="quickMatch">Quick Match</button>
         <div class="onlineActions">
-          <button class="primary" id="createRoom">Create Room</button>
+          <button id="createRoom">Create Room</button>
           <div class="joinBox">
             <input id="roomCode" maxlength="4" autocomplete="off" placeholder="CODE" aria-label="Room code" />
             <button id="joinRoom">Join</button>
           </div>
         </div>
+        <div class="publicRoomsWrap">
+          <div class="publicRoomsHead">
+            <span id="publicRoomsTitle">Public Rooms</span>
+            <button id="refreshRooms" type="button">↻</button>
+          </div>
+          <div id="publicRooms"></div>
+        </div>
       </div>
       <div id="onlineLobby" hidden>
+        <div id="matchBar" hidden>
+          <span id="matchStatusText">Matching…</span>
+          <button id="matchCancel" type="button">Cancel</button>
+        </div>
         <div class="lobbyTop">
           <div class="roomBadge">ROOM <strong id="lobbyCode">----</strong></div>
           <button id="copyCode">Copy code</button>
