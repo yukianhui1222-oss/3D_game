@@ -4835,7 +4835,19 @@ async function init() {
         camera.updateProjectionMatrix()
       }
       if (sound) {
-        const shot = t < windowEnd ? blip : packSound(t - aerialEnd, showcaseList.length)
+        const shot =
+          t < windowEnd
+            ? blip
+            : t < aerialEnd
+              ? { rev: 0.24, throttle: 0.25, pop: false, distance: 12 }
+              : t < burnoutEnd
+                ? {
+                    rev: 0.74 + 0.16 * Math.sin(t * 26),
+                    throttle: 0.92,
+                    pop: Math.floor(t * 10) % 4 === 0,
+                    distance: 7,
+                  }
+                : packSound(t - burnoutEnd, showcaseList.length)
         motor?.update(box, shot.throttle > 0.15, false, sky, 0, shot)
       }
       const inDualShot = Boolean(entryB && t < windowEnd)
