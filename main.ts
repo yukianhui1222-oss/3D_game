@@ -6,6 +6,7 @@ import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import './paddock.css'
 import './f1-ui.css'
+import * as THREE from 'three'
 import {
   events,
   durationFor,
@@ -3980,28 +3981,131 @@ async function init() {
   }
   addEventListener('resize', resize)
   resize()
+
+  // ── 360° F1 Circular Showroom Stage (11 cars nose-outward, lazy-built) ────
+  const showroomY = 620
+  const showroomRadius = 11.4
+  let showroomGroup: THREE.Group | null = null
+  const showroomAngles = new Map<number, number>()
+  let showroomFocusAngle = 0
+  let showroomLookPos = new THREE.Vector3(0, showroomY + 0.7, 0)
+  function ensureShowroom(): THREE.Group {
+    if (showroomGroup) return showroomGroup
+    const grp = new THREE.Group()
+    grp.position.set(0, showroomY, 0)
+
+    // Matte dark-carbon circular floor
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(20, 20, 0.4, 72),
+      new THREE.MeshStandardMaterial({ color: 0x0c1018, roughness: 0.36, metalness: 0.55 }),
+    )
+    floor.position.y = -0.2
+    grp.add(floor)
+
+    // Subtle enclosing cyclorama wall so the track sky never distracts
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(28, 28, 16, 48, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x06080f, side: THREE.BackSide }),
+    )
+    wall.position.y = 7.6
+    grp.add(wall)
+
+    // Outer F1 Racing Red ring & inner subtle cyan ring
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(16.6, 16.95, 96),
+      new THREE.MeshBasicMaterial({ color: 0xe10600, side: THREE.DoubleSide }),
+    )
+    outerRing.rotation.x = -Math.PI / 2
+    outerRing.position.y = 0.02
+    grp.add(outerRing)
+
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(6.8, 7.02, 96),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide }),
+    )
+    innerRing.rotation.x = -Math.PI / 2
+    innerRing.position.y = 0.02
+    grp.add(innerRing)
+
+    // Central dark podium hub
+    const podium = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.8, 0.55, 48),
+      new THREE.MeshStandardMaterial({ color: 0x151b28, roughness: 0.32, metalness: 0.72 }),
+    )
+    podium.position.y = 0.275
+    grp.add(podium)
+
+    // Dedicated clean showroom lighting
+    const topLight = new THREE.PointLight(0xffffff, 650, 56, 1.35)
+    topLight.position.set(0, 12.5, 0)
+    grp.add(topLight)
+    const rimLightA = new THREE.PointLight(0xe10600, 160, 42, 1.5)
+    rimLightA.position.set(16, 5, 16)
+    grp.add(rimLightA)
+    const rimLightB = new THREE.PointLight(0x00e5ff, 150, 42, 1.5)
+    rimLightB.position.set(-16, 5, -16)
+    grp.add(rimLightB)
+    const amb = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.35)
+    grp.add(amb)
+
+    // Place all loaded F1 cars evenly around the circle, noses pointing OUTWARD!
+    const f1Entries = fleet
+      .map((spec, idx) => ({ spec, idx, mesh: cars[idx] }))
+      .filter((e) => isFormulaId(e.spec.id) && !!e.mesh)
+    const count = Math.max(1, f1Entries.length)
+    f1Entries.forEach((e, k) => {
+      const theta = (k / count) * Math.PI * 2
+      const cx = Math.sin(theta) * showroomRadius
+      const cz = Math.cos(theta) * showroomRadius
+      const clone = e.mesh!.group.clone(true)
+      clone.visible = true
+      clone.position.set(cx, 0.02, cz)
+      // Local forward is -Z -> rotateY(theta + PI) points nose radially OUTWARD (+sin(theta), 0, +cos(theta))
+      clone.rotation.set(0, theta + Math.PI, 0)
+      grp.add(clone)
+      showroomAngles.set(e.spec.id, theta)
+    })
+
+    grp.visible = false
+    scene.add(grp)
+    showroomGroup = grp
+    return grp
+  }
+
   function follow(dt: number) {
     if (state === 'menu' && hub.preview()) {
-      menuTime += dt * 0.18
-      if (shopDragX === undefined) previewSpin += dt * 0.14
-      const goal = previewTarget + previewOrbit + previewSpin
-      const err = Math.atan2(Math.sin(goal - previewAngle), Math.cos(goal - previewAngle))
-      previewAngle += err * (1 - Math.exp(-dt * 8))
-      const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
-      const dist = (portrait ? Math.max(9.4, 7.6 / camera.aspect) : Math.max(7.6, 14 / camera.aspect)) * menuZoom
-      const horiz = dist * Math.cos(previewPitch)
-      camera.position.set(
-        -Math.sin(previewAngle) * horiz,
-        Math.max(0.42, 0.68 + dist * Math.sin(previewPitch) + Math.sin(menuTime) * 0.06),
-        Math.cos(previewAngle) * horiz,
+      const sr = ensureShowroom()
+      sr.visible = true
+      const selId = fleet[selected].id
+      const baseTheta = showroomAngles.get(selId) ?? 0
+      const targetErr = Math.atan2(
+        Math.sin(baseTheta - showroomFocusAngle),
+        Math.cos(baseTheta - showroomFocusAngle),
       )
-      camera.lookAt(0, 0.68, 0)
-      if (portrait) camera.rotateX(-0.235)
-      else {
+      showroomFocusAngle += targetErr * (1 - Math.exp(-dt * 5.2))
+      if (shopDragX === undefined) previewSpin += dt * 0.06
+      const relAngle = previewTarget + previewOrbit + previewSpin
+      const carX = Math.sin(showroomFocusAngle) * showroomRadius
+      const carZ = Math.cos(showroomFocusAngle) * showroomRadius
+      const targetLook = new THREE.Vector3(carX, showroomY + 0.68, carZ)
+      showroomLookPos.lerp(targetLook, 1 - Math.exp(-dt * 6.5))
+      const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
+      const dist = portrait ? 7.8 : 6.9
+      const viewTheta = showroomFocusAngle + (relAngle - 0.94) * 0.42
+      camera.position.set(
+        showroomLookPos.x + Math.sin(viewTheta) * dist,
+        showroomY + (portrait ? 2.55 : 2.05),
+        showroomLookPos.z + Math.cos(viewTheta) * dist,
+      )
+      camera.lookAt(showroomLookPos)
+      if (!portrait) {
         const panelW = tourEl.getBoundingClientRect().width || Math.min(innerWidth * 0.36, 540)
-        camera.rotateY(Math.atan((0.424 * panelW) / innerHeight))
+        camera.rotateY(Math.atan((0.36 * panelW) / innerHeight))
       }
-    } else if (state === 'menu') {
+      return
+    }
+    if (showroomGroup) showroomGroup.visible = false
+    if (state === 'menu') {
       menuTime += dt * 0.18
       const narrow = innerWidth < 590 || camera.aspect < 1.12
       const t = orbit + (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
