@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { Group,Texture,Vector3 } from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, Progress } from './race.ts'
-import { createCrews,servicePose } from './pit-crew.ts'
+import { createCrews } from './pit-crew.ts'
+import { servicePose, cornerPose, timing } from './pit-sequence.ts'
+import { createPitAudio, renderTool } from './pit-audio.ts'
 import { layouts } from './pit-rules.ts'
 import { PitRun,surroundings } from './pit.ts'
 import { pitLayout,pathSide,station,teams,opening,boxAt } from './pit-rules.ts'
@@ -163,6 +165,66 @@ test('continuous wall seams share edges and garage fronts are open',()=>{
   }
 })
 
+test('four independent wheel changes clear the spindle before moving along the car',()=>{
+  const starts=new Set()
+  for(let i=0;i<4;i++){
+    let first=true
+    for(let frame=0;frame<=1000;frame++){
+      const t=frame/1000, c=cornerPose(t,i)
+      if(c.loose && first){starts.add(t);first=false}
+      if(c.loose) assert.ok(t>timing.up && t<timing.down)
+      if(c.oldZ<-.15) assert.ok(c.oldX>.38)
+      if(c.newZ>.15) assert.ok(c.newX>.38)
+      if(c.loose) assert.ok(c.newZ-c.oldZ>.724)
+      if(c.u>=timing.lock && c.u<=timing.done) assert.equal(c.push,1)
+    }
+  }
+  assert.equal(starts.size,4)
+})
+
+test('service audio has stereo corner cues, a single drop, and no replay after mute or resync',()=>{
+  const audio=createPitAudio(), heard=[]
+  const ctx={
+    state:'running',sampleRate:24000,
+    createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+    createBufferSource:()=>({
+      playbackRate:{},connect(g){this.g=g;return g},
+      start(){heard.push(this.g.p.pan.value)},stop(){this.onended()},
+    }),
+    createGain:()=>({gain:{},connect(p){this.p=p;return p}}),
+    createStereoPanner:()=>({pan:{},connect(){}}),
+  }
+  const p={stage:'PENALTY_WAIT',serviceTime:2.8,remaining:1}
+  audio.update(p,ctx)
+  assert.equal(heard.length,0)
+  p.stage='PIT_SERVICE'
+  function simulate(from,to,muted=false){
+    for(let f=from;f<=to;f++) {
+      p.remaining=(1-f/180)*p.serviceTime
+      audio.update(p,muted?undefined:ctx)
+    }
+  }
+  simulate(0,180)
+  assert.equal(heard.length,19)
+  for(const pan of [-.78,-.54,.54,.78]) assert.equal(heard.filter(x=>x===pan).length,4)
+  simulate(94,180)
+  assert.equal(heard.length,19)
+  audio.reset()
+  simulate(0,100,true)
+  simulate(101,180)
+  assert.equal(heard.length,29)
+  audio.reset()
+  simulate(152,180)
+  assert.equal(heard.length,30)
+  audio.silence()
+  for(const name of ['jack','undo','pull','seat','lock','vent','drop']){
+    const samples=renderTool(name,48000)
+    assert.ok(samples.every(v=>Math.abs(v)<=1))
+    assert.ok(samples.some(v=>Math.abs(v)>.15))
+    assert.ok(Math.abs(samples.at(-1))<.001)
+  }
+})
+
 test('crew rig leaves penalties untouched, lifts on service and restores model transforms each frame',()=>{
   const scene=new Group(),crew=createCrews(scene),group=new Group()
   group.position.set(21,2,95)
@@ -181,13 +243,16 @@ test('crew rig leaves penalties untouched, lifts on service and restores model t
   let lifted=false,removed=false
   for(let i=0;i<510;i++){
     hold(p)
-    const {working,lift,loose}=servicePose(p)
+    const {working,lift,t}=servicePose(p)
     crew.show({group,wheels},p)
-    if(!working) assert.ok(!loose && !lift)
+    if(!working) assert.equal(lift,0)
     assert.equal(group.position.y,2+lift)
-    assert.ok(wheels.every(w=>w.visible===!loose))
+    for(const w of wheels) {
+      const corner=(w.position.z>0?2:0)+(w.position.x>0?1:0)
+      assert.equal(w.visible,!cornerPose(t,corner).loose)
+    }
     if(lift) lifted=true
-    if(loose) removed=true
+    if(wheels.every(w=>!w.visible)) removed=true
     for(const mesh of scene.children[0].children){
       assert.ok(mesh.count<=mesh.instanceMatrix.count)
       if(i%20===0) assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))

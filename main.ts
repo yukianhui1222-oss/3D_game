@@ -53,7 +53,8 @@ import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './
 import { PitDriver, guidePit, guiding } from './pit-drive.ts'
 import { teamIndex, insideRoad, station } from './pit-rules.ts'
 import { surroundings, type Traffic } from './pit.ts'
-import { createCrews, wheelGun } from './pit-crew.ts'
+import { createCrews } from './pit-crew.ts'
+import { createPitAudio } from './pit-audio.ts'
 import { pitHUD } from './pit-hud.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
@@ -172,12 +173,14 @@ function prepareMusic(ctx: AudioContext) {
   }
 }
 
+const pitAudio = createPitAudio()
 function syncAudio() {
   $('sound').setAttribute('aria-pressed', String(sound))
   syncMenuBgm()
   if (!sound || document.hidden) {
     clearRadio()
     motor?.mute()
+    pitAudio.silence()
     if (audio) void audio.suspend().catch(() => {})
     return
   }
@@ -249,18 +252,20 @@ async function init() {
   let course = circuits[choice]
   let world = buildWorld(scene, course)
   const crews = createCrews(scene)
-  let pitView = 0, serviceSound = 0
+  let pitView = 0
+  let oldCompound = raceControl.pits.compound
   function showCrews() {
     const p = raceControl.pits
     if (mode!==0 || state!=='drive') return
     const approaching=p.active && p.requested && p.needsBox && p.gap>0 && p.gap<33 && p.warning!=='BOX OCCUPIED'
+    if (p.requested) oldCompound=p.compound
     if (p.locked && p.requested) crews.show(hero,p)
     else if (approaching || (p.active && p.serviceTime>0 && p.stopped>0 && p.gap> -10)) {
       // Keep waiting personnel anchored to the garage marks, not the moving vehicle.
       const position=course.point(p.box,p.layout.bay*p.layout.side)
       const rotation=new T.Quaternion().setFromEuler(new T.Euler(
         Math.atan(course.laneGrade(p.box,p.layout.bay*p.layout.side)),-course.yaw(p.box),0,'YXZ'))
-      crews.show(hero,p,{position,rotation})
+      crews.show(hero,p,{position,rotation,gap:p.gap,oldCompound})
     }
     const near=(group:T.Group)=>group.position.distanceToSquared(hero.group.position)<65*65
     const field=onlineRace ? net.grid : pitDrivers
@@ -1840,7 +1845,8 @@ async function init() {
   const menuTransEl = $('menuTransition')
   function applyMenu() {
     clearRadio()
-    pitView = serviceSound = 0
+    pitView = 0
+    pitAudio.reset()
     raceControl.clear()
     if (onlineRace || isRankedMatch) {
       if (onlineRace) net.leave()
@@ -2064,7 +2070,8 @@ async function init() {
   }
   function start(preview = false) {
     leaveResults()
-    pitView = serviceSound = 0
+    pitView = 0
+    pitAudio.reset()
     run = runStats()
     visits.fill(0)
     show('receipt', false)
@@ -2307,6 +2314,7 @@ async function init() {
   function dialog(title: string, msg: string, end = false, place = 0) {
     clearRadio()
     if (mode === 1 && !event) set('cruise', cruiseBest)
+    pitAudio.silence()
     if (!cooldown) motor?.mute()
     state = cooldown ? 'finished' : end ? 'over' : 'paused'
     keys.clear()
@@ -3395,14 +3403,7 @@ async function init() {
         if (pit.locked && prev === 'APPROACHING_BOX') chime(audio,[490,330])
         if (pit.stage === 'PIT_LIMITED' && pit.stopped) chime(audio,[690,990])
       }
-      if (pit.stage==='PIT_SERVICE' && pit.serviceTime>0) {
-        const phase=1-pit.remaining/pit.serviceTime
-        if (sound && audio) {
-          if (serviceSound<.06 && phase>=.06) wheelGun(audio,false)
-          if (serviceSound<.68 && phase>=.68) wheelGun(audio,true)
-        }
-        serviceSound=phase
-      } else serviceSound=0
+      pitAudio.update(pit, sound && !document.hidden ? audio : undefined)
       if (pit.dsq && !onlineRace) return disqualified()
     }
     if (n && raceControl.update(elapsed, progress.distance, n.offset, angle, penalty)) {

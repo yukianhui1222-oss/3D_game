@@ -1,28 +1,17 @@
 import * as T from 'three'
 import type { PitRun } from './pit.ts'
 
+import { cornerPose, ramp, servicePose, timing } from './pit-sequence.ts'
+
 type Stop = Pick<PitRun,'stage'|'serviceTime'|'remaining'|'requested'|'compound'|'team'>
-type Marks = {position:T.Vector3; rotation:T.Quaternion}
+type Marks = {position:T.Vector3; rotation:T.Quaternion;gap:number;oldCompound:Stop['compound']}
 type Car = {group:T.Group; wheels:T.Object3D[]}
 const paint = [0x21daca,0x21419a,0xff7900,0xed172b,0xe0142a,0x008465,0xe1e3eb,0xc02d28,0x1468cc,0xff82be,0x5895ff]
 const rubber=0x111318, graphite=0x222933, carbon=0x111722, silver=0xa4b1bc, white=0xf0f6fc, yellow=0xffcf36
 const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-const ramp=(v:number,a:number,b:number)=>T.MathUtils.smoothstep(v,a,b)
 const stripe=(compound:string|null)=>compound==='wet'?0x2686ff:compound==='soft'?0xf32a37:yellow
 
-// Time is the same service clock used by the stewards. No free-running animation
-// can start a tyre swap during a hold, a stop-and-go or a disconnected session.
-export function servicePose(stop:Stop) {
-  const working=stop.stage==='PIT_SERVICE' && stop.serviceTime>0
-  const t=working ? T.MathUtils.clamp(1-stop.remaining/stop.serviceTime,0,1) : 0
-  const lift=.12*(ramp(t,.03,.16)-ramp(t,.80,.91))
-  return {working,t,lift,loose:working && t>=.18 && t<.65,
-    reach:ramp(t,0,.09)-ramp(t,.76,.93),
-    off:ramp(t,.18,.46),on:ramp(t,.42,.65)}
-}
-
-// Six instanced primitive batches per occupied box. The people are posed at
-// the real hub centres, in the road tangent plane of the stopped vehicle.
+// Shared geometry batches are posed at the actual hubs on the road tangent plane.
 function rig(parent:T.Object3D) {
   const group=new T.Group()
   group.name='Pit team'
@@ -36,13 +25,19 @@ function rig(parent:T.Object3D) {
     group.add(mesh)
     return mesh
   }
-  const sphere=batch(new T.SphereGeometry(.5,12,8),400)
-  const block=batch(new T.BoxGeometry(),200)
-  const tube=batch(new T.CylinderGeometry(.5,.5,1,10),480)
-  const tread=batch(new T.CylinderGeometry(.5,.5,1,28).rotateZ(Math.PI/2),80)
-  const ring=batch(new T.TorusGeometry(.45,.022,5,32).rotateY(Math.PI/2),24)
+  const sphere=batch(new T.SphereGeometry(.5,12,8),384)
+  const block=batch(new T.BoxGeometry(),128)
+  const tube=batch(new T.CylinderGeometry(.5,.5,1,10),416)
+  const tread=batch(new T.CylinderGeometry(.5,.5,1,28).rotateZ(Math.PI/2),96)
+  const ring=batch(new T.TorusGeometry(.45,.022,5,32).rotateY(Math.PI/2),40)
   const shade=batch(new T.CircleGeometry(.5,16).rotateX(-Math.PI/2),40)
-  const batches=[sphere,block,tube,tread,ring,shade]
+  // Tailored suit and helmet profiles share geometry across all 16 mechanics.
+  function profile(points:number[][]) {
+    return batch(new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),16),16)
+  }
+  const jacket=profile([[0,0],[.174,0],[.174,.16],[.164,.28],[.21,.68],[.229,.88],[.21,1],[.113,1.12],[0,1.12]])
+  const shell=profile([[0,-.155],[.135,-.143],[.151,-.072],[.155,.022],[.153,.079],[.132,.12],[.092,.149],[.045,.164],[0,.168]])
+  const batches=[sphere,block,tube,tread,ring,shade,jacket,shell]
   const tmp=new T.Object3D(), col=new T.Color(), up=vec(0,1,0)
   function shape(mesh:T.InstancedMesh,p:T.Vector3,w:number,h:number,d:number,tint:number,q?:T.Quaternion){
     tmp.position.copy(p)
@@ -59,47 +54,78 @@ function rig(parent:T.Object3D) {
     if(h<.001) return
     shape(tube,a.clone().lerp(b,.5),w,h,w,c,tmp.quaternion.setFromUnitVectors(up,axis.normalize()))
   }
+  // Two-segment bend with a pole vector. Keep wrists locked to the tool and
+  // boots on the ground as the shoulders and hips move through the stroke.
+  function joint(a:T.Vector3,b:T.Vector3,pole:T.Vector3,length:number){
+    const axis=b.clone().sub(a), half=axis.length()/2
+    axis.normalize()
+    const bend=pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    return a.clone().lerp(b,.5).addScaledVector(bend,Math.sqrt(Math.max(.002,length*length-half*half)))
+  }
   let suit=carbon, trim=white
-  function person(x:number,z:number,fx:number,fz:number,crouch:number,hands:T.Vector3[],leader=false){
-    const q=new T.Quaternion().setFromAxisAngle(up,Math.atan2(fx,fz))
+  function person(x:number,z:number,fx:number,fz:number,crouch:number,hands:T.Vector3[],
+    lean:number,twist:number,role:'gun'|'jack'|'carrier'|'brace',stance=0){
+    const yaw=Math.atan2(fx,fz)
+    const q=new T.Quaternion().setFromAxisAngle(up,yaw)
     const at=(u:number,h:number,v:number)=>vec(x+fz*u+fx*v,h,z-fx*u+fz*v)
-    const hipH=.92-.50*crouch, reach=.12+.17*crouch
-    const pelvis=at(0,hipH,0), chest=at(0,hipH+.42-.09*crouch,reach)
-    shape(shade,at(0,.037,0),.69,1,.63,0x30353d)
-    shape(sphere,pelvis,.39,.28,.32,suit,q)
-    rod(pelvis,chest,.345,suit)
-    rod(pelvis.clone().lerp(chest,.14),pelvis.clone().lerp(chest,.25),.36,carbon)
-    shape(sphere,chest,.49,.3,.33,suit,q)
-    shape(block,at(0,chest.y-.04,reach-.162),.29,.098,.023,trim,q)
-    shape(block,at(0,chest.y-.049,reach-.178),.19,.027,.012,white,q)
-    const head=at(0,chest.y+.263,reach+.08)
-    rod(chest,head,.177,carbon)
-    shape(block,at(0,chest.y-.045,reach+.174),.32,.071,.022,trim,q)
-    shape(block,at(0,chest.y-.044,reach+.189),.18,.029,.019,white,q)
-    shape(sphere,head,.315,.338,.35,leader?yellow:trim,q)
-    shape(sphere,head.clone().add(vec(fx*.056,.006,fz*.056)),.306,.145,.292,0x081422,q)
-    shape(sphere,head.clone().add(vec(fx*.072,.042,fz*.072)),.261,.022,.26,0x6489a1,q)
-    shape(sphere,head.clone().add(vec(fx*.058,-.084,fz*.058)),.279,.097,.276,leader?yellow:trim,q)
+    const pelvis=at(.06*twist,.91-.474*crouch,.085*lean-.056*crouch)
+    const pitch=.22+.36*crouch+.31*lean
+    const spine=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw+twist,-.09*twist,'YXZ'))
+    const torso=(u:number,h:number,v:number)=>vec(u,h,v).applyQuaternion(spine).add(pelvis)
+    const chest=torso(0,.445,0)
+    const colour=role==='jack'?yellow:trim
+    shape(shade,at(0,.037,0),.65,1,.62,0x30353d)
+    shape(sphere,pelvis,.374,.257,.31,suit,q)
+    shape(jacket,pelvis,1,.45,.755,suit,spine)
+    rod(torso(0,.053,0),torso(0,.103,0),.35,carbon)
+    shape(block,torso(0,.335,-.155),.32,.103,.024,trim,spine)
+    shape(block,torso(0,.338,-.169),.204,.027,.012,white,spine)
+    shape(block,torso(0,.371,.157),.314,.057,.024,trim,spine)
+    shape(block,torso(0,.296,.152),.138,.029,.018,white,spine)
+    const head=torso(0,.654,.036)
+    rod(chest,head,.194,carbon)
+    const helmet=new T.Quaternion().setFromEuler(new T.Euler(.12+.25*lean+.09*crouch,yaw+twist*1.2,0,'YXZ'))
+    const hat=(u:number,h:number,v:number)=>vec(u,h,v).applyQuaternion(helmet).add(head)
+    shape(shell,head,1,1,1.11,colour,helmet)
+    shape(sphere,hat(0,.007,.061),.319,.151,.276,0x071220,helmet)
+    shape(sphere,hat(0,.043,.075),.283,.031,.257,0x547694,helmet)
+    shape(sphere,hat(0,-.093,.084),.283,.105,.253,colour,helmet)
+    shape(block,hat(0,-.10,.207),.098,.026,.01,carbon,helmet)
+    shape(sphere,hat(0,.088,-.014),.092,.168,.303,carbon,helmet)
+    shape(block,hat(0,-.053,-.161),.14,.04,.024,white,helmet)
+    // Assign grips by their position in the mechanic's frame to avoid crossed arms.
+    const reverse=(hands[0].x-hands[1].x)*fz>(hands[0].z-hands[1].z)*fx
     for(const k of [-1,1]){
-      shape(sphere,at(k*.153,head.y-.023,reach+.066),.048,.116,.102,carbon,q)
-      shape(sphere,at(k*.168,head.y-.023,reach+.066),.031,.078,.078,silver,q)
-      const hip=at(.103*k,hipH,0)
-      const knee=at(.158*k,.47-(k<0?.35:.05)*crouch,.095+.27*crouch)
-      const ankle=at(.155*k,.114,k<0?-.16-.21*crouch:.14+.11*crouch)
-      rod(hip,knee,.192,suit)
-      shape(sphere,knee,.19,.2,.195,graphite)
-      rod(knee,ankle,.146,suit)
-      shape(sphere,ankle.clone().add(vec(.065*fx,-.01,.065*fz)),.17,.149,.327,carbon,q)
-      shape(sphere,ankle.clone().add(vec(.101*fx,-.043,.101*fz)),.157,.045,.269,graphite,q)
-      const shoulder=at(.196*k,chest.y,reach)
-      const hand=hands[k<0?0:1]
-      const elbow=shoulder.clone().lerp(hand,.48).add(vec(fz*k*.086,-.115,-fx*k*.086))
-      rod(shoulder,elbow,.136,suit)
-      rod(shoulder,shoulder.clone().lerp(elbow,.32),.145,trim)
-      shape(sphere,elbow,.132,.14,.132,graphite)
-      rod(elbow,hand,.116,suit)
-      rod(elbow.clone().lerp(hand,.79),hand,.122,trim)
-      shape(sphere,hand,.139,.147,.148,carbon)
+      shape(sphere,hat(k*.151,-.016,0),.048,.123,.111,carbon,helmet)
+      shape(sphere,hat(k*.172,-.016,0),.023,.076,.077,trim,helmet)
+      const hip=at(.103*k,pelvis.y,.085*lean-.056*crouch)
+      // Kneeling gunners rock over a planted shin. Carriers lead with the
+      // inside foot and lift the trailing boot while passing the wheel.
+      const step=role==='carrier'?Math.sin(Math.PI*stance):0
+      const back=role==='gun'?.256*stance:role==='carrier'?(k<0?.30:.18)*stance:0
+      const ankle=at(.165*k,.117+(k<0?.066:.03)*step,(k<0?-.14-.28*crouch:.115+.151*crouch)-back)
+      const knee=joint(hip,ankle,vec(fx+.28*k*fz,0,fz-.28*k*fx),.429)
+      if(k<0) knee.lerp(at(-.181,.132,.16-back),ramp(crouch,.58,1))
+      rod(hip,knee,.187,suit)
+      rod(hip.clone().lerp(knee,.2),hip.clone().lerp(knee,.27),.19,trim)
+      shape(sphere,knee,.193,.203,.197,graphite)
+      rod(knee,ankle,.145,suit)
+      rod(knee.clone().lerp(ankle,.79),ankle,.148,carbon)
+      shape(sphere,ankle.clone().add(vec(.065*fx,-.014,.065*fz)),.168,.149,.322,carbon,q)
+      shape(sphere,ankle.clone().add(vec(.085*fx,-.052,.085*fz)),.166,.057,.308,graphite,q)
+      const shoulder=torso(.201*k,.415,0)
+      const hand=hands[Number((k>0)!==reverse)]
+      const elbow=joint(shoulder,hand,vec(fz*k*.56-fx*.24,-.86,-fx*k*.56-fz*.24),.326)
+      shape(sphere,shoulder,.169,.18,.183,trim,spine)
+      rod(shoulder,elbow,.145,suit)
+      rod(shoulder.clone().lerp(elbow,.15),shoulder.clone().lerp(elbow,.36),.152,trim)
+      rod(shoulder.clone().lerp(elbow,.40),shoulder.clone().lerp(elbow,.46),.15,white)
+      shape(sphere,elbow,.14,.148,.14,graphite)
+      rod(elbow,hand,.12,suit)
+      rod(elbow.clone().lerp(hand,.71),hand,.129,carbon)
+      rod(elbow.clone().lerp(hand,.73),elbow.clone().lerp(hand,.81),.134,trim)
+      shape(sphere,hand,.137,.137,.151,carbon,q)
+      shape(sphere,hand.clone().addScaledVector(up,.052),.102,.043,.101,trim,q)
     }
   }
   function wheel(p:T.Vector3,width:number,color:number){
@@ -110,6 +136,7 @@ function rig(parent:T.Object3D) {
       shape(tread,pos,.021,.472,.472,graphite)
       shape(ring,pos,.64,.64,.64,color)
       pos.x+=side*.014
+      shape(ring,pos,.49,.49,.49,0x525f69)
       shape(tread,pos,.025,.127,.127,silver)
       pos.x+=side*.015
       shape(tread,pos,.016,.089,.089,carbon)
@@ -123,69 +150,100 @@ function rig(parent:T.Object3D) {
     group.quaternion.copy(marks?.rotation??car.group.quaternion)
     trim=paint[stop.team]
     suit=[0,1,4,6,9].includes(stop.team)?0x182131:trim
-    const {working,t,lift,loose,reach,off,on}=marks ? servicePose({...stop,stage:'RACING'}) : servicePose(stop)
+    const after=marks && stop.serviceTime>0 && !stop.requested
+    const {lift,reach,t:phase}=servicePose(stop)
+    const t=after?1:phase
+    const withdraw=after?ramp(-marks.gap,0,3.5):0
+    // Let the rear operator follow the car into the box. Keep the pad
+    // withdrawn during a penalty and insert it only when service begins.
+    const approach=marks && !after ? ramp(marks.gap,0,.82) : 0
     const standby=1-reach
     car.group.updateWorldMatrix(true,false)
-    const hubs=car.wheels.slice(0,4).map(w=>car.group.worldToLocal(w.getWorldPosition(new T.Vector3())))
-    for(const hub of hubs){
+    const removed:T.Object3D[]=[]
+    for(const w of car.wheels.slice(0,4)){
+      const hub=car.group.worldToLocal(w.getWorldPosition(new T.Vector3()))
       const k=Math.sign(hub.x)||1, z=hub.z
       const x=Math.abs(hub.x), y=hub.y+lift
       const width=z<0?.32:.39
       const at=(dx:number,dy=0,dz=0)=>vec(k*(x+dx),y+dy,z+dz)
-      // Old set goes rearward. The new wheel stays clear of the spindle
-      // until the outgoing wheel has passed the gun operator.
-      const old=at(.51*ramp(t,.18,.32)+off*.31,.12*off,off*.96)
-      const fresh=at(.84*(1-on),.12*(1-on),-.95*(1-ramp(t,.39,.55)))
-      if(t>=.18) wheel(old,width,stripe(stop.compound))
-      if(t<.65 && stop.requested) wheel(fresh,width,stripe(stop.requested))
-      if(loose){
-        shape(tread,hub.clone().add(vec(0,lift,0)),.13,.35,.35,0x444b53)
-        shape(tread,at(.094),.11,.078,.078,silver)
+      const c=cornerPose(t,(z>0?2:0)+(k>0?1:0))
+      const {u,pull,away,align,push,contact,recoil}=c
+      const old=at(c.oldX+withdraw*.56,(.116-lift)*away+.052*pull*(1-away),c.oldZ)
+      const fresh=at(c.newX,(.116-lift)*(1-align)+.052*align*(1-push),c.newZ)
+      if(u>=timing.off) wheel(old,width,stripe(after?marks.oldCompound:stop.compound))
+      if(u<timing.fit && stop.requested) wheel(fresh,width,stripe(stop.requested))
+      if(c.loose){
+        if(w.visible) removed.push(w)
+        shape(tread,at(0),.125,.367,.367,0x444b53)
+        shape(tread,at(.068),.016,.292,.292,0x737a81)
+        shape(tread,at(.094),.114,.087,.087,silver)
+        shape(block,at(.069,.022,-.139),.088,.182,.078,graphite)
       }
       for(const f of [-1,1]){
-        const active=f===1?ramp(t,.09,.21)-ramp(t,.27,.49):ramp(t,.36,.57)-ramp(t,.65,.84)
-        const target=f===1 ? old : fresh
-        const dx=1.25-.68*active+.13*standby
-        const dz=f*(1.13-.63*active)
-        const idle=at(dx-.36,.21,dz*.8)
-        const hold=f===1 ? Math.max(active,off) : 1-ramp(t,.65,.82)
-        const hands=[-1,1].map(j=>idle.clone().lerp(target,hold).add(vec(.09*k,.19,j*.227)))
-        person(k*(x+dx),z+dz,-k*.8,-f*.6,.62+.33*active,hands)
+        const taking=f<0
+        const active=taking?ramp(u,0,.16)-ramp(u,.23,.465):ramp(u,.305,.505)-ramp(u,.563,.774)
+        const target=taking?old:fresh
+        const dx=1.13-.48*active+.14*standby+withdraw*.56
+        const dz=f*(1.18-.61*active)
+        const idle=at(dx-.42,.232,dz*.79)
+        const hold=taking?ramp(u,.006,.151):1-ramp(u,.57,.729)
+        const hands=[-1,1].map(j=>idle.clone().lerp(target,hold).add(vec(.085*k,.191,j*.235)))
+        const twist=k*f*(.12+.33*active-.15*(taking?away:1-align))
+        person(k*(x+dx),z+dz,-k*.8,-f*.6,.61+.29*active,hands,.37+.63*active,twist,'carrier',active)
       }
-      const contact=ramp(t,0,.07)-ramp(t,.15,.23)+ramp(t,.59,.69)-ramp(t,.77,.85)
-      const gun=.27+.62*(1-contact)
-      const tip=at(gun)
-      rod(at(gun-.093),at(gun+.14),.083,silver)
-      rod(tip,at(gun+.29),.147,yellow)
-      rod(at(gun+.17),at(gun+.19,-.19),.068,graphite)
-      const hose=at(gun+.32,-.13)
-      rod(at(gun+.26),hose,.024,rubber)
-      rod(hose,vec(k*(x+1.33),.061,z+.21),.022,rubber)
-      person(k*(x+gun+.73),z,-k,0,1,[at(gun+.2,-.118),at(gun+.08,.052)])
+      const gun=width/2+.084+c.gun+withdraw*.24
+      const gunAt=(dx:number,dy=0,dz=0)=>at(gun+dx,dy+.008*recoil+.105*(1-contact),dz)
+      rod(gunAt(-.09),gunAt(.13),.082,silver)
+      rod(gunAt(-.029),gunAt(.015),.111,carbon)
+      rod(gunAt(.018),gunAt(.242),.137,yellow)
+      rod(gunAt(.17),gunAt(.19,-.175),.067,graphite)
+      rod(gunAt(.236),gunAt(.295),.106,carbon)
+      const done=ramp(u,timing.done,.77)
+      shape(sphere,gunAt(.265,.051),.044,.025,.042,done?0x14fa8a:0xff3a21)
+      let hose=gunAt(.19,-.172)
+      for(let n=1;n<=6;n++){
+        const v=n/6
+        const end=vec(k*(x+gun+.19+v*(1.27-gun)),.058+(gunAt(0,-.172).y-.058)*(1-v)**3,z+.39*Math.sin(v*2.2))
+        rod(hose,end,.022,rubber)
+        hose=end
+      }
+      const brace=ramp(u,0,.07)-ramp(u,.18,.36)+ramp(u,.415,.59)-ramp(u,.735,.9)
+      const hands=[gunAt(.19,-.116,-k*.04),gunAt(.082,.034,k*.054)]
+      person(k*(x+1.51-.381*brace+withdraw*.24),z,-k,0,1,hands,.06+.93*brace-.036*recoil,k*(1-contact)*.112,'gun',brace)
     }
-    // Two side stabilisers, front swivel jack and rear jack.
     for(const k of [-1,1]){
-      const target=k*(.79+.61*standby)
-      person(k*(1.48+.6*standby),0,-k,0,.32,
-        [vec(target,.73+lift,-.17),vec(target,.69+lift,.18)])
-      const clear=1-ramp(t,0,.053)+ramp(t,.85,.96)
-      const shift=k*clear*(marks ? 1.83:1.48)
-      const base=vec(shift,.12,k*3.13)
-      const nose=vec(shift,.12+lift,k*2.52)
-      const grip=vec(shift,.96-lift*2.6,k*3.5)
-      rod(base,nose,.102,silver)
-      shape(block,nose,.48,.09,.25,yellow)
-      rod(base,grip,.062,yellow)
-      for(const f of [-1,1]) shape(tread,vec(shift+f*.195,.119,k*3.13),.095,.173,.173,rubber)
-      const hands=[-1,1].map(j=>grip.clone().add(vec(.18*j,0,0)))
-      rod(hands[0],hands[1],.048,carbon)
-      person(shift,k*3.97,0,-k,.36+lift*2,hands,true)
+      const target=k*(.79+.61*standby+.4*withdraw)
+      person(k*(1.48+.6*standby+.4*withdraw),0,-k,0,.30+.15*reach,
+        [vec(target,.73+lift,-.17),vec(target,.69+lift,.18)],.37+.48*reach,.073*k,'brace')
+      // Swivel the front handle around the nose, then draw the jack clear.
+      // The rear jack rolls straight back instead of sliding through the car.
+      const out=ramp(t,.88,1),front=k<0
+      const clear=1-ramp(t,0,timing.jack)+out
+      const yaw=front?-.99*ramp(t,.57,.954):0
+      const shift=front?-1.59*out:1.59*approach
+      const axle=k*(3.13+.225*clear+.34*out+.46*withdraw+(front?0:.82*approach))
+      const base=vec(shift,.126,axle)
+      const nose=vec(shift,.101+lift*.93,axle-k*.69)
+      const grip=vec(shift+Math.sin(yaw)*.81,.985-lift*3.11,axle+k*(.427+lift*2.37)*Math.cos(yaw))
+      rod(base,nose,.103,silver)
+      shape(block,nose,.485,.082,.223,yellow)
+      shape(block,base,.455,.12,.22,graphite)
+      rod(base,grip,.071,yellow)
+      rod(base.clone().lerp(grip,.38),nose,.049,graphite)
+      for(const f of [-1,1]){
+        shape(tread,vec(shift+f*.211,.119,axle),.095,.173,.173,rubber)
+        shape(tread,vec(shift+f*.261,.119,axle),.018,.081,.081,silver)
+      }
+      const hands=[-1,1].map(j=>grip.clone().add(vec(.176*j*Math.cos(yaw),0,-k*.176*j*Math.sin(yaw))))
+      rod(hands[0],hands[1],.05,carbon)
+      person(grip.x+.306*Math.sin(yaw),axle+k*.989,-Math.sin(yaw*.58),-k*Math.cos(yaw*.58),
+        .33+lift*2.8,hands,.38+lift*3,.073*k,'jack')
     }
     for(const b of batches){
       b.instanceMatrix.needsUpdate=true
       if(b.instanceColor) b.instanceColor.needsUpdate=true
     }
-    return {working,lift,loose}
+    return {lift,removed}
   }
   return {group,pose}
 }
@@ -198,15 +256,14 @@ export function createCrews(parent:T.Object3D) {
     if(!car.group.visible||car.wheels.length<4||count>=4) return
     const team=pool[count]??(pool[count]=rig(parent))
     count++
-    const {lift,loose}=team.pose(car,stop,marks)
+    const {lift,removed}=team.pose(car,stop,marks)
     if (marks) return
-    const wheels=loose?car.wheels.filter(w=>w.visible):[]
     const y=car.group.position.y
     car.group.position.y+=lift
-    for(const w of wheels) w.visible=false
+    for(const w of removed) w.visible=false
     restore.push(()=>{
       car.group.position.y=y
-      for(const w of wheels) w.visible=true
+      for(const w of removed) w.visible=true
     })
   }
   function clear(){
@@ -216,24 +273,4 @@ export function createCrews(parent:T.Object3D) {
     count=0
   }
   return {show,clear}
-}
-
-// Short pneumatic bursts. Trigger only when crossing a service phase, never on resume.
-export function wheelGun(ctx:AudioContext,tighten:boolean) {
-  const length=.19, samples=ctx.createBuffer(1,Math.round(ctx.sampleRate*length),ctx.sampleRate)
-  const data=samples.getChannelData(0)
-  for(let i=0;i<data.length;i++){
-    const t=i/ctx.sampleRate
-    const hammer=.32+.68*Math.pow(Math.cos(t*148),6)
-    const tone=Math.sin(6.283*(t*(tighten?1150:880)-t*t*1450))
-    data[i]=(.47*tone+Math.random()-.5)*hammer*Math.min(1,t*240)*Math.pow(1-t/length,1.3)
-  }
-  for(const offset of [0,.024,.049,.069]){
-    const source=ctx.createBufferSource(), gain=ctx.createGain()
-    source.buffer=samples
-    source.playbackRate.value=.89+offset*3
-    gain.gain.value=.13
-    source.connect(gain).connect(ctx.destination)
-    source.start(ctx.currentTime+offset)
-  }
 }
