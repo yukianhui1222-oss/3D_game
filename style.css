@@ -488,13 +488,14 @@ kbd {
   display: grid;
   padding: .65em .8em;
   gap: .56em;
-  background: #07111ff0;
+  background: rgb(7 17 31 / 60%);
+  backdrop-filter: blur(3px);
   border: 1px solid var(--trim);
   border-radius: 6px;
   box-shadow: 0 5px 18px #0003;
   font-size: 16px;
   font-variant-numeric: tabular-nums;
-  text-shadow: none;
+  text-shadow: 0 1px 4px #020814d9;
   line-height: 1.1;
 }
 /* Lap and race clock are already shown on the left. */
@@ -504,7 +505,7 @@ kbd {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .4em;
   text-align: center;
-  color: #b0c2d7;
+  color: #d9e6f5;
 }
 .f1Sectors span { font-size: .8em; letter-spacing: .08em }
 .f1Sectors b {
@@ -545,6 +546,7 @@ kbd {
 }
 #f1PitBar button {
   --accent: var(--rubber, #b8cbe0);
+  text-shadow: inherit;
   justify-content: center;
   min-height: 2.25em;
   padding: 0;
