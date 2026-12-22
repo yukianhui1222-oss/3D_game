@@ -1691,13 +1691,28 @@ async function init() {
       ctx.fillStyle = '#fff'
       const [x, z] = course.project(course.samples[0])
       ctx.fillRect(x - 14, z - 3, 28, 6)
-      for (const bot of bots)
-        if (bot.model.group.visible) {
-          ctx.beginPath()
-          ctx.arc(...course.project(bot.model.group.position), 9, 0, Math.PI * 2)
-          ctx.fillStyle = mode === 2 ? '#ff3079' : '#ffbd43'
-          ctx.fill()
-        }
+      bots.forEach((bot, i) => {
+        if (!bot.model.group.visible) return
+        const [bx, bz] = course.project(bot.model.group.position)
+        ctx.beginPath()
+        ctx.arc(bx, bz, 8.5, 0, Math.PI * 2)
+        ctx.fillStyle = mode === 2 ? '#ff3079' : (rivalMeta[i]?.color ?? '#ffbd43')
+        ctx.fill()
+        ctx.lineWidth = 2.5
+        ctx.strokeStyle = '#07090e'
+        ctx.stroke()
+      })
+      extraBots.forEach((eb, k) => {
+        if (!eb.active || !eb.model?.group?.visible) return
+        const [bx, bz] = course.project(eb.model.group.position)
+        ctx.beginPath()
+        ctx.arc(bx, bz, 8, 0, Math.PI * 2)
+        ctx.fillStyle = rivalMeta[4 + k]?.color ?? '#ffbd43'
+        ctx.fill()
+        ctx.lineWidth = 2.2
+        ctx.strokeStyle = '#07090e'
+        ctx.stroke()
+      })
     }
     ctx.save()
     if (inCity()) ctx.translate(180, 150)
