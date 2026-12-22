@@ -4158,18 +4158,23 @@ async function init() {
         Math.cos(baseTheta - showroomFocusAngle),
       )
       showroomFocusAngle += targetErr * (1 - Math.exp(-dt * 5.2))
-      if (shopDragX === undefined) previewSpin += dt * 0.06
-      const relAngle = previewTarget + previewOrbit + previewSpin
+      if (shopDragX === undefined && Math.abs(previewTarget - Math.round(previewTarget / (Math.PI / 2)) * (Math.PI / 2)) > 0.05) {
+        previewSpin += dt * 0.06
+      }
+      const goal = previewTarget - previewOrbit + previewSpin
+      const err = Math.atan2(Math.sin(goal - previewAngle), Math.cos(goal - previewAngle))
+      previewAngle += err * (1 - Math.exp(-dt * 7))
       const carX = Math.sin(showroomFocusAngle) * showroomRadius
       const carZ = Math.cos(showroomFocusAngle) * showroomRadius
       const targetLook = new THREE.Vector3(carX, showroomY + 0.68, carZ)
       showroomLookPos.lerp(targetLook, 1 - Math.exp(-dt * 6.5))
       const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
-      const dist = portrait ? 7.8 : 6.9
-      const viewTheta = showroomFocusAngle - (relAngle - 0.94) * 0.65
+      const isRear = Math.cos(previewAngle) < -0.65
+      const dist = isRear ? 5.2 : portrait ? 7.8 : 6.7
+      const viewTheta = showroomFocusAngle + previewAngle
       camera.position.set(
         showroomLookPos.x + Math.sin(viewTheta) * dist,
-        showroomY + (portrait ? 2.55 : 2.05),
+        showroomY + (isRear ? 2.65 : portrait ? 2.55 : 1.95),
         showroomLookPos.z + Math.cos(viewTheta) * dist,
       )
       camera.lookAt(showroomLookPos)

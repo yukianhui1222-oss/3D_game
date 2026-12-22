@@ -97,7 +97,7 @@ export function tour(p: Career, hooks: Hooks) {
     focus = 0,
     part = 0,
     level = 1,
-    angle = 0.94
+    angle = 0.42
   let car = getCar(p.driver),
     message = '',
     persistent = true
@@ -128,7 +128,7 @@ export function tour(p: Career, hooks: Hooks) {
     if (focus < 0) focus = events.length - 1
     screen = 0
     part = 0
-    angle = 0.94
+    angle = 0.42
     resetLevel()
     panel.showModal()
     render()
@@ -288,7 +288,7 @@ export function tour(p: Career, hooks: Hooks) {
           )
           .join('')}
       </div>
-      <div class="seg angles srAngles">${['Rear', 'Side', 'Front'].map((s, i) => `<button data-do="angle:${i}">${s}</button>`).join('')}</div>
+      <div class="seg angles srAngles">${['Rear', 'Side', 'Front'].map((s, i) => `<button data-do="angle:${i}" aria-pressed="${angle === [Math.PI, Math.PI / 2, 0][i]}">${s}</button>`).join('')}</div>
     </div>`
     hooks.preview(car, angle)
   }
@@ -404,7 +404,7 @@ export function tour(p: Career, hooks: Hooks) {
         level = n
         break
       case 'angle':
-        angle = [0, Math.PI / 2, 2.7][n]
+        angle = [Math.PI, Math.PI / 2, 0][n]
         break
       case 'fit':
         if (fit(p, id, part, level)) {
