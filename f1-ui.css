@@ -232,6 +232,34 @@ dialog button:focus-visible,
   border-right: 3px solid var(--f1-red) !important;
   background: var(--f1-panel) !important;
   backdrop-filter: blur(14px);
+  overflow: hidden !important;
+}
+#garage #vehicle #previousCar,
+#garage #vehicle #nextCar {
+  background: transparent !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition: background-color 0.16s var(--f1-ease), color 0.16s var(--f1-ease) !important;
+}
+#garage #vehicle #previousCar {
+  border-right: 1px solid var(--f1-line) !important;
+}
+#garage #vehicle button:hover:not(:disabled),
+#garage #vehicle #previousCar:hover:not(:disabled),
+#garage #vehicle #nextCar:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #fff !important;
+}
+#garage #vehicle:hover {
+  border-color: var(--f1-line-strong) !important;
+  border-right-color: var(--f1-red) !important;
+}
+#garage #carRole {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--f1-line) !important;
+  color: var(--f1-muted) !important;
+  border-radius: 5px !important;
 }
 #garage #carNumber {
   color: var(--f1-red) !important;
