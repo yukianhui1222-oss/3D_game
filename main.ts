@@ -3083,7 +3083,7 @@ async function init() {
     const servicing = pit.locked || (onlineRace && (net.waiting() || progress.finished))
     const mine: Traffic = {d:progress.distance,side:road?.offset ?? 0,pace:speed,team:pit.team,held:pit.locked,merging:pit.merging}
     const carsAI = pitCars
-    const pitField = onlineRace ? [...net.traffic.values(), ...net.grid] : pitDrivers.map(({run,routing},i) => {
+    const pitField: Traffic[] = onlineRace ? [...net.traffic.values(), ...net.grid] : pitDrivers.map(({run,routing},i) => {
       const {d,side,pace} = carsAI[i]
       return {d,side,pace,team:run.team,held:run.locked,merging:routing}
     })
