@@ -1,0 +1,95 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { setTimeout as pause } from 'node:timers/promises'
+import { WebSocket } from 'ws'
+import { circuits } from './race.ts'
+import { pathSide } from './pit-rules.ts'
+
+test('two sockets, shared box, forged result ignored and resumable service', {timeout:65000}, async t=>{
+  const child = spawn(process.execPath,['--experimental-strip-types','server.mjs'],{
+    env:{...process.env,PORT:'0',NR_BIND:'127.0.0.1'},stdio:['ignore','pipe','inherit']
+  })
+  t.after(()=>child.kill())
+  const [banner] = await once(child.stdout,'data')
+  const port = Number(String(banner).match(/port (\d+)/)[1])
+  const connect = async()=>{
+    const ws = new WebSocket('ws://127.0.0.1:'+port)
+    t.after(()=>ws.terminate())
+    const inbox=[]
+    ws.on('message',raw=>inbox.push(JSON.parse(raw)))
+    await once(ws,'open')
+    return {
+      ws,inbox,
+      send:(type,data={})=>ws.send(JSON.stringify({type,...data})),
+      async read(type,pred=()=>true) {
+        for(let n=0;n<200;n++) {
+          const i=inbox.findIndex(m=>m.type===type && pred(m))
+          if(i>=0)return inbox.splice(i,1)[0]
+          await pause(10)
+        }
+        assert.fail('No '+type)
+      },
+    }
+  }
+  let a=await connect()
+  const b=await connect()
+  a.send('create',{carId:6,track:0,isPublic:false})
+  const {id,code,key}=await a.read('joined')
+  b.send('join',{code,carId:6})
+  const guest=await b.read('joined')
+  assert.notEqual(key,guest.key)
+  b.send('ready',{ready:true})
+  await a.read('room',m=>m.players.every(p=>p.ready))
+  a.send('start',{laps:3})
+  const start=await a.read('start')
+  assert.equal(start.laps,3)
+  a.send('pit',{tyre:'soft'})
+  assert.equal((await b.read('pitSync')).pit.requested,'soft')
+  a.send('finish',{time:1})
+  await pause(Math.max(0,start.startAt-Date.now()+100))
+  const c=circuits[0]
+  function frame(s,offset,speed) {
+    const {x,z}=c.point(s,offset)
+    a.send('state',{x,z,yaw:c.yaw(s),speed,steer:0,d:99999,served:true,compound:'wet'})
+  }
+  frame(0,3.8,0)
+  for(let d=5;d<c.length-145;d+=5) {
+    frame(d,6,83)
+    await pause(56)
+  }
+  for(let d=-145;d<-48;d+=.5) {
+    frame(d,pathSide(d,-48),15)
+    await pause(34)
+  }
+  for(let i=0;i<12;i++){frame(-48,21.8,0);await pause(40)}
+  assert.ok(!a.inbox.some(m=>m.type==='finish'))
+  assert.equal(a.inbox.filter(m=>m.correction).length,0)
+  const sync=await b.read('pitSync',m=>m.pit.stage==='PIT_SERVICE')
+  assert.equal(sync.traffic.held,true)
+  assert.equal(sync.pit.compound,'standard')
+  a.ws.close()
+  await once(a.ws,'close')
+  await pause(300)
+  a=await connect()
+  a.send('resume',{code,key})
+  assert.equal((await a.read('resumed')).id,id)
+  const resumed=await a.read('pitSync',m=>!!m.correction)
+  assert.equal(resumed.pit.stage,'PIT_SERVICE')
+  assert.ok(resumed.pit.remaining>1)
+  frame(-47,21.8,5)
+  assert.equal((await a.read('pitSync',m=>!!m.correction)).pit.stage,'PIT_SERVICE')
+  for(let i=0;i<90;i++){frame(-48,21.8,0);await pause(40)}
+  const done=await b.read('pitSync',m=>m.pit.compound==='soft' && !m.traffic.held)
+  assert.equal(done.pit.visits,1)
+  assert.equal(done.pit.requested,null)
+  assert.equal(done.pit.penalties.length,0)
+  a.send('leave')
+  b.send('leave')
+  b.send('match_join',{carId:11,track:3,laps:4})
+  const queued=await b.read('joined')
+  assert.ok(queued.key)
+  assert.equal(queued.isPublic,true)
+  b.send('match_cancel')
+})

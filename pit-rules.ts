@@ -30,7 +30,7 @@ export const insideRoad = (s: number, side: number) =>
   Math.abs(s) <= lane.start && side > 10 && side <= outer(s) + .25
 export function pathSide(s: number, bay?: number) {
   const blend = Math.max(0, Math.min(1, (lane.start - Math.abs(s)) / 48))
-  const apron = bay === undefined ? 0 : Math.max(0, 1 - Math.abs(s - bay) / 18)
+  const apron = bay === undefined ? 0 : Math.max(0, 1 - Math.abs(s - bay) / 11)
   return 7 + (lane.fast - 7) * blend + (lane.bay - lane.fast) * apron
 }
 export function pitLimit(id: string) { return rules.limits[id] ?? rules.limit }

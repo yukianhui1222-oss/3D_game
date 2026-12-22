@@ -15,7 +15,29 @@ export interface RoomState {
   track: number
   weather: number
   started: boolean
+  isPublic?: boolean
+  matchCountdown?: number | null
   players: RoomPlayer[]
+}
+
+export interface PublicRoomInfo {
+  code: string
+  track: number
+  weather: number
+  count: number
+  max: number
+  started: boolean
+  isPublic: boolean
+  countdown: number | null
+}
+
+export interface MatchStatus {
+  code: string | null
+  count: number
+  aiCount: number
+  max: number
+  countdown: number | null
+  started: boolean
 }
 
 export interface CarSnapshot {
@@ -46,6 +68,7 @@ export interface StartPayload {
   laps: number
   track: number
   weather: number
+  aiCount?: number
   startAt: number
   players: RoomPlayer[]
 }
@@ -53,13 +76,22 @@ export interface StartPayload {
 export interface NetHooks {
   onPit: (run:PitRun, correction?:CarSnapshot) => void
   onExpired: () => void
+  onReclassified: (place:number)=>void
   onStatus: (connected: boolean) => void
   onRoom: (room: RoomState | null, selfId: string) => void
   onStart: (payload: StartPayload) => void
   onError: (message: string) => void
+  onRooms?: (rooms: PublicRoomInfo[]) => void
+  onMatch?: (status: MatchStatus) => void
 }
 
 function defaultUrl() {
+  try {
+    const qp = new URLSearchParams(location.search).get('ws')
+    if (qp) return qp
+    const saved = localStorage.getItem('nr.wsUrl')
+    if (saved) return saved
+  } catch {}
   const host = location.hostname || '127.0.0.1'
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
   return `${proto}//${host}:5185`
@@ -71,6 +103,7 @@ export function createNet(hooks: NetHooks) {
   let room: RoomState | null = null
   const remotes = new Map<string, RemoteCar>()
   const traffic = new Map<string,Traffic>()
+  let grid: (Traffic & {yawKick:number;finish:number})[] = []
   let resumeKey = '', reconnectAt = 0
   let result: {total:number; added:number; place:number} | null = null
   function expire() {
@@ -95,6 +128,7 @@ export function createNet(hooks: NetHooks) {
     ws.onopen = () => {
       if (reconnectAt && room) send({type:'resume',code:room.code,key:resumeKey})
       hooks.onStatus(true)
+      send({ type: 'list_rooms' })
     }
     ws.onclose = () => {
       hooks.onStatus(false)
@@ -122,12 +156,16 @@ export function createNet(hooks: NetHooks) {
         return
       }
       if (msg.type === 'expired') return expire()
+      if (msg.type === 'grid') grid = msg.cars
       if (msg.type === 'pitSync') {
         if (msg.id === selfId) hooks.onPit(msg.pit,msg.correction)
         else traffic.set(msg.id,msg.traffic)
       } else if (msg.type === 'finish') {
         traffic.delete(msg.id)
-        if (msg.id===selfId) result = {total:msg.time,added:msg.added,place:msg.place}
+        if (msg.id===selfId) {
+          if (result && result.place!==msg.place) hooks.onReclassified(msg.place)
+          result = {total:msg.time,added:msg.added,place:msg.place}
+        }
       } else if (msg.type === 'joined' || msg.type === 'resumed') {
         if (msg.key) resumeKey = msg.key
         reconnectAt = 0
@@ -147,10 +185,12 @@ export function createNet(hooks: NetHooks) {
         if (room) room.started = true
         traffic.clear()
         result = null
+        grid = []
         hooks.onStart({
           laps: msg.laps ?? 2,
           track: msg.track,
           weather: msg.weather,
+          aiCount: typeof msg.aiCount === 'number' ? msg.aiCount : 0,
           startAt: msg.startAt,
           players: msg.players,
         })
@@ -189,6 +229,17 @@ export function createNet(hooks: NetHooks) {
           cur.brake = !!msg.brake
           cur.seen = performance.now()
         }
+      } else if (msg.type === 'room_list') {
+        hooks.onRooms?.(Array.isArray(msg.rooms) ? msg.rooms : [])
+      } else if (msg.type === 'match_status') {
+        hooks.onMatch?.({
+          code: msg.code ?? null,
+          count: Number(msg.count) || 0,
+          aiCount: Number(msg.aiCount) || 0,
+          max: Number(msg.max) || 22,
+          countdown: msg.countdown ?? null,
+          started: Boolean(msg.started),
+        })
       } else if (msg.type === 'error') {
         hooks.onError(String(msg.message || 'Server error'))
       }
@@ -224,16 +275,21 @@ export function createNet(hooks: NetHooks) {
     room: () => room,
     remotes,
     stepRemotes,
-    createRoom: (name: string, carId: number, paint: number, track: number, weather: number) =>
-      send({ type: 'create', name, carId, paint, track, weather }),
+    createRoom: (name: string, carId: number, paint: number, track: number, weather: number, laps=2) =>
+      send({ type: 'create', name, carId, paint, track, weather, laps }),
     joinRoom: (code: string, name: string, carId: number, paint: number) =>
       send({ type: 'join', code, name, carId, paint }),
+    quickMatch: (name: string, carId: number, paint: number, track: number, weather: number, laps=2) =>
+      send({ type: 'match_join', name, carId, paint, track, weather, laps }),
+    cancelMatch: () => send({ type: 'match_cancel' }),
+    listRooms: () => send({ type: 'list_rooms' }),
     setConfig: (track: number, weather: number) => send({ type: 'config', track, weather }),
     setReady: (ready: boolean, name: string, carId: number, paint: number) =>
       send({ type: 'ready', ready, name, carId, paint }),
     startRace: (laps:number) => send({ type: 'start',laps }),
     get result() { return result },
     traffic,
+    get grid() { return grid },
     waiting: () => !!reconnectAt || ws?.readyState!==WebSocket.OPEN,
     requestPit: (tyre:Tyre|null) => send({type:'pit',tyre}),
     backToLobby: () => send({ type: 'lobby' }),

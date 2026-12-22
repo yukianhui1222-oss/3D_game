@@ -44,11 +44,12 @@ export function guidePit(run: PitRun, s: number, side: number, yaw: number, spee
     const close = run.needsBox && Math.abs(run.box - s) < 1
     v = Math.min(v, Math.max(target, speed - 30*dt))
     if (close && !reversing && !traffic.blocked && Math.abs(side - lane.bay) > 1.25) v = Math.min(2, speed + 4*dt)
+    if (run.releasing && side >= 19.4 && traffic.unsafe) v = 0
     if (run.locked || Math.cos(move.angle-yaw) < 0) v = 0
     const bay = boxTarget(run,s)
-    const look = clamp(v*.28, 2, 9)
-    const aim = pathSide(s+look, bay)
-    const adjust = clamp((aim-side)/look, -.48, .48)
+    const look = clamp(v*.21, 1.3, 8)
+    const aim = pathSide(bay !== undefined && s <= bay ? Math.min(bay,s+look) : s+look, bay)
+    const adjust = clamp((aim-side)/look, -.55, .55)
     const heading = yaw + Math.atan(adjust) + steer*(close ? .01 : .085)
     const error = Math.atan2(Math.sin(heading-move.angle), Math.cos(heading-move.angle))
     move.angle += clamp(error,-dt*2,dt*2)
@@ -90,18 +91,19 @@ export class PitDriver {
       for (const other of field) {
         if (other === me) continue
         const gap = station(other.d - car.d, run.length)
-        if (gap > 0 && gap < 28 && Math.abs(other.side-car.side) < 2.9)
+        if (gap > 0 && gap < 28 && Math.abs(other.side-car.side) < 2.5 &&
+            !(other.held && other.team !== run.team && !run.releasing))
           target = Math.min(target, brakeTo(gap - 6,other.pace,12))
       }
     }
     car.pace = approach(car.pace, target, dt * (target < car.pace ? 28 : 9))
-    if (run.locked) car.pace = 0
+    if (run.locked || (run.releasing && car.side >= 19.4 && context.unsafe)) car.pace = 0
     if (run.limited) car.pace = Math.min(car.pace, run.limit / 3.6)
     const distance = car.pace*dt
     const next = s + distance
     const goal = next > lane.start ? 7 * clamp((170-next)/32,0,1) : pathSide(next,bay)
     const prev = car.side
-    car.side = approach(prev, goal, Math.min(10*dt, distance*.38))
+    car.side = approach(prev, goal, Math.min(10*dt, distance*.5))
     car.sideVel = (car.side-prev)/dt
     car.yawKick = Math.atan2(car.sideVel,Math.max(car.pace,1))
     car.d += distance

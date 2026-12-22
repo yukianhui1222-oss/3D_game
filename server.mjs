@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { circuits } from './race.ts'
+import { backfill } from './pit-grid.ts'
 import { PitAuthority } from './pit-authority.ts'
 import { WebSocketServer } from 'ws'
 
 const PORT = Number(process.env.PORT || 5185)
-const wss = new WebSocketServer({ host: '0.0.0.0', port: PORT })
+const wss = new WebSocketServer({ host: process.env.NR_BIND || '0.0.0.0', port: PORT })
 
 /** @type {Map<string, any>} */
 const rooms = new Map()
+const MAX_PLAYERS = 22
+const MATCH_GRID_SIZE = 22
+const MATCH_COUNTDOWN_SEC = 18
 
 function makeCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -38,9 +42,74 @@ function syncPit(room,player,correct=false) {
 }
 function results(room,player) {
   const a = player.race
-  const place = 1 + room.players.filter(p => p !== player && p.finish && p.finish < player.finish).length
+  const place = 1 + room.classified.filter(time=>time<player.finish).length +
+    room.grid.cars.filter(b=>b.finish && b.finish <= player.finish).length +
+    room.players.filter(p => p !== player && p.finish && p.finish < player.finish).length
   broadcast(room,{type:'finish',id:player.id,time:player.finish,added:a.run.addition,place,dsq:a.run.dsq})
 }
+function publicRoomsSnapshot() {
+  const list = []
+  for (const room of rooms.values()) {
+    list.push({
+      code: room.code,
+      track: room.track,
+      weather: room.weather,
+      count: room.players.length,
+      max: MAX_PLAYERS,
+      started: room.started,
+      isPublic: Boolean(room.isPublic),
+      countdown: room.matchCountdown ?? null,
+    })
+  }
+  return { type: 'room_list', rooms: list }
+}
+
+function broadcastRoomList() {
+  const payload = JSON.stringify(publicRoomsSnapshot())
+  for (const client of wss.clients) {
+    if (client.readyState === 1) client.send(payload)
+  }
+}
+
+function emitMatchStatus(room) {
+  if (!room.isPublic) return
+  broadcast(room, {
+    type: 'match_status',
+    code: room.code,
+    count: room.players.length,
+    aiCount: Math.max(0, MATCH_GRID_SIZE - room.players.length),
+    max: MATCH_GRID_SIZE,
+    countdown: room.started ? null : (room.matchCountdown ?? null),
+    started: room.started,
+  })
+}
+
+function launchRoom(room, quick = true) {
+  if (!Number.isInteger(room.track) || !circuits[room.track]) room.track = 0
+  if (!Number.isInteger(room.weather) || room.weather<0 || room.weather>9) room.weather = 0
+  const course = circuits[room.track]
+  const count = quick ? Math.max(0,MATCH_GRID_SIZE-room.players.length) : 0
+  room.grid = backfill(course,room.laps,room.players.length,count,room.weather)
+  room.classified = []
+  room.green = performance.now()+6000
+  room.tick = 0
+  for (const p of room.players) {
+    p.finish = 0
+    p.race = new PitAuthority(course,room.laps,p.carId,p.slot,room.green)
+  }
+  room.started = true
+  room.matchCountdown = null
+  broadcast(room, {
+    type: 'start',
+    track: room.track,
+    weather: room.weather,
+    aiCount: count, laps: room.laps,
+    startAt: Date.now() + 6000,
+    players: roomSnapshot(room).players,
+  })
+  broadcastRoomList()
+}
+
 function roomSnapshot(room) {
   return {
     type: 'room',
@@ -49,6 +118,8 @@ function roomSnapshot(room) {
     track: room.track,
     weather: room.weather,
     started: room.started,
+    isPublic: Boolean(room.isPublic),
+    matchCountdown: room.matchCountdown ?? null,
     players: room.players.map((p) => ({
       id: p.id,
       slot: p.slot,
@@ -70,23 +141,65 @@ function removePlayer(ws) {
   const idx = room.players.findIndex((p) => p.id === ws.playerId)
   if (idx === -1) return
   const [left] = room.players.splice(idx, 1)
+  if (left.finish && room.started) room.classified.push(left.finish)
   if (room.players.length === 0) {
     rooms.delete(code)
+    broadcastRoomList()
     return
   }
   if (room.hostId === left.id) {
     room.hostId = room.players[0].id
     room.players[0].ready = true
   }
+  if (room.isPublic && !room.started && room.players.length < 2) {
+    room.matchCountdown = null
+  }
   broadcast(room, { type: 'left', id: left.id })
   broadcast(room, roomSnapshot(room))
+  emitMatchStatus(room)
+  broadcastRoomList()
 }
+
+// Tick active quick-match countdowns every second (fixed 18s window; AI backfills to 22 total cars).
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (!room.isPublic || room.started) continue
+    if (room.players.length >= MAX_PLAYERS) {
+      launchRoom(room)
+      continue
+    }
+    if (room.players.length >= 1) {
+      if (room.matchCountdown == null) room.matchCountdown = MATCH_COUNTDOWN_SEC
+      else room.matchCountdown--
+      if (room.matchCountdown <= 0) {
+        launchRoom(room)
+      } else {
+        emitMatchStatus(room)
+        broadcastRoomList()
+      }
+    }
+  }
+}, 1000)
+
+setInterval(()=>{
+  const now = performance.now()
+  for (const room of rooms.values()) {
+    if (!room.started || !room.grid.cars.length || now < room.green) continue
+    const humans = room.players.filter(p=>!p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
+    if (!humans.length) continue
+    const until = Math.floor((now-room.green)*.06)
+    const old = room.tick
+    while (room.tick<Math.min(until,old+15)) room.grid.tick(1/60,++room.tick/60,humans)
+    if (old!==room.tick) broadcast(room,{type:'grid',cars:room.grid.snapshot()})
+  }
+},66)
 
 let nextId = 1
 
 wss.on('connection', (ws) => {
   ws.playerId = 'p' + nextId++
   ws.roomCode = null
+  send(ws, publicRoomsSnapshot())
 
   ws.on('message', (raw) => {
     let msg
@@ -114,6 +227,71 @@ wss.on('connection', (ws) => {
       if (p.finish || p.race.run.dsq) results(room,p)
       return
     }
+    if (msg.type === 'list_rooms') {
+      send(ws, publicRoomsSnapshot())
+      return
+    }
+
+    if (msg.type === 'match_join') {
+      removePlayer(ws)
+      const laps = Math.max(1,Math.min(20,Math.round(Number(msg.laps)||2)))
+      let room = null
+      for (const r of rooms.values()) {
+        if (r.isPublic && r.laps === laps && !r.started && r.players.length < MAX_PLAYERS) {
+          room = r
+          break
+        }
+      }
+      if (!room) {
+        const code = makeCode()
+        room = {
+          code,
+          hostId: ws.playerId,
+          track: Number(msg.track) || 0,
+          weather: Number(msg.weather) || 0,
+          started: false,
+          isPublic: true, laps,
+          matchCountdown: null,
+          players: [],
+        }
+        rooms.set(code, room)
+      }
+      const used = new Set(room.players.map((p) => p.slot))
+      let slot = 0
+      while (used.has(slot)) slot++
+      const player = {
+        id: ws.playerId,
+        ws,
+        slot,
+        name: String(msg.name || `Driver ${slot + 1}`).slice(0, 16),
+        carId: Number(msg.carId) || 6,
+        paint: Number(msg.paint) || 0,
+        ready: true,
+        finish: 0,
+      }
+      room.players.push(player)
+      ws.roomCode = room.code
+      player.resumeKey = randomUUID()
+      send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id, key:player.resumeKey })
+      broadcast(room, roomSnapshot(room), player.id)
+      if (room.players.length >= MAX_PLAYERS) {
+        launchRoom(room)
+      } else {
+        if (room.matchCountdown == null) {
+          room.matchCountdown = MATCH_COUNTDOWN_SEC
+        }
+        emitMatchStatus(room)
+        broadcastRoomList()
+      }
+      return
+    }
+
+    if (msg.type === 'match_cancel') {
+      removePlayer(ws)
+      send(ws, { type: 'match_status', code: null, count: 0, max: MAX_PLAYERS, countdown: null, started: false })
+      return
+    }
+
     if (msg.type === 'create') {
       removePlayer(ws)
       const code = makeCode()
@@ -133,12 +311,15 @@ wss.on('connection', (ws) => {
         track: Number(msg.track) || 0,
         weather: Number(msg.weather) || 0,
         started: false,
+        isPublic: msg.isPublic !== false, laps: Math.max(1,Math.min(20,Math.round(Number(msg.laps)||2))),
+        matchCountdown: null,
         players: [player],
       }
       rooms.set(code, room)
       ws.roomCode = code
       player.resumeKey = randomUUID()
       send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id, key:player.resumeKey })
+      broadcastRoomList()
       return
     }
 
@@ -147,12 +328,11 @@ wss.on('connection', (ws) => {
       const room = rooms.get(code)
       if (!room) return send(ws, { type: 'error', message: 'Room not found' })
       if (room.started) return send(ws, { type: 'error', message: 'Race already in progress' })
-      if (room.players.length >= 4) return send(ws, { type: 'error', message: 'Room is full (max 4)' })
+      if (room.players.length >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room is full (max 4)' })
 
       removePlayer(ws)
       const used = new Set(room.players.map((p) => p.slot))
       let slot = 0
-      while (used.has(slot)) slot++
 
       const player = {
         id: ws.playerId,
@@ -169,6 +349,7 @@ wss.on('connection', (ws) => {
       player.resumeKey = randomUUID()
       send(ws, { ...roomSnapshot(room), type: 'joined', id: player.id, key:player.resumeKey })
       broadcast(room, roomSnapshot(room), player.id)
+      broadcastRoomList()
       return
     }
 
@@ -198,19 +379,7 @@ wss.on('connection', (ws) => {
       if (!allReady) return send(ws, { type: 'error', message: 'Waiting for all players to be ready' })
       if (!Number.isInteger(room.track) || !circuits[room.track]) return
       room.laps = Math.min(20,Math.max(1,Math.round(Number(msg.laps)||2)))
-      room.started = true
-      const green = performance.now()+6000
-      for (const p of room.players) {
-        p.finish = 0
-        p.race = new PitAuthority(circuits[room.track],room.laps,p.carId,p.slot,green)
-      }
-      broadcast(room, {
-        type: 'start',
-        track: room.track,
-        weather: room.weather,
-        startAt: Date.now() + 6000, laps:room.laps,
-        players: roomSnapshot(room).players,
-      })
+      launchRoom(room,false)
       return
     }
 
@@ -235,6 +404,7 @@ wss.on('connection', (ws) => {
       const now = performance.now()
       const stage = race.run.stage, count = race.run.penalties.length, limited = race.run.limited
       const others = room.players.filter(p=>p!==player && !p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
+      others.push(...room.grid.traffic())
       if (!race.accept(msg,now,others)) {
         syncPit(room,player,true)
         return
@@ -249,6 +419,9 @@ wss.on('connection', (ws) => {
       if (race.finished || race.run.dsq) {
         player.finish = race.run.dsq ? 0 : race.finished
         results(room,player)
+        for (const previous of room.players) {
+          if (previous!==player && player.finish && previous.finish>player.finish) results(room,previous)
+        }
         broadcast(room,roomSnapshot(room))
       }
       return
@@ -267,4 +440,4 @@ wss.on('connection', (ws) => {
   })
 })
 
-console.log(`Neon Rush multiplayer server listening on ws://0.0.0.0:${PORT}`)
+wss.on('listening',()=>console.log('Neon Rush multiplayer listening on port '+wss.address().port))

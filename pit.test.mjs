@@ -7,6 +7,7 @@ import { PitRun,surroundings } from './pit.ts'
 import { lane,pathSide,station,teams,opening,boxAt } from './pit-rules.ts'
 import { PitDriver,guidePit } from './pit-drive.ts'
 import { buildPitLane } from './pit-scene.ts'
+import { backfill } from './pit-grid.ts'
 import { PitAuthority } from './pit-authority.ts'
 
 const dt = 1/60
@@ -163,6 +164,55 @@ test('server derives progress, rejects jumps, ignores forged service, pauses tim
   assert.equal(a.run.pending.length,0)
   assert.equal(a.run.compound,'wet')
 })
+test('21-car wet backfill drains the queue and shares all eleven boxes without deadlocks',()=>{
+  const grid=backfill(circuits[0],3,1,21,1)
+  for(let i=0;i<7000;i++){
+    grid.tick(dt,i*dt,[])
+    const held=grid.traffic().filter(p=>p.held).map(p=>p.team)
+    assert.equal(new Set(held).size,held.length)
+  }
+  for(const car of grid.cars){
+    assert.equal(car.driver.run.compound,'wet')
+    assert.equal(car.driver.run.stage,'RACING')
+    assert.equal(car.driver.run.addition,0)
+  }
+})
+
+test('manual limiter obeys the toggle, prevents reverse and releases outside the zone',()=>{
+  const p=fresh()
+  enter(p)
+  const move={x:0,z:-40,angle:0}
+  guidePit(p,-70,17,0,40,move,0,dt,false,false,{})
+  assert.ok(-move.z>35)
+  guidePit(p,-70,17,0,40,move,0,dt,false,true,{})
+  assert.ok(Math.hypot(move.x,move.z)<=80/3.6+.001)
+  move.z=5
+  guidePit(p,-70,17,0,0,move,0,dt,true,false,{})
+  assert.equal(Math.hypot(move.x,move.z),0)
+  exit(p)
+  move.z=-42
+  guidePit(p,144,7,0,42,move,0,dt,true,false,{})
+  assert.equal(move.z,-42)
+})
+
+test('the server classifies by actual crossing and applies outstanding sanctions once',()=>{
+  const c=circuits[3], a=new PitAuthority(c,1,11,0,0)
+  let now=0
+  a.run.give('ten','TEST')
+  a.run.give('drive','TEST')
+  for(let i=0;i<=c.length;i+=3){
+    const point=c.point(i)
+    assert.ok(a.accept({...a.frame,x:point.x,z:point.z,speed:60},now+=50,[]))
+  }
+  if (!a.finished) {
+    const p=c.point(c.length+1)
+    assert.ok(a.accept({...a.frame,x:p.x,z:p.z,speed:60},now+=50,[]))
+  }
+  assert.equal(a.finished,now/1000+30)
+  assert.equal(a.accept(a.frame,now+5000,[]),false)
+  assert.equal(a.finished,now/1000+30)
+})
+
 test('Rapier enters, stops, changes tyres and rejoins all circuits without resets',async()=>{
   await R.init()
   for(const [idx,c] of circuits.entries()){

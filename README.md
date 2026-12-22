@@ -1,6 +1,6 @@
 # Neon Rush — Midnight Circuit
 
-A single-player 3D arcade racer with 25 circuits and a free-roam city. The original arcade cars, towers, road markings and the sky are generated in the browser with Three.js. Rapier handles collisions at a fixed 60 Hz.
+A single-player and multiplayer 3D arcade racer with 25 circuits and a free-roam city. The original arcade cars, towers, road markings and the sky are generated in the browser with Three.js. Rapier handles collisions at a fixed 60 Hz.
 
 ## Play
 
@@ -157,7 +157,7 @@ The HUD button cycles automatic, manual off and manual on. **B** engages manual 
 
 [2026 FIA sporting regulations, Section B](https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_06_-_2026-04-28.pdf#page=15) inform the penalty types. Game settings live in `pit-rules.ts`. Entry excesses over 0, 5, 15 and 30 km/h trigger 5 seconds, 10 seconds, a drive-through or a 10-second stop-and-go respectively. Ordinary time penalties precede tyre service or count at the finish. Mandatory passes exclude service. Enter before a third crossing of the timing line. Unserved mandatory penalties issued in the last three laps convert to 20 or 30 seconds at the flag. Earlier unserved mandatory penalties cause disqualification.
 
-Run `npm run server` with Node 22.18+ for multiplayer. The server validates the route, box occupancy, stationary time, penalties and finish. A dropped connection reserves the slot for 25 seconds. Reconnecting to the running race restores the last confirmed position and remaining service. Leaving deliberately forfeits the slot.
+Run `npm run test:online` to exercise two real sockets on loopback. Run `npm run server` with Node 22.18+ for multiplayer. The server validates the route, box occupancy, stationary time, penalties and finish. A dropped connection reserves the slot for 25 seconds. Reconnecting to the running race restores the last confirmed position and remaining service. Leaving deliberately forfeits the slot.
 
 ## Circuit scenery
 

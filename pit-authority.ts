@@ -13,6 +13,8 @@ export class PitAuthority {
   private budget = .12
   private limitedBudget = .12
   private stopped = false
+  private elapsedAtLine = 0
+  private approach = 0
   constructor(course:Circuit,laps:number,id:number,slot:number,start:number) {
     this.course = course
     this.run = new PitRun(course.id,course.length,laps,teamIndex(id))
@@ -45,7 +47,7 @@ export class PitAuthority {
     const d = run.lastD + course.delta(n.d,run.lastD)
     const s = station(d,course.length)
     if (Math.abs(d-run.lastD)>10 || Math.abs(n.offset)>12 && !insideRoad(s,n.offset)) return false
-    if (!run.legal(d,n.offset) || (run.active && n.offset < 10 && s < 110)) {
+    if (!run.legal(d,n.offset)) {
       run.violation('PIT LINE')
       return false
     }
@@ -53,7 +55,7 @@ export class PitAuthority {
     const inZone = run.limited && s < lane.limit
     const tolerance = Math.min(.14,this.limitedBudget+dt) - motion/(run.limit/3.6)
     if (inZone && tolerance < 0) {
-      run.violation('PIT SPEEDING')
+      run.speeding(Math.max(1,speed*3.6-run.limit))
       return false
     }
     this.limitedBudget = inZone ? tolerance : .12
@@ -62,9 +64,17 @@ export class PitAuthority {
     const context = surroundings(this.traffic,others,run.length)
     const stationary = motion < .001 && speed < .01
     // Require consecutive stationary samples, with no credit for dropped heartbeats.
-    const credit = dt > .25 || (!this.stopped && run.locked) ? 0 : dt
+    const credit = dt > .5 || (!this.stopped && run.locked) ? 0 : dt
     this.stopped = stationary
-    const measured = stationary ? 0 : Math.max(speed,.16)
+    // A client cannot claim zero speed and sweep the entry in a single packet.
+    // Use elapsed server time over the final 11 metres as a second speed check.
+    if (!run.active && s >= -lane.split && run.s < -lane.split && n.offset > lane.divider) {
+      this.elapsedAtLine = now
+      this.approach = 0
+    } else if (run.active && run.s < -lane.limit) this.approach += motion
+    const crossing = run.active && run.s < -lane.limit && s >= -lane.limit
+    const minimum = crossing ? Math.max(0, (this.approach - 1) / ((now-this.elapsedAtLine)/1000+.085) - 6) : 0
+    const measured = stationary ? 0 : Math.max(speed,.16,minimum)
     run.step(credit,d,n.offset,measured,context)
     this.frame = {x,z,yaw,steer,speed:measured,boost:!!frame.boost,brake:!!frame.brake}
     if (d >= course.length*run.laps) {

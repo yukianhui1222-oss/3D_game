@@ -4506,18 +4506,19 @@ body.filming #sound {
   color: #facc15 !important;
 }
 
-/* ── Premium F1 25 Super Licence redesign for #profileDialog ── */
+/* ── Cohesive F1 Paddock Dark-Slate redesign for #profileDialog (fits 1 screen, crisp contrast) ── */
 #profileDialog {
-  width: min(860px, 94vw) !important;
-  max-height: 92vh !important;
-  padding: 34px 40px 32px !important;
+  width: min(820px, 94vw) !important;
+  max-height: 88vh !important;
+  padding: 24px 30px 22px !important;
   border-radius: 20px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
   background:
-    radial-gradient(ellipse at 12% 0%, rgba(51, 245, 255, 0.12) 0%, transparent 48%),
-    radial-gradient(ellipse at 92% 100%, rgba(255, 34, 68, 0.1) 0%, transparent 48%),
-    linear-gradient(160deg, rgba(11, 16, 32, 0.96) 0%, rgba(7, 10, 22, 0.98) 100%) !important;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(51, 245, 255, 0.08) inset !important;
+    radial-gradient(ellipse at 0% 0%, rgba(56, 189, 248, 0.14) 0%, transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(244, 63, 94, 0.11) 0%, transparent 48%),
+    linear-gradient(165deg, #161f33 0%, #101726 100%) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.08) inset !important;
   backdrop-filter: blur(18px) !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -4529,85 +4530,108 @@ body.filming #sound {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #ff2244 0%, #33f5ff 55%, #22e58a 100%);
+  height: 4px;
+  background: linear-gradient(90deg, #ff2244 0%, #38bdf8 52%, #10b981 100%);
 }
 #profileDialog .pickerHeader {
-  margin-bottom: 18px !important;
-  padding-bottom: 14px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  margin-bottom: 14px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+}
+#profileDialog .pickerHeader > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 #profileDialog #profileTitle {
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(26px, 2.8vw, 34px) !important;
+  font-size: clamp(22px, 2.3vw, 27px) !important;
+  font-weight: 900 !important;
+  font-style: normal !important;
+  line-height: 1.2 !important;
   letter-spacing: 0.06em !important;
   text-transform: uppercase;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
   color: #ffffff !important;
+  margin: 0 !important;
 }
 #profileDialog #cloudStatus {
-  display: inline-block;
-  margin-top: 6px;
+  display: block;
+  margin: 0 !important;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.14em !important;
-  color: rgba(51, 245, 255, 0.85) !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+  text-shadow: none !important;
+  color: #7dd3fc !important;
 }
 #profileDialog #closeProfile {
-  width: 40px !important;
-  height: 40px !important;
+  width: 38px !important;
+  height: 38px !important;
+  flex-shrink: 0;
   font-size: 22px !important;
+  line-height: 1 !important;
   border-radius: 50% !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
-  color: #fff !important;
-  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease !important;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+  box-shadow: none;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
 }
 #profileDialog #closeProfile:hover {
-  background: rgba(255, 34, 68, 0.2) !important;
-  border-color: rgba(255, 34, 68, 0.65) !important;
+  background: #e11d48 !important;
+  border-color: #e11d48 !important;
+  color: #ffffff !important;
   transform: rotate(90deg);
 }
 #profileDialog .profHead {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 20px !important;
-  padding: 22px 26px !important;
-  border-radius: 16px !important;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(51, 245, 255, 0.04) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  margin-bottom: 18px !important;
+  gap: 16px !important;
+  padding: 15px 20px !important;
+  border-radius: 14px !important;
+  background: #1f2a42 !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  box-shadow: none !important;
+  margin-bottom: 12px !important;
 }
 #profileDialog #profName {
   display: block;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(26px, 3vw, 34px) !important;
+  font-size: clamp(22px, 2.5vw, 27px) !important;
   font-weight: 900 !important;
-  letter-spacing: 0.04em !important;
+  letter-spacing: 0.03em !important;
   color: #ffffff !important;
-  line-height: 1.15 !important;
+  line-height: 1.2 !important;
 }
 #profileDialog #profEmail {
   display: block;
-  margin-top: 5px;
-  font-size: 15px !important;
-  color: rgba(255, 255, 255, 0.6) !important;
+  margin-top: 3px;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
 }
 #profileDialog .profBadge {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 8px !important;
-  padding: 8px 18px !important;
+  gap: 7px !important;
+  padding: 6px 14px !important;
   border-radius: 999px !important;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 14px !important;
+  font-size: 13px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.14em !important;
-  color: #7efbf2 !important;
-  background: rgba(34, 229, 138, 0.12) !important;
-  border: 1px solid rgba(34, 229, 138, 0.45) !important;
-  box-shadow: 0 0 18px rgba(34, 229, 138, 0.18) !important;
+  letter-spacing: 0.12em !important;
+  color: #6ee7b7 !important;
+  background: rgba(16, 185, 129, 0.16) !important;
+  border: 1px solid rgba(52, 211, 153, 0.5) !important;
+  box-shadow: none !important;
   white-space: nowrap;
 }
 #profileDialog .profBadge::before {
@@ -4615,120 +4639,159 @@ body.filming #sound {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #22e58a;
-  box-shadow: 0 0 8px #22e58a;
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
 }
 #profileDialog .profRename {
   display: flex !important;
-  gap: 12px !important;
-  margin-bottom: 22px !important;
+  gap: 10px !important;
+  margin-bottom: 14px !important;
 }
 #profileDialog #profNameInput {
   flex: 1;
-  padding: 14px 20px !important;
-  border-radius: 12px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  background: rgba(4, 7, 16, 0.72) !important;
-  color: #ffffff !important;
-  font-size: 17px !important;
+  padding: 10px 16px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  background: #0d1424 !important;
+  color: #f8fafc !important;
+  font-size: 15px !important;
   font-weight: 600 !important;
   outline: none !important;
   transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
 }
+#profileDialog #profNameInput::placeholder {
+  color: #64748b;
+}
 #profileDialog #profNameInput:focus {
-  border-color: rgba(51, 245, 255, 0.7) !important;
-  box-shadow: 0 0 0 3px rgba(51, 245, 255, 0.14) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2) !important;
 }
 #profileDialog #profSaveName {
-  padding: 0 26px !important;
-  border-radius: 12px !important;
-  border: 1px solid rgba(51, 245, 255, 0.45) !important;
-  background: rgba(51, 245, 255, 0.12) !important;
-  color: #33f5ff !important;
+  padding: 0 20px !important;
+  border-radius: 10px !important;
+  border: 1px solid #38bdf8 !important;
+  background: #0284c7 !important;
+  color: #ffffff !important;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 16px !important;
+  font-size: 15px !important;
   font-weight: 700 !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease !important;
 }
 #profileDialog #profSaveName:hover {
-  background: #33f5ff !important;
-  color: #050a14 !important;
-  box-shadow: 0 0 20px rgba(51, 245, 255, 0.45) !important;
+  background: #0ea5e9 !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35) !important;
+  transform: translateY(-1px);
 }
-#profileDialog .profStats {
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  gap: 10px !important;
-  margin-bottom: 24px !important;
+#profileDialog .profSections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
 }
-#profileDialog .profStats > div {
+#profileDialog .profGroup {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(30, 41, 66, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+#profileDialog .profGroupRanked {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(16, 185, 129, 0.09) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  box-shadow: none;
+}
+#profileDialog .profGroupTitle {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #94a3b8;
+  margin-bottom: 8px;
+  padding-left: 2px;
+}
+#profileDialog .profGroupRanked .profGroupTitle {
+  color: #fcd34d;
+}
+#profileDialog .profGrid {
+  display: grid;
+  gap: 10px;
+}
+#profileDialog .profGrid2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#profileDialog .profGrid3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#profileDialog .profCard {
   position: relative;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 20px !important;
-  padding: 16px 24px 16px 28px !important;
-  border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.035) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 14px 11px 18px;
+  border-radius: 10px;
+  background: #232f4a;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: none;
   overflow: hidden;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-#profileDialog .profStats > div::before {
+#profileDialog .profCard::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 10px;
-  bottom: 10px;
+  top: 0;
+  bottom: 0;
   width: 4px;
-  border-radius: 2px;
-  background: var(--stat-accent, #33f5ff);
+  background: var(--stat-accent, #38bdf8);
 }
-#profileDialog .profStats > div:nth-child(1) { --stat-accent: #facc15; }
-#profileDialog .profStats > div:nth-child(2) { --stat-accent: #33f5ff; }
-#profileDialog .profStats > div:nth-child(3) { --stat-accent: #22e58a; }
-#profileDialog .profStats > div:nth-child(4) { --stat-accent: #ff5fa2; }
-#profileDialog .profStats > div:nth-child(5) { --stat-accent: #a855f7; }
-#profileDialog .profStats > div:nth-child(6) { --stat-accent: #e2e8f0; }
-#profileDialog .profStats > div:hover {
-  transform: translateX(4px);
-  background: rgba(255, 255, 255, 0.065) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
+#profileDialog .profCard:hover {
+  transform: translateY(-1px);
+  background: #2a3959;
+  border-color: rgba(203, 213, 225, 0.4);
 }
-#profileDialog .profStats small {
+#profileDialog .profCard.tone-amber { --stat-accent: #fbbf24; }
+#profileDialog .profCard.tone-cyan { --stat-accent: #22d3ee; }
+#profileDialog .profCard.tone-gold { --stat-accent: #facc15; }
+#profileDialog .profCard.tone-emerald { --stat-accent: #34d399; }
+#profileDialog .profCard.tone-violet { --stat-accent: #a78bfa; }
+#profileDialog .profCard.tone-rose { --stat-accent: #fb7185; }
+#profileDialog .profCard.tone-blue { --stat-accent: #60a5fa; }
+#profileDialog .profCard.tone-teal { --stat-accent: #2dd4bf; }
+#profileDialog .profCard.tone-slate { --stat-accent: #cbd5e1; }
+#profileDialog .profCard small {
   display: block;
   font-family: 'Rajdhani', sans-serif !important;
-  font-size: 15px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.18em !important;
-  color: rgba(255, 255, 255, 0.62) !important;
-  margin-bottom: 0 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+  color: #cbd5e1 !important;
   white-space: nowrap;
 }
-#profileDialog .profStats strong {
+#profileDialog .profCard strong {
   display: block;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(19px, 1.9vw, 24px) !important;
+  font-size: clamp(16px, 1.65vw, 21px) !important;
   font-weight: 800 !important;
   color: #ffffff !important;
-  text-align: right;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #profileDialog .lobbyFoot {
   display: grid !important;
   grid-template-columns: 1fr 1fr !important;
-  gap: 14px !important;
+  gap: 12px !important;
   margin-top: 0 !important;
 }
 #profileDialog #syncCloud,
 #profileDialog #signOutBtn {
-  height: 52px !important;
-  border-radius: 12px !important;
+  height: 44px !important;
+  border-radius: 10px !important;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: 15px !important;
+  font-size: 13px !important;
   font-weight: 800 !important;
   letter-spacing: 0.1em !important;
   text-transform: uppercase;
@@ -4736,39 +4799,53 @@ body.filming #sound {
   transition: transform 0.16s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
 }
 #profileDialog #syncCloud {
-  background: linear-gradient(90deg, rgba(51, 245, 255, 0.18), rgba(0, 224, 184, 0.14)) !important;
-  border: 1px solid rgba(51, 245, 255, 0.55) !important;
-  color: #33f5ff !important;
+  background: linear-gradient(90deg, #0284c7, #0d9488) !important;
+  border: 1px solid #38bdf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.28);
 }
 #profileDialog #syncCloud:hover {
-  background: linear-gradient(90deg, #33f5ff, #00e0b8) !important;
-  color: #050a14 !important;
-  box-shadow: 0 0 24px rgba(51, 245, 255, 0.42) !important;
+  background: linear-gradient(90deg, #0ea5e9, #14b8a6) !important;
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4) !important;
   transform: translateY(-1px);
 }
 #profileDialog #signOutBtn {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: rgba(255, 255, 255, 0.85) !important;
+  background: rgba(244, 63, 94, 0.12) !important;
+  border: 1px solid rgba(251, 113, 133, 0.45) !important;
+  color: #fda4af !important;
 }
 #profileDialog #signOutBtn:hover {
-  background: rgba(255, 34, 68, 0.2) !important;
-  border-color: rgba(255, 34, 68, 0.65) !important;
-  color: #ff6b81 !important;
+  background: #e11d48 !important;
+  border-color: #e11d48 !important;
+  color: #ffffff !important;
   transform: translateY(-1px);
 }
 #profileDialog #authMsg:empty {
   display: none !important;
 }
 #profileDialog #authMsg {
-  margin-top: 10px !important;
+  margin-top: 8px !important;
+  color: #fda4af !important;
+  font-weight: 700 !important;
 }
-@media (max-width: 560px) {
+#profileDialog .onlineField {
+  color: #cbd5e1 !important;
+}
+#profileDialog .onlineField input {
+  background: #0d1424 !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  color: #f8fafc !important;
+}
+@media (max-width: 640px) {
   #profileDialog {
-    padding: 24px 20px 22px !important;
+    padding: 20px 16px 18px !important;
   }
-  #profileDialog .profStats > div {
-    padding: 13px 16px 13px 20px !important;
+  #profileDialog .profGrid2,
+  #profileDialog .profGrid3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  #profileDialog .profCard strong {
+    font-size: 16px !important;
   }
 }
 
@@ -4988,4 +5065,488 @@ header { inset: 22px 3.2vw auto; }
   #f1Tower:not([hidden]) { zoom: .72; width: min(61vw, 242px) !important }
   #f1Tower .twRow { grid-template-columns: 25px 4px 1fr 20px 63px !important; gap: 4px !important; padding-inline: 6px !important }
   #f1Tower .twHead { grid-template-columns: 30px 1fr 63px; padding-inline: 6px !important }
+}
+
+/* ── Quick Match queue & public room list inside #online dialog ── */
+#quickMatch {
+  width: 100%;
+  height: 46px;
+  margin-bottom: 12px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#matchBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(51, 245, 255, 0.55);
+  background: linear-gradient(90deg, rgba(51, 245, 255, 0.16), rgba(34, 229, 138, 0.1));
+  color: #e6ffff;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+#matchBar[hidden] {
+  display: none !important;
+}
+#matchCancel {
+  padding: 4px 12px;
+  min-height: 28px;
+  font-size: 12px;
+  border-color: rgba(255, 75, 114, 0.55);
+  color: #ff9cb2;
+}
+.publicRoomsWrap {
+  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 12px;
+}
+.publicRoomsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+#refreshRooms {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 6px;
+}
+#publicRooms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+.pubRoomRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 12, 28, 0.72);
+  font-size: 13px;
+}
+.pubRoomRow b {
+  font-family: 'Orbitron', sans-serif;
+  color: var(--aqua);
+  margin-right: 8px;
+}
+.pubRoomRow small {
+  color: rgba(255, 255, 255, 0.68);
+}
+.pubRoomRow button {
+  padding: 4px 12px;
+  min-height: 28px;
+  font-size: 12px;
+  border-color: rgba(51, 245, 255, 0.45);
+  color: #33f5ff;
+}
+.pubRoomRow button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pubRoomEmpty {
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+/* ── Locked Laps / AI Cars visual state when in Ranked Match mode ── */
+#lapControl.isLocked,
+#aiControl.isLocked {
+  opacity: 0.72;
+}
+#lapControl.isLocked button,
+#aiControl.isLocked button {
+  opacity: 0.3;
+  pointer-events: none;
+}
+#lapControl.isLocked strong,
+#aiControl.isLocked strong {
+  color: #fde047;
+}
+
+/* ── Main menu VS AI / Ranked Match 22-grid toggle & live countdown bar ── */
+#queueModeBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 10px;
+}
+#queueModeBar button {
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(145, 134, 199, 0.34);
+  background: rgba(10, 11, 34, 0.72);
+  color: rgba(255, 255, 255, 0.72);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+#queueModeBar button[aria-pressed='true']#qModeAi {
+  border-color: rgba(51, 245, 255, 0.65);
+  background: rgba(51, 245, 255, 0.14);
+  color: #33f5ff;
+  box-shadow: 0 0 16px rgba(51, 245, 255, 0.2);
+}
+#queueModeBar button[aria-pressed='true']#qModeMatch {
+  border-color: rgba(250, 204, 21, 0.78);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.2), rgba(255, 128, 0, 0.14));
+  color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.24);
+}
+#menuMatchBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  margin: 0 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  background: rgba(18, 16, 40, 0.86);
+  color: #fef08a;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#menuMatchBar[hidden] {
+  display: none !important;
+}
+#menuMatchCancel {
+  padding: 3px 10px;
+  min-height: 26px;
+  font-size: 12px;
+  border-color: rgba(255, 75, 114, 0.6);
+  color: #ff9cb2;
+  flex-shrink: 0;
+}
+
+/* ── F1 Season / Setup / Ranked hub accents ── */
+#wallet .rankedPill {
+  display: inline-block;
+  padding: 2px 9px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.52);
+  color: #fde047;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.rankedSummary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.rankedSummary > div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.12), rgba(16, 185, 129, 0.08));
+  border: 1px solid rgba(250, 204, 21, 0.36);
+}
+.rankedSummary small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+.rankedSummary strong {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffffff;
+}
+@media (max-width: 600px) {
+  .rankedSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Ranked Ladder & Promotion Trial view inside #tour (spacious & simplified) ── */
+#tour:not(.workshop) {
+  width: min(1160px, 95vw) !important;
+  max-width: 95vw !important;
+  padding: 24px 30px 28px !important;
+}
+.ladderHero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 34px;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 0% 50%, var(--tierGlow, rgba(250, 204, 21, 0.24)) 0%, transparent 55%),
+    linear-gradient(135deg, #162038 0%, #0f172a 100%);
+  border: 1.5px solid color-mix(in srgb, var(--tier, #facc15) 68%, transparent);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.38);
+  margin-bottom: 18px;
+}
+.ladderBadgeWrap {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex: 1;
+  min-width: 300px;
+}
+.ladderEmblem {
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 22px var(--tierGlow, rgba(250, 204, 21, 0.55)));
+}
+.ladderIdentity {
+  flex: 1;
+  min-width: 0;
+}
+.ladderIdentity h3 {
+  margin: 0 0 14px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(32px, 3.8vw, 46px);
+  font-weight: 900;
+  font-style: normal;
+  line-height: 1.05;
+  text-shadow: none;
+  color: #ffffff;
+}
+.ladderProgRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ladderBar {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  max-width: 360px;
+}
+.ladderBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--tier, #facc15), #fef08a);
+  transition: width 0.35s ease;
+}
+.ladderPts {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.ladderPct {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--tier, #facc15);
+  white-space: nowrap;
+}
+.ladderMiniStats {
+  display: flex;
+  gap: 14px;
+}
+.ladderMiniStats > div {
+  min-width: 96px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  text-align: center;
+}
+.ladderMiniStats small {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+.ladderMiniStats strong {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.tierStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.tierNode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 8px 14px;
+  border-radius: 16px;
+  text-align: center;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: #141c30;
+  opacity: 0.5;
+  transition: transform 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
+}
+.tierNodeIcon {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+}
+.tierNode.done {
+  opacity: 0.92;
+  border-color: color-mix(in srgb, var(--tier) 55%, transparent);
+}
+.tierNode.cur {
+  opacity: 1;
+  transform: translateY(-3px);
+  border: 2px solid var(--tier);
+  background: #1c2844;
+  box-shadow: 0 0 22px var(--tierGlow, rgba(250, 204, 21, 0.38));
+}
+.tierNode.cur .tierNodeIcon {
+  filter: drop-shadow(0 0 12px var(--tierGlow, rgba(250, 204, 21, 0.55)));
+}
+.tierNode span {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.promoPanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 30px;
+  border-radius: 20px;
+  background: #151e34;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.promoPanel.ready {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(16, 185, 129, 0.14) 100%);
+  border: 1.5px solid rgba(250, 204, 21, 0.78);
+  box-shadow: 0 0 28px rgba(250, 204, 21, 0.18);
+}
+.promoLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
+  flex: 1;
+}
+.promoMatchup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.promoMatchup strong {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 900;
+  color: #ffffff;
+}
+.promoArrow {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde047;
+}
+.promoReqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.promoReqs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.promoReqs span b {
+  color: #ffffff;
+}
+.promoReqs .promoReward {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #a7f3d0;
+}
+.promoReqs .promoReward b {
+  color: #34d399;
+}
+.promoStartBtn {
+  margin: 0 !important;
+  min-width: 260px;
+  padding: 16px 28px !important;
+  border-radius: 13px !important;
+  font-size: 16px !important;
+  background: linear-gradient(90deg, #facc15, #f59e0b) !important;
+  color: #0b1120 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+}
+.promoStartBtn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+@media (max-width: 780px) {
+  .tierStrip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .promoStartBtn {
+    width: 100%;
+  }
 }

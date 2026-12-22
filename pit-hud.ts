@@ -51,12 +51,12 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
   const box = committed && (run.needsBox || run.locked) ?
     ' · ' + teams[run.team] + ' ' + String(run.team+1).padStart(2,'0') : ''
   const dist = run.active && run.needsBox && !run.locked && run.gap > 0 ? ' · ' + Math.ceil(run.gap) + ' m' : ''
-  const timer = run.locked ? ' · ' + (Math.ceil(run.remaining*10)/10).toFixed(1) + 's' : ''
+  const timer = run.stage==='PENALTY_WAIT' || run.stage==='PIT_SERVICE' ? ' · ' + (Math.ceil(run.remaining*10)/10).toFixed(1) + 's' : ''
   line('pitStage', (status + box + dist + timer).replace(/^ · /,''))
   line('pitSpeed', active ? say('PIT LIMITER ACTIVE','限速已开启') + ' · ' + limit :
     run.limited || near || run.stage === 'PIT_ENTRY' ? say('LIMIT','限速') + ' · ' + limit : '')
   const notice = run.note.split(' · ')[0]
-  line('pitNotice', translate(run.warning || (pending && run.note.includes(' · ') ? '' : notice)) + (run.stopped && run.active ?
+  line('pitNotice', translate(run.warning || notice) + (run.stopped && run.active ?
     '  ' + say('STOP ', '停车 ') + run.stopped.toFixed(1) + 's' : ''))
   byId('pitNotice').classList.toggle('danger',!!run.warning)
   byId('f1Hud').classList.toggle('inPit',run.active)

@@ -13,7 +13,7 @@ export function surroundings(me: Traffic, field: Traffic[], length: number): Con
     const gap = station(other.d - me.d, length)
     const inBox = other.side > 19.4 && Math.abs(station(other.d, length) - boxAt(me.team)) < 4
     if (inBox && (other.held || gap > 0)) blocked = true
-    if (other.side > 12 && other.side < 19.6 && gap > -Math.max(7, other.pace * .9) && gap < 6) unsafe = true
+    if (other.side > 12 && other.side < 19.6 && gap > -Math.max(0, other.pace * .95) && gap < 6) unsafe = true
     if (gap > -Math.max(6, other.pace * .6) && gap < 6 && other.side > 4 && other.side < 11) traffic = true
   }
   return { blocked, unsafe, traffic }
@@ -57,6 +57,7 @@ export class PitRun {
   }
   get box() { return boxAt(this.team) }
   get active() { return this.stage !== 'RACING' }
+  get releasing() { return this.released }
   get locked() { return ['STOPPED','PENALTY_WAIT','PIT_SERVICE','RELEASE'].includes(this.stage) }
   get pending() { return this.penalties.filter(p => !p.served) }
   get special() { return this.pending.find(mandatory) }
@@ -94,6 +95,12 @@ export class PitRun {
   grip(wet: number) {
     return this.compound === 'wet' ? .94 + .26 * wet : this.compound === 'soft' ? 1.09 - .22 * wet : 1
   }
+  speeding(excess: number) {
+    if (this.over || excess <= .01) return
+    this.over = true
+    this.invalid = true
+    this.give(rules.speeding.find(([above]) => excess > above)?.[1] ?? 'five', 'PIT SPEEDING')
+  }
   private nextTask() {
     const wait = this.due?.kind === 'stop' ? this.due : this.pending.find(p => !mandatory(p))
     if (wait && !this.servedHere) {
@@ -111,11 +118,12 @@ export class PitRun {
     const s = station(d, this.length)
     const delta = d - this.lastD
     if (this.active && delta < -.001) return false
+    if (Math.abs(s) <= lane.split && Math.abs(side-lane.divider) < 1.55) return false
     if (Math.abs(s) <= lane.split && side > lane.divider && !this.active)
       return s - delta < -lane.split && s - delta >= -lane.start && this.lastSide >= 10
     if (Math.abs(s) <= lane.split && (side > lane.divider) !== this.active) return false
     if (!this.active && s > lane.split && s < lane.start && side > 11) return false
-    if (this.active && s < lane.start && s > lane.split && side < 8 && s < 114) return false
+    if (this.active && s > lane.split && s < 110 && side < 10) return false
     return true
   }
   step(dt: number, d: number, side: number, speed: number, traffic: Context = {}) {
@@ -151,6 +159,8 @@ export class PitRun {
       }
       this.stage = 'RACING'
       this.visitId = 0
+      if (rules.disqualify && this.pending.some(p => mandatory(p) && !p.late &&
+        this.highLap - p.lap > rules.crossings)) this.dsq = true
       this.requested = null
       this.limited = this.released = this.servedHere = false
       return
@@ -164,11 +174,7 @@ export class PitRun {
     const entering = last < -lane.limit
     const fraction = entering ? (-lane.limit - last) / (s - last) : 1
     const excess = Math.max(speed, prevSpeed + (speed - prevSpeed) * fraction) * 3.6 - this.limit
-    if (!this.over && excess > .01) {
-      this.over = true
-      this.invalid = true
-      this.give(rules.speeding.find(([above]) => excess > above)?.[1] ?? 'five', 'PIT SPEEDING')
-    }
+    this.speeding(excess)
     if (this.due?.kind === 'drive') {
       this.stage = 'PIT_LIMITED'
       if (speed < .15 && !traffic.blocked) this.invalid = true
@@ -209,6 +215,7 @@ export class PitRun {
       return
     }
     this.stage = 'PIT_LIMITED'
+    if (this.released && traffic.unsafe) this.warning = 'UNSAFE RELEASE · HOLD'
     if (this.released && oldSide >= 19.4 && side < 19.4) {
       if (traffic.unsafe) this.give(rules.unsafe, 'UNSAFE RELEASE')
       this.released = false
@@ -217,7 +224,7 @@ export class PitRun {
     if (this.gap < -1.6) { this.warning = 'BOX MISSED · CONTINUE'; return }
     if (this.gap <= 45) this.stage = 'APPROACHING_BOX'
     if (traffic.blocked) { this.warning = 'BOX OCCUPIED'; return }
-    if (this.stoppedAtBox && speed <= .08) {
+    if (this.stoppedAtBox && speed <= .001) {
       this.startStop = d
       this.stage = 'STOPPED'
     } else if (speed < .2 && side > 19.4) this.warning = 'WRONG BOX'

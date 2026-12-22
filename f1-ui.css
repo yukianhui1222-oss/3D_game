@@ -1,0 +1,988 @@
+/* ============================================================================
+   NEON RUSH — Unified Formula 1 Broadcast UI Design System
+   Native CSS · Zero framework · Zero runtime allocations
+   Preserves all DOM IDs, event handlers, Orbitron & Rajdhani typography.
+   ============================================================================ */
+
+:root {
+  --f1-bg: #07090e;
+  --f1-panel: rgba(13, 16, 24, 0.92);
+  --f1-panel-solid: #0f131d;
+  --f1-elevated: #171d2b;
+  --f1-surface: rgba(255, 255, 255, 0.045);
+  --f1-line: rgba(255, 255, 255, 0.11);
+  --f1-line-strong: rgba(255, 255, 255, 0.22);
+  --f1-text: #f8fafc;
+  --f1-muted: #9aa6b8;
+  --f1-red: #e10600;
+  --f1-red-soft: rgba(225, 6, 0, 0.16);
+  --f1-cyan: #00e5ff;
+  --f1-cyan-soft: rgba(0, 229, 255, 0.14);
+  --f1-gold: #f5c518;
+  --f1-purple: #b026ff;
+  --f1-green: #00e676;
+  --f1-radius: 10px;
+  --f1-radius-lg: 14px;
+  --f1-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+/* Crisp tabular numerals for every timing, speed, gap, RPM and counter element */
+#f1LapTime,
+#f1S1,
+#f1S2,
+#f1S3,
+#f1Best,
+#f1SpeedBig,
+#f1RpmBig,
+#f1BattPct,
+#f1GearBig,
+#gear,
+#rpm,
+#speed b,
+#stats,
+#f1TowerRows,
+#finishRows,
+#totalTime,
+#lapValue,
+#aiValue,
+#wallet,
+#filmPercent,
+.ladderPts,
+.ladderPct,
+.ladderMiniStats strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Global Header / Top Navigation ──────────────────────────────────────── */
+header .brand {
+  gap: 10px;
+  align-items: center;
+}
+header .brand > strong {
+  letter-spacing: 0.06em;
+  color: var(--f1-text);
+}
+header .brand .slashes {
+  background: linear-gradient(120deg, var(--f1-red) 0%, var(--f1-red) 62%, var(--f1-cyan) 100%) !important;
+}
+header .brand button,
+header .tools > button,
+#langToggle,
+#editKeys,
+#sound,
+#full,
+#pause {
+  border-radius: 7px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: rgba(12, 15, 22, 0.78) !important;
+  color: var(--f1-text) !important;
+  backdrop-filter: blur(12px);
+  transition:
+    border-color 0.16s var(--f1-ease),
+    background-color 0.16s var(--f1-ease),
+    color 0.16s var(--f1-ease),
+    transform 0.16s var(--f1-ease) !important;
+}
+header .brand button {
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase;
+  padding: 0 14px !important;
+  height: 36px !important;
+}
+header .brand button:hover,
+header .tools > button:hover {
+  border-color: var(--f1-red) !important;
+  background: rgba(225, 6, 0, 0.16) !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+}
+header .brand button:focus-visible,
+header .tools > button:focus-visible,
+dialog button:focus-visible,
+#menu button:focus-visible,
+#garage button:focus-visible {
+  outline: 2px solid var(--f1-cyan);
+  outline-offset: 2px;
+}
+
+/* ── Main Menu (#menu) — AAA F1 Broadcast Left-Rail (Playfield Protected) ─── */
+#shade {
+  background:
+    linear-gradient(95deg, rgba(5, 7, 12, 0.86) 0%, rgba(5, 7, 12, 0.56) 28%, rgba(5, 7, 12, 0.08) 54%, transparent 72%),
+    linear-gradient(180deg, rgba(5, 7, 12, 0.48) 0%, transparent 18%, transparent 82%, rgba(5, 7, 12, 0.52) 100%) !important;
+  pointer-events: none;
+}
+
+#menu {
+  gap: 10px !important;
+  overflow: visible !important;
+}
+
+#menu h1 {
+  margin: 0 0 8px !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: clamp(66px, 5.8vw, 112px) !important;
+  font-weight: 900 !important;
+  font-style: italic !important;
+  line-height: 0.9 !important;
+  letter-spacing: -0.02em !important;
+  padding-right: 0.24em !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  color: #ffffff !important;
+  text-shadow: 0 10px 36px rgba(0, 0, 0, 0.78) !important;
+}
+#menu h1 em {
+  color: var(--f1-red) !important;
+  font-style: italic !important;
+  text-shadow: 0 0 32px rgba(225, 6, 0, 0.42), 0 8px 28px rgba(0, 0, 0, 0.75) !important;
+}
+
+/* Mode selector strip */
+#menu .modes {
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-left: 3px solid var(--f1-red) !important;
+  background: rgba(9, 12, 18, 0.76) !important;
+  backdrop-filter: blur(14px);
+  padding: 6px 8px !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+#menu .modes button {
+  border-radius: 4px !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  transition: background-color 0.15s var(--f1-ease), color 0.15s var(--f1-ease) !important;
+}
+#menu .modes button:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #fff !important;
+}
+#menu .modes #mode {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: var(--f1-text) !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+}
+#menu .modes #sub {
+  color: var(--f1-muted) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.16em !important;
+}
+
+#menu #ticks {
+  gap: 6px !important;
+  margin: -2px 0 2px !important;
+}
+#menu #ticks i {
+  height: 3px !important;
+  border-radius: 0 !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  transform: skewX(-24deg);
+}
+#menu #ticks i.lit {
+  background: var(--f1-red) !important;
+  box-shadow: 0 0 12px rgba(225, 6, 0, 0.6) !important;
+}
+
+/* Circuit preview card */
+#selectTrack {
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-left: 3px solid var(--f1-cyan) !important;
+  background: rgba(9, 12, 18, 0.78) !important;
+  backdrop-filter: blur(14px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  transition:
+    border-color 0.18s var(--f1-ease),
+    background-color 0.18s var(--f1-ease),
+    transform 0.18s var(--f1-ease) !important;
+}
+#selectTrack:hover {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  border-left-color: var(--f1-red) !important;
+  background: rgba(16, 20, 30, 0.9) !important;
+  transform: translateX(3px);
+}
+#selectTrack #trackName {
+  font-family: 'Orbitron', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em;
+  color: #fff !important;
+}
+#selectTrack #trackType {
+  color: var(--f1-muted) !important;
+  letter-spacing: 0.12em !important;
+}
+#selectTrack .pickLabel {
+  color: var(--f1-cyan) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+}
+
+/* Compact race options bar */
+#menu .f1Opts {
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-left: 3px solid rgba(255, 255, 255, 0.35) !important;
+  background: rgba(9, 12, 18, 0.74) !important;
+  backdrop-filter: blur(14px);
+}
+#menu .f1Opts button {
+  border-radius: 3px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: var(--f1-text) !important;
+  transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease) !important;
+}
+#menu .f1Opts button:hover:not(:disabled) {
+  border-color: var(--f1-red) !important;
+  background: rgba(225, 6, 0, 0.2) !important;
+}
+
+/* VS AI / Ranked 22-Grid Mode Toggle */
+#queueModeBar {
+  gap: 8px !important;
+  margin: 0 !important;
+}
+#queueModeBar button {
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(9, 12, 18, 0.76) !important;
+  color: var(--f1-muted) !important;
+  letter-spacing: 0.1em !important;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  transition:
+    border-color 0.16s var(--f1-ease),
+    background-color 0.16s var(--f1-ease),
+    color 0.16s var(--f1-ease),
+    transform 0.16s var(--f1-ease) !important;
+}
+#queueModeBar button:hover {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+#queueModeBar button[aria-pressed='true']#qModeAi {
+  border-color: var(--f1-cyan) !important;
+  background: rgba(0, 229, 255, 0.16) !important;
+  color: var(--f1-cyan) !important;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.18) !important;
+}
+#queueModeBar button[aria-pressed='true']#qModeMatch {
+  border-color: var(--f1-gold) !important;
+  background: linear-gradient(95deg, rgba(245, 197, 24, 0.24), rgba(225, 6, 0, 0.14)) !important;
+  color: var(--f1-gold) !important;
+  box-shadow: 0 0 20px rgba(245, 197, 24, 0.2) !important;
+}
+
+/* Signature AAA F1 Broadcast CTA Button */
+#start {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  background: linear-gradient(108deg, #e10600 0%, #ff2b1f 58%, #b30500 100%) !important;
+  color: #ffffff !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-weight: 900 !important;
+  font-style: italic !important;
+  letter-spacing: 0.14em !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  box-shadow: 0 12px 32px rgba(225, 6, 0, 0.38), 0 1px 0 rgba(255, 255, 255, 0.28) inset !important;
+  transition:
+    transform 0.18s var(--f1-ease),
+    filter 0.18s var(--f1-ease),
+    box-shadow 0.18s var(--f1-ease) !important;
+}
+#start::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-22deg) translateX(0);
+  transition: transform 0.55s var(--f1-ease);
+  pointer-events: none;
+}
+#start:hover:not(:disabled)::after {
+  transform: skewX(-22deg) translateX(520%);
+}
+#start:hover:not(:disabled) {
+  filter: brightness(1.09);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(225, 6, 0, 0.52) !important;
+}
+#start:active:not(:disabled) {
+  transform: translateY(0);
+}
+#start:disabled {
+  background: #1d222e !important;
+  color: var(--f1-muted) !important;
+  box-shadow: none !important;
+}
+
+#record {
+  color: var(--f1-gold) !important;
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+  letter-spacing: 0.18em !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+/* Quiet low-profile key hint strip along bottom-left */
+#help {
+  background: transparent !important;
+  border: none !important;
+  opacity: 0.68;
+  transition: opacity 0.2s var(--f1-ease);
+}
+#help:hover {
+  opacity: 1;
+}
+#help kbd {
+  border-radius: 3px !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(9, 12, 18, 0.72) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+}
+
+@media (max-width: 720px) {
+  #shade {
+    background: linear-gradient(180deg, rgba(5, 7, 12, 0.72) 0%, rgba(5, 7, 12, 0.28) 46%, rgba(5, 7, 12, 0.82) 100%) !important;
+  }
+  #selectTrack,
+  #menu .modes,
+  #start {
+    clip-path: none;
+  }
+}
+
+/* ── Team & Car Selection Dock (#garage) — Clean F1 Broadcast Dock ───────── */
+#garage {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  gap: 6px !important;
+}
+#garage #vehicle {
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-left: 3px solid var(--f1-red) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: rgba(9, 12, 18, 0.9) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+  overflow: hidden !important;
+  clip-path: none !important;
+  backdrop-filter: none !important;
+}
+#garage #vehicle::before,
+#garage #vehicle::after {
+  display: none !important;
+}
+#garage #vehicle #previousCar,
+#garage #vehicle #nextCar {
+  position: relative !important;
+  z-index: 2 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  transition: background-color 0.16s var(--f1-ease), color 0.16s var(--f1-ease) !important;
+}
+#garage #vehicle #previousCar {
+  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+#garage #vehicle button:hover:not(:disabled),
+#garage #vehicle #previousCar:hover:not(:disabled),
+#garage #vehicle #nextCar:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+#garage #vehicle:hover {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  border-left-color: var(--f1-red) !important;
+}
+#garage #carNumber {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  color: var(--f1-red) !important;
+  letter-spacing: 0.14em !important;
+}
+#garage #carName {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em !important;
+  color: #ffffff !important;
+}
+#garage #carRole {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #cbd5e1 !important;
+  border-radius: 3px !important;
+  font-size: 10px !important;
+  letter-spacing: 0.1em !important;
+}
+#garage #vehicle .carArrow {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+#garage #tune,
+#garage #weather,
+#garage #openShop {
+  border-radius: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  background: rgba(9, 12, 18, 0.82) !important;
+  color: #e2e8f0 !important;
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35) !important;
+  transition:
+    border-color 0.16s var(--f1-ease),
+    background-color 0.16s var(--f1-ease),
+    color 0.16s var(--f1-ease),
+    transform 0.16s var(--f1-ease) !important;
+}
+#garage #tune::after,
+#garage #weather::after {
+  color: var(--f1-red) !important;
+}
+#garage #openShop svg {
+  stroke: var(--f1-cyan) !important;
+}
+#garage #tune:hover,
+#garage #weather:hover,
+#garage #openShop:hover {
+  border-color: var(--f1-red) !important;
+  background: rgba(225, 6, 0, 0.16) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+}
+
+/* ── Unified Carbon-Graphite Modal Dialogs ───────────────────────────────── */
+:is(#picker, #forecast, #controls, #online, #profileDialog, #tour) {
+  border-radius: var(--f1-radius-lg) !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(225, 6, 0, 0.08) 0%, transparent 45%),
+    radial-gradient(ellipse at 100% 100%, rgba(0, 229, 255, 0.07) 0%, transparent 45%),
+    linear-gradient(165deg, #10141e 0%, #090b10 100%) !important;
+  color: var(--f1-text) !important;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78), 0 1px 0 rgba(255, 255, 255, 0.07) inset !important;
+  backdrop-filter: blur(18px) !important;
+}
+:is(#picker, #forecast, #controls, #online, #profileDialog, #tour)::backdrop {
+  background: rgba(3, 5, 10, 0.72) !important;
+  backdrop-filter: blur(5px);
+}
+:is(#picker, #forecast, #controls, #online, #profileDialog) .pickerHeader h2 {
+  font-style: normal !important;
+  text-shadow: none !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase;
+  color: var(--f1-text) !important;
+}
+:is(#closePicker, #closeForecast, #closeKeys, #closeOnline, #closeProfile, #closeTour) {
+  border-radius: 7px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: var(--f1-surface) !important;
+  color: var(--f1-text) !important;
+  transition: background-color 0.16s var(--f1-ease), border-color 0.16s var(--f1-ease) !important;
+}
+:is(#closePicker, #closeForecast, #closeKeys, #closeOnline, #closeProfile, #closeTour):hover {
+  background: var(--f1-red) !important;
+  border-color: var(--f1-red) !important;
+  color: #fff !important;
+}
+
+/* Primary action buttons inside dialogs */
+:is(#stageConfirm, #applyKeys, #quickMatch, #lobbyStart, #authSubmit) {
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: linear-gradient(105deg, var(--f1-red) 0%, #ff2a1f 75%, #b80500 100%) !important;
+  color: #fff !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.09em !important;
+  text-transform: uppercase;
+  transition: filter 0.16s var(--f1-ease), transform 0.16s var(--f1-ease) !important;
+}
+:is(#stageConfirm, #applyKeys, #quickMatch, #lobbyStart, #authSubmit):hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* Race Selection (#picker) */
+#picker #trackStage {
+  border-radius: var(--f1-radius) !important;
+  border: 1px solid var(--f1-line) !important;
+  background: var(--f1-elevated) !important;
+}
+#picker #tracks button {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease) !important;
+}
+#picker #tracks button:hover {
+  border-color: var(--f1-line-strong) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+#picker #tracks button[aria-pressed='true'],
+#picker #tracks button.active {
+  border-color: var(--f1-red) !important;
+  background: var(--f1-red-soft) !important;
+}
+
+/* Settings (#controls) */
+#controls .driveOptions label {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: var(--f1-elevated) !important;
+}
+#controls #defaultKeys {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: var(--f1-surface) !important;
+  color: var(--f1-text) !important;
+}
+
+/* Multiplayer Lobby (#online) */
+#online .onlineField input,
+#online #roomCode,
+#online .lobbyConfig select {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: #0a0d14 !important;
+  color: var(--f1-text) !important;
+}
+#online #createRoom,
+#online #joinRoom,
+#online #copyCode,
+#online #lobbyReady,
+#online #refreshRooms {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: var(--f1-elevated) !important;
+  color: var(--f1-text) !important;
+}
+#online #lobbyReady:hover,
+#online #createRoom:hover,
+#online #joinRoom:hover {
+  border-color: var(--f1-cyan) !important;
+  color: var(--f1-cyan) !important;
+}
+#online #matchBar {
+  border-radius: 8px !important;
+  border: 1px solid rgba(245, 197, 24, 0.6) !important;
+  background: rgba(245, 197, 24, 0.12) !important;
+  color: var(--f1-gold) !important;
+}
+
+/* Tour / Ranked / Setup tabs (#tourHead) */
+#tourHead {
+  border-bottom: 1px solid var(--f1-line) !important;
+}
+#tourHead nav button {
+  border-radius: 7px !important;
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase;
+  border: 1px solid transparent !important;
+  color: var(--f1-muted) !important;
+  transition: color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease), border-color 0.15s var(--f1-ease) !important;
+}
+#tourHead nav button[aria-pressed='true'] {
+  color: #fff !important;
+  background: var(--f1-red-soft) !important;
+  border-color: var(--f1-red) !important;
+}
+
+/* ── Profile Dialog — F1 Super Licence Broadcast Card (game-ui-frontend) ── */
+#profileDialog {
+  width: min(860px, 94vw) !important;
+  max-height: 90vh !important;
+  padding: 26px 32px 24px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(225, 6, 0, 0.12) 0%, transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(0, 229, 255, 0.08) 0%, transparent 46%),
+    linear-gradient(160deg, #0e131d 0%, #070a10 100%) !important;
+  color: var(--f1-text) !important;
+  box-shadow: 0 32px 92px rgba(0, 0, 0, 0.82), 0 1px 0 rgba(255, 255, 255, 0.08) inset !important;
+}
+#profileDialog::before {
+  height: 4px !important;
+  background: linear-gradient(90deg, var(--f1-red) 0%, var(--f1-red) 38%, var(--f1-cyan) 74%, var(--f1-gold) 100%) !important;
+}
+#profileDialog .pickerHeader {
+  margin-bottom: 16px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+#profileDialog #profileTitle {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: clamp(22px, 2.3vw, 28px) !important;
+  font-weight: 900 !important;
+  font-style: italic !important;
+  letter-spacing: 0.06em !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+#profileDialog #cloudStatus {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
+  color: var(--f1-muted) !important;
+}
+#profileDialog .profHead {
+  padding: 18px 22px !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-left: 4px solid var(--f1-red) !important;
+  background: linear-gradient(100deg, rgba(225, 6, 0, 0.12) 0%, rgba(20, 26, 38, 0.9) 55%) !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  margin-bottom: 12px !important;
+}
+#profileDialog #profName {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: clamp(24px, 2.6vw, 30px) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em !important;
+  color: #ffffff !important;
+}
+#profileDialog #profEmail {
+  font-size: 14px !important;
+  color: var(--f1-muted) !important;
+}
+#profileDialog .profBadge {
+  border-radius: 4px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.14em !important;
+  color: var(--f1-green) !important;
+  background: rgba(0, 230, 118, 0.12) !important;
+  border: 1px solid rgba(0, 230, 118, 0.45) !important;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+#profileDialog .profRename {
+  margin-bottom: 16px !important;
+}
+#profileDialog #profNameInput {
+  border-radius: 5px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: #080b12 !important;
+  color: #fff !important;
+  padding: 11px 16px !important;
+}
+#profileDialog #profSaveName {
+  border-radius: 5px !important;
+  border: 1px solid var(--f1-cyan) !important;
+  background: rgba(0, 229, 255, 0.14) !important;
+  color: var(--f1-cyan) !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+  padding: 0 22px !important;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+#profileDialog #profSaveName:hover {
+  background: var(--f1-cyan) !important;
+  color: #050a14 !important;
+}
+#profileDialog .profSections {
+  gap: 12px !important;
+  margin-bottom: 18px !important;
+}
+#profileDialog .profGroup {
+  padding: 12px 14px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+#profileDialog .profGroupRanked {
+  background: linear-gradient(125deg, rgba(245, 197, 24, 0.1) 0%, rgba(225, 6, 0, 0.06) 100%) !important;
+  border: 1px solid rgba(245, 197, 24, 0.42) !important;
+}
+#profileDialog .profGroupTitle {
+  font-size: 11px !important;
+  letter-spacing: 0.18em !important;
+  color: rgba(148, 163, 184, 0.85) !important;
+  margin-bottom: 8px !important;
+}
+#profileDialog .profGroupRanked .profGroupTitle {
+  color: var(--f1-gold) !important;
+}
+#profileDialog .profCard {
+  padding: 12px 16px 12px 18px !important;
+  border-radius: 5px !important;
+  background: #121722 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.15s var(--f1-ease), border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease) !important;
+}
+#profileDialog .profCard:hover {
+  transform: translateY(-2px);
+  background: #182030 !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+#profileDialog .profCard small {
+  font-size: 11px !important;
+  letter-spacing: 0.16em !important;
+  color: #94a3b8 !important;
+}
+#profileDialog .profCard strong {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: clamp(18px, 1.8vw, 23px) !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+}
+#profileDialog #syncCloud {
+  border-radius: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: linear-gradient(105deg, var(--f1-red) 0%, #ff2a1f 70%, #b30500 100%) !important;
+  color: #ffffff !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  box-shadow: 0 8px 22px rgba(225, 6, 0, 0.3) !important;
+}
+#profileDialog #syncCloud:hover {
+  filter: brightness(1.1);
+}
+#profileDialog #signOutBtn {
+  border-radius: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: var(--f1-muted) !important;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+}
+#profileDialog #signOutBtn:hover {
+  background: rgba(225, 6, 0, 0.18) !important;
+  border-color: var(--f1-red) !important;
+  color: #fff !important;
+}
+
+/* ── In-Race HUD — Authentic F1 Broadcast Overlay ────────────────────────── */
+#hud {
+  pointer-events: none;
+}
+#hud button {
+  pointer-events: auto;
+}
+
+/* Top-left Position & Timing Tower */
+#stats {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line) !important;
+  border-left: 3px solid var(--f1-red) !important;
+  background: rgba(7, 9, 14, 0.72) !important;
+  backdrop-filter: blur(10px);
+}
+#f1Tower {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: rgba(7, 9, 14, 0.56) !important;
+  backdrop-filter: blur(10px);
+}
+#f1Tower .twHead {
+  border-bottom: 1px solid var(--f1-line) !important;
+  color: var(--f1-muted) !important;
+  letter-spacing: 0.14em;
+}
+
+/* Top-right Lap / Sector / Strategy Card */
+#f1Hud {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line) !important;
+  border-left: 3px solid var(--f1-red) !important;
+  background: rgba(7, 9, 14, 0.68) !important;
+  backdrop-filter: blur(10px);
+}
+#f1PitBar button {
+  border-radius: 6px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: rgba(20, 25, 36, 0.88) !important;
+  color: var(--f1-text) !important;
+  font-family: 'Rajdhani', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease) !important;
+}
+#f1PitBar button:hover {
+  border-color: var(--f1-red) !important;
+  background: var(--f1-red-soft) !important;
+}
+#f1Drs {
+  border-radius: 5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+}
+#f1Draft {
+  border-radius: 5px !important;
+  letter-spacing: 0.1em !important;
+}
+
+/* Bottom-right Speed / Gear / RPM / ERS Cluster */
+#f1Dash {
+  border-radius: 12px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: rgba(7, 9, 14, 0.72) !important;
+  backdrop-filter: blur(10px);
+}
+#speed {
+  border-radius: 10px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: rgba(7, 9, 14, 0.72) !important;
+  backdrop-filter: blur(10px);
+}
+
+/* Rearview Mirror */
+#rearMirror {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  border-top: 2px solid var(--f1-red) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* FIA / Steward Broadcast Banner */
+#fiaBanner {
+  border-radius: 7px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-left: 4px solid var(--f1-gold) !important;
+  background: rgba(9, 12, 18, 0.9) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* Pause Menu & Race Results (#overlay) */
+#overlay > section {
+  border-radius: var(--f1-radius-lg) !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  border-top: 4px solid var(--f1-red) !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(225, 6, 0, 0.12) 0%, transparent 55%),
+    linear-gradient(170deg, #10141e 0%, #090b10 100%) !important;
+  box-shadow: 0 36px 96px rgba(0, 0, 0, 0.82) !important;
+  backdrop-filter: blur(18px);
+}
+#chequered {
+  color: var(--f1-red) !important;
+  letter-spacing: 0.22em !important;
+}
+#overlay h2#title {
+  text-shadow: none !important;
+  letter-spacing: 0.04em !important;
+}
+#finishBoard {
+  border-radius: 9px !important;
+  border: 1px solid var(--f1-line) !important;
+  background: rgba(6, 8, 13, 0.65) !important;
+}
+#finishBoard .fbHead {
+  border-bottom: 1px solid var(--f1-line) !important;
+  color: var(--f1-muted) !important;
+  letter-spacing: 0.12em;
+}
+#overlay #again {
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: linear-gradient(105deg, var(--f1-red) 0%, #ff2a1f 75%, #b80500 100%) !important;
+  color: #fff !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+}
+#overlay #reset,
+#overlay #home,
+#overlay #backTour {
+  border-radius: 8px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: var(--f1-elevated) !important;
+  color: var(--f1-text) !important;
+  transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease) !important;
+}
+#overlay #reset:hover,
+#overlay #home:hover,
+#overlay #backTour:hover {
+  border-color: var(--f1-cyan) !important;
+  background: rgba(0, 229, 255, 0.12) !important;
+}
+
+/* ── Game-UI-UX restraint: bold proportional scale on 1080p, 1440p & ultrawide ── */
+@media (min-width: 1400px) {
+  #menu {
+    zoom: 1.24 !important;
+    max-width: 480px;
+  }
+  header {
+    zoom: 1.18 !important;
+  }
+  #garage {
+    zoom: 1.2 !important;
+  }
+  #help {
+    zoom: 1.14 !important;
+  }
+}
+@media (min-width: 2100px) {
+  #menu {
+    zoom: 1.38 !important;
+  }
+  header {
+    zoom: 1.3 !important;
+  }
+  #garage {
+    zoom: 1.3 !important;
+  }
+  #help {
+    zoom: 1.22 !important;
+  }
+  #hud #f1Tower {
+    min-width: 256px;
+  }
+  #hud #f1Hud {
+    min-width: 310px;
+  }
+}
+@media (min-width: 2900px) {
+  header {
+    inset: 24px 3.2vw auto !important;
+    zoom: 1.44 !important;
+  }
+  #menu {
+    zoom: 1.52 !important;
+  }
+  #garage {
+    zoom: 1.42 !important;
+  }
+  #help {
+    zoom: 1.3 !important;
+  }
+}
+
+/* Respect accessibility motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

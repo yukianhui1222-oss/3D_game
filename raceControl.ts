@@ -1,8 +1,8 @@
 import { clamp, type Circuit } from './race.ts'
 import { qualifyingTimes, RivalField, type Rival } from './rivals.ts'
 
-type Phase = 'idle' | 'qualifying' | 'race' | 'finished'
 import { PitRun, type Tyre } from './pit.ts'
+type Phase = 'idle' | 'qualifying' | 'race' | 'finished'
 type Splits = [number | null, number | null, number | null]
 type Sample = [time: number, distance: number, offset: number, angle: number]
 const empty = (): Splits => [null, null, null]
