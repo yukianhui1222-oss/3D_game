@@ -1,11 +1,12 @@
 import './style.css'
 import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
-import { mountOpeningTitle } from './opening-title.ts'
+import { mountOpeningTitle, teamMarks } from './opening-title.ts'
 import { cameraD, openingRev, packSound, passSpacing, passSpeed, passStart } from './opening-audio.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import './paddock.css'
 import './f1-ui.css'
+import * as THREE from 'three'
 import {
   events,
   durationFor,
@@ -1048,6 +1049,7 @@ async function init() {
   const tourEl = $('tour')
   tourEl.addEventListener('pointerdown', (e) => {
     if (state !== 'menu' || !hub.preview() || !e.isPrimary || e.target !== tourEl) return
+    e.preventDefault()
     tourEl.setPointerCapture(e.pointerId)
     shopDragX = e.clientX
     shopDragY = e.clientY
@@ -1716,13 +1718,28 @@ async function init() {
       ctx.fillStyle = '#fff'
       const [x, z] = course.project(course.samples[0])
       ctx.fillRect(x - 14, z - 3, 28, 6)
-      for (const bot of bots)
-        if (bot.model.group.visible) {
-          ctx.beginPath()
-          ctx.arc(...course.project(bot.model.group.position), 9, 0, Math.PI * 2)
-          ctx.fillStyle = mode === 2 ? '#ff3079' : '#ffbd43'
-          ctx.fill()
-        }
+      bots.forEach((bot, i) => {
+        if (!bot.model.group.visible) return
+        const [bx, bz] = course.project(bot.model.group.position)
+        ctx.beginPath()
+        ctx.arc(bx, bz, 8.5, 0, Math.PI * 2)
+        ctx.fillStyle = mode === 2 ? '#ff3079' : (rivalMeta[i]?.color ?? '#ffbd43')
+        ctx.fill()
+        ctx.lineWidth = 2.5
+        ctx.strokeStyle = '#07090e'
+        ctx.stroke()
+      })
+      extraBots.forEach((eb, k) => {
+        if (!eb.active || !eb.model?.group?.visible) return
+        const [bx, bz] = course.project(eb.model.group.position)
+        ctx.beginPath()
+        ctx.arc(bx, bz, 8, 0, Math.PI * 2)
+        ctx.fillStyle = rivalMeta[4 + k]?.color ?? '#ffbd43'
+        ctx.fill()
+        ctx.lineWidth = 2.2
+        ctx.strokeStyle = '#07090e'
+        ctx.stroke()
+      })
     }
     ctx.save()
     if (inCity()) ctx.translate(180, 150)
@@ -4009,36 +4026,203 @@ async function init() {
       resize()
     }
   }
+  let lastResizeW = 0,
+    lastResizeH = 0,
+    lastResizeDpr = 0
   function resize() {
-    camera.aspect = innerWidth / innerHeight
+    const w = innerWidth,
+      h = innerHeight,
+      dpr = scale * Math.min(devicePixelRatio || 1, 2)
+    camera.aspect = w / h
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(scale * Math.min(devicePixelRatio || 1, 2))
-    renderer.setSize(innerWidth, innerHeight, false)
+    if (w !== lastResizeW || h !== lastResizeH || dpr !== lastResizeDpr) {
+      lastResizeW = w
+      lastResizeH = h
+      lastResizeDpr = dpr
+      renderer.setPixelRatio(dpr)
+      renderer.setSize(w, h, false)
+      // Repaint synchronously so resizing or zooming never flashes a cleared black frame
+      renderer.render(scene, camera)
+    }
   }
   addEventListener('resize', resize)
   resize()
+
+  // ── 360° F1 Circular Showroom Stage (11 cars nose-outward, lazy-built) ────
+  const showroomY = 620
+  const showroomRadius = 11.4
+  let showroomGroup: THREE.Group | null = null
+  const showroomAngles = new Map<number, number>()
+  let showroomFocusAngle = 0
+  let showroomLookPos = new THREE.Vector3(0, showroomY + 0.7, 0)
+  function ensureShowroom(): THREE.Group {
+    if (showroomGroup) return showroomGroup
+    const grp = new THREE.Group()
+    grp.position.set(0, showroomY, 0)
+
+    // Matte dark-carbon circular floor
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(20, 20, 0.4, 72),
+      new THREE.MeshStandardMaterial({ color: 0x0c1018, roughness: 0.36, metalness: 0.55 }),
+    )
+    floor.position.y = -0.2
+    grp.add(floor)
+
+    // Subtle enclosing cyclorama wall so the track sky never distracts
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(28, 28, 16, 48, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x06080f, side: THREE.BackSide }),
+    )
+    wall.position.y = 7.6
+    grp.add(wall)
+
+    // Outer F1 Racing Red ring & inner subtle cyan ring
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(16.6, 16.95, 96),
+      new THREE.MeshBasicMaterial({ color: 0xe10600, side: THREE.DoubleSide }),
+    )
+    outerRing.rotation.x = -Math.PI / 2
+    outerRing.position.y = 0.02
+    grp.add(outerRing)
+
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(6.8, 7.02, 96),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, side: THREE.DoubleSide }),
+    )
+    innerRing.rotation.x = -Math.PI / 2
+    innerRing.position.y = 0.02
+    grp.add(innerRing)
+
+    // Central dark podium hub
+    const podium = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.8, 0.55, 48),
+      new THREE.MeshStandardMaterial({ color: 0x151b28, roughness: 0.32, metalness: 0.72 }),
+    )
+    podium.position.y = 0.275
+    grp.add(podium)
+
+    // Dedicated bright studio showroom lighting
+    const topLight = new THREE.PointLight(0xffffff, 1100, 62, 1.25)
+    topLight.position.set(0, 12.5, 0)
+    grp.add(topLight)
+    const rimLightA = new THREE.PointLight(0xe10600, 220, 46, 1.4)
+    rimLightA.position.set(16, 5.5, 16)
+    grp.add(rimLightA)
+    const rimLightB = new THREE.PointLight(0x00e5ff, 210, 46, 1.4)
+    rimLightB.position.set(-16, 5.5, -16)
+    grp.add(rimLightB)
+    const amb = new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 1.9)
+    grp.add(amb)
+
+    // Place all loaded F1 cars evenly around the circle, noses pointing OUTWARD,
+    // with each team's glowing logo pylon mounted on the center podium directly behind it!
+    const texLoader = new THREE.TextureLoader()
+    const findTeamMark = (carName: string) => {
+      const lower = carName.toLowerCase()
+      if (lower.includes('vcarb') || lower.includes('racing bulls'))
+        return teamMarks.find(([t]) => t === 'Racing Bulls')
+      return teamMarks.find(([t]) => lower.includes(t.toLowerCase()))
+    }
+    const logoRadius = 5.55
+    const f1Entries = fleet
+      .map((spec, idx) => ({ spec, idx, mesh: cars[idx] }))
+      .filter((e) => isFormulaId(e.spec.id) && !!e.mesh)
+    const count = Math.max(1, f1Entries.length)
+    f1Entries.forEach((e, k) => {
+      const theta = (k / count) * Math.PI * 2
+      const cx = Math.sin(theta) * showroomRadius
+      const cz = Math.cos(theta) * showroomRadius
+      const clone = e.mesh!.group.clone(true)
+      clone.visible = true
+      clone.position.set(cx, 0.02, cz)
+      // Local forward is -Z -> rotateY(theta + PI) points nose radially OUTWARD (+sin(theta), 0, +cos(theta))
+      clone.rotation.set(0, theta + Math.PI, 0)
+      grp.add(clone)
+      showroomAngles.set(e.spec.id, theta)
+
+      // Matching Team Logo display pylon on the center podium directly behind this car
+      const mark = findTeamMark(e.spec.name)
+      if (mark) {
+        const [, logoSrc, teamHex] = mark
+        const panelGrp = new THREE.Group()
+        panelGrp.position.set(Math.sin(theta) * logoRadius, 2.05, Math.cos(theta) * logoRadius)
+        panelGrp.rotation.y = theta
+
+        const back = new THREE.Mesh(
+          new THREE.BoxGeometry(2.65, 2.65, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.35, metalness: 0.65 }),
+        )
+        panelGrp.add(back)
+
+        const stripeGeo = new THREE.BoxGeometry(2.65, 0.1, 0.18)
+        const stripeMat = new THREE.MeshBasicMaterial({ color: teamHex })
+        const topBar = new THREE.Mesh(stripeGeo, stripeMat)
+        topBar.position.y = 1.36
+        const botBar = new THREE.Mesh(stripeGeo, stripeMat)
+        botBar.position.y = -1.36
+        panelGrp.add(topBar, botBar)
+
+        const logoTex = texLoader.load(logoSrc)
+        logoTex.colorSpace = THREE.SRGBColorSpace
+        logoTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
+        logoTex.generateMipmaps = false
+        logoTex.minFilter = THREE.LinearFilter
+        logoTex.magFilter = THREE.LinearFilter
+        const logoPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.92, 1.92),
+          new THREE.MeshBasicMaterial({ map: logoTex, transparent: true }),
+        )
+        logoPlane.position.z = 0.08
+        panelGrp.add(logoPlane)
+        grp.add(panelGrp)
+      }
+    })
+
+    grp.visible = false
+    scene.add(grp)
+    showroomGroup = grp
+    return grp
+  }
+
   function follow(dt: number) {
     if (state === 'menu' && hub.preview()) {
-      menuTime += dt * 0.18
-      if (shopDragX === undefined) previewSpin += dt * 0.14
-      const goal = previewTarget + previewOrbit + previewSpin
-      const err = Math.atan2(Math.sin(goal - previewAngle), Math.cos(goal - previewAngle))
-      previewAngle += err * (1 - Math.exp(-dt * 8))
-      const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
-      const dist = (portrait ? Math.max(9.4, 7.6 / camera.aspect) : Math.max(7.6, 14 / camera.aspect)) * menuZoom
-      const horiz = dist * Math.cos(previewPitch)
-      camera.position.set(
-        -Math.sin(previewAngle) * horiz,
-        Math.max(0.42, 0.68 + dist * Math.sin(previewPitch) + Math.sin(menuTime) * 0.06),
-        Math.cos(previewAngle) * horiz,
+      const sr = ensureShowroom()
+      sr.visible = true
+      const selId = fleet[selected].id
+      const baseTheta = showroomAngles.get(selId) ?? 0
+      const targetErr = Math.atan2(
+        Math.sin(baseTheta - showroomFocusAngle),
+        Math.cos(baseTheta - showroomFocusAngle),
       )
-      camera.lookAt(0, 0.68, 0)
-      if (portrait) camera.rotateX(-0.235)
-      else {
-        const panelW = tourEl.getBoundingClientRect().width || Math.min(innerWidth * 0.36, 540)
-        camera.rotateY(Math.atan((0.424 * panelW) / innerHeight))
+      showroomFocusAngle += targetErr * (1 - Math.exp(-dt * 5.2))
+      if (shopDragX === undefined && Math.abs(previewTarget - Math.round(previewTarget / (Math.PI / 2)) * (Math.PI / 2)) > 0.05) {
+        previewSpin += dt * 0.06
       }
-    } else if (state === 'menu') {
+      const goal = previewTarget - previewOrbit + previewSpin
+      const err = Math.atan2(Math.sin(goal - previewAngle), Math.cos(goal - previewAngle))
+      previewAngle += err * (1 - Math.exp(-dt * 7))
+      const carX = Math.sin(showroomFocusAngle) * showroomRadius
+      const carZ = Math.cos(showroomFocusAngle) * showroomRadius
+      const targetLook = new THREE.Vector3(carX, showroomY + 0.68, carZ)
+      showroomLookPos.lerp(targetLook, 1 - Math.exp(-dt * 6.5))
+      const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
+      const isRear = Math.cos(previewAngle) < -0.65
+      const dist = isRear ? 5.2 : portrait ? 7.8 : 6.7
+      const viewTheta = showroomFocusAngle + previewAngle
+      camera.position.set(
+        showroomLookPos.x + Math.sin(viewTheta) * dist,
+        showroomY + (isRear ? 2.65 : portrait ? 2.55 : 1.95),
+        showroomLookPos.z + Math.cos(viewTheta) * dist,
+      )
+      camera.lookAt(showroomLookPos)
+      if (!portrait) {
+        const panelW = tourEl.getBoundingClientRect().width || Math.min(innerWidth * 0.36, 540)
+        camera.rotateY(Math.atan((0.36 * panelW) / innerHeight))
+      }
+      return
+    }
+    if (showroomGroup) showroomGroup.visible = false
+    if (state === 'menu') {
       menuTime += dt * 0.18
       const narrow = innerWidth < 590 || camera.aspect < 1.12
       const t = orbit + (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
