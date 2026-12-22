@@ -118,15 +118,20 @@ dialog button:focus-visible,
 
 #menu {
   gap: 10px !important;
+  overflow: visible !important;
 }
 
 #menu h1 {
   margin: 0 0 6px !important;
   font-family: 'Orbitron', sans-serif !important;
+  font-size: clamp(42px, 4.2vw, 72px) !important;
   font-weight: 900 !important;
   font-style: italic !important;
-  line-height: 0.92 !important;
+  line-height: 0.94 !important;
   letter-spacing: -0.02em !important;
+  padding-right: 0.18em !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
   color: #ffffff !important;
   text-shadow: 0 10px 36px rgba(0, 0, 0, 0.78) !important;
 }
@@ -720,10 +725,10 @@ dialog button:focus-visible,
   background: rgba(0, 229, 255, 0.12) !important;
 }
 
-/* ── Game-UI-UX restraint: keep focus clear on 1440p & ultrawide ─────────── */
+/* ── Game-UI-UX restraint: align cleanly on 1440p & ultrawide ───────────── */
 @media (min-width: 2400px) {
   #menu {
-    max-width: 520px;
+    max-width: 480px;
   }
   #hud #f1Tower {
     min-width: 256px;
@@ -734,17 +739,7 @@ dialog button:focus-visible,
 }
 @media (min-width: 3000px) {
   header {
-    padding-inline: max(3.2vw, calc((100vw - 2600px) / 2));
-  }
-  #hud #stats,
-  #hud #f1Tower,
-  #hud #map {
-    left: max(22px, calc((100vw - 2600px) / 2));
-  }
-  #hud #f1Hud,
-  #hud #f1Dash,
-  #hud #speed {
-    right: max(22px, calc((100vw - 2600px) / 2));
+    inset: 24px 3.2vw auto !important;
   }
 }
 
