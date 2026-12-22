@@ -153,6 +153,14 @@
           <button id="lapPlus" type="button" aria-label="Increase laps">+</button>
         </div>
       </div>
+      <div id="queueModeBar" role="group" aria-label="Match mode">
+        <button id="qModeAi" type="button" aria-pressed="true">VS AI</button>
+        <button id="qModeMatch" type="button" aria-pressed="false">MATCH · 22 GRID</button>
+      </div>
+      <div id="menuMatchBar" hidden>
+        <span id="menuMatchText">Matching…</span>
+        <button id="menuMatchCancel" type="button">Cancel</button>
+      </div>
       <button class="primary" id="start" disabled>LOADING…</button>
       <div id="record"></div>
     </main>
@@ -207,7 +215,10 @@
         <div class="profStats">
           <div><small>CREDITS</small><strong id="profCredits">0 CR</strong></div>
           <div><small>STARS</small><strong id="profStars">0 / 60</strong></div>
-          <div><small>WINS</small><strong id="profWins">0</strong></div>
+          <div><small>RANKED PTS</small><strong id="profRankedPts">0</strong></div>
+          <div><small>MATCHES / WINS</small><strong id="profRankedMatches">0 / 0</strong></div>
+          <div><small>BEST FINISH</small><strong id="profRankedBest">—</strong></div>
+          <div><small>WINS (CAREER)</small><strong id="profWins">0</strong></div>
           <div><small>PEAK KM/H</small><strong id="profPeak">0</strong></div>
           <div><small>BEST DRIFT</small><strong id="profDrift">0</strong></div>
           <div><small>ACTIVE CAR</small><strong id="profCar">—</strong></div>

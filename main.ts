@@ -615,6 +615,10 @@ async function init() {
       renderRoom(room, selfId)
     },
     onStart: async (payload) => {
+      stopLocalMatch()
+      show('menuMatchBar', false)
+      isRankedMatch = isMenuMatchActive
+      isMenuMatchActive = false
       onlineDialog.close()
       onlineRace = true
       mode = 0
@@ -663,19 +667,23 @@ async function init() {
     onMatch: (st) => {
       if (!st.code || st.started) {
         show('matchBar', false)
+        if (!localMatchTimer) show('menuMatchBar', false)
         return
       }
-      show('matchBar', true)
-      text(
-        'matchStatusText',
+      const msg =
         st.countdown != null
           ? lang === 'zh'
             ? `匹配中：${st.count} 玩家 + ${st.aiCount} AI（共 ${st.max} 车）· ${st.countdown} 秒后发车`
             : `MATCHING: ${st.count}P + ${st.aiCount} AI (${st.max} GRID) · ${st.countdown}s`
           : lang === 'zh'
             ? `正在寻找真实玩家… ${st.count} 玩家 + ${st.aiCount} AI`
-            : `SEARCHING… ${st.count}P + ${st.aiCount} AI`,
-      )
+            : `SEARCHING… ${st.count}P + ${st.aiCount} AI`
+      show('matchBar', true)
+      text('matchStatusText', msg)
+      if (isMenuMatchActive) {
+        show('menuMatchBar', true)
+        text('menuMatchText', msg)
+      }
     },
   })
   $('openOnline').onclick = () => {
@@ -748,6 +756,10 @@ async function init() {
     profNameInput.value = name
     text('profCredits', cr(profile.credits))
     text('profStars', stars(profile) + ' / 60')
+    text('profRankedPts', String(get('f1Points')))
+    text('profRankedMatches', get('rankedMatches') + ' / ' + get('rankedWins'))
+    const rb = get('rankedBest')
+    text('profRankedBest', rb > 0 ? 'P' + rb : '—')
     text('profWins', String(profile.podiums))
     text('profPeak', profile.peak + ' km/h')
     text('profDrift', profile.drift + ' pts')
@@ -1773,7 +1785,18 @@ async function init() {
     const best = get(recordKey())
     text('record', best ? 'BEST  /  ' + (mode === 1 ? best + ' KM/H' : time(best)) : '')
     document.querySelectorAll('#ticks i').forEach((e, i) => e.classList.toggle('lit', mode === i))
-    text('start', tr(lang, 'startBtn'))
+    const isMatchSel = $('qModeMatch').getAttribute('aria-pressed') === 'true'
+    text('qModeAi', lang === 'zh' ? '人机练习' : 'VS AI')
+    text('qModeMatch', lang === 'zh' ? '匹配排位 · 22车' : 'MATCH · 22 GRID')
+    text('menuMatchCancel', lang === 'zh' ? '取消' : 'Cancel')
+    text(
+      'start',
+      isMatchSel
+        ? lang === 'zh'
+          ? '开始匹配 →'
+          : 'FIND MATCH →'
+        : tr(lang, 'startBtn'),
+    )
     ;($('start') as HTMLButtonElement).disabled = false
     const tuneName = lang === 'zh' ? ['街道', '漂移', '涡轮'][tune] : tunes[tune].name.toUpperCase()
     text('tune', tuneName + (kit().fitted.some(Boolean) ? ' +' : ''))
@@ -2195,16 +2218,22 @@ async function init() {
       const leadD = board[0]?.d ?? 0
       const pIdx = board.findIndex((r) => r.you)
       const earnedPts = f1PtsTable[pIdx] ?? 0
-      const totalSeasonPts = (() => {
-        const prev = get('f1Points')
-        const next = prev + earnedPts
-        set('f1Points', next)
-        return next
-      })()
+      // Only Ranked Match games count toward profile F1 points, matches, wins, and best finish!
+      let totalSeasonPts = get('f1Points')
+      if (isRankedMatch) {
+        totalSeasonPts += earnedPts
+        set('f1Points', totalSeasonPts)
+        set('rankedMatches', get('rankedMatches') + 1)
+        if (pIdx === 0) set('rankedWins', get('rankedWins') + 1)
+        const prevBest = get('rankedBest')
+        if (prevBest === 0 || pIdx + 1 < prevBest) set('rankedBest', pIdx + 1)
+      }
       $('finishMetrics').innerHTML =
         `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
         `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
-        `<div class="fmCard gold"><small>${lang === 'zh' ? `本场积分 · 总计 ${totalSeasonPts}` : `RACE PTS · TOTAL ${totalSeasonPts}`}</small><strong>+${earnedPts}</strong></div>`
+        (isRankedMatch
+          ? `<div class="fmCard gold"><small>${lang === 'zh' ? `排位积分 · 总计 ${totalSeasonPts}` : `RANKED PTS · TOTAL ${totalSeasonPts}`}</small><strong>+${earnedPts}</strong></div>`
+          : `<div class="fmCard"><small>${lang === 'zh' ? '人机练习（不计入排位）' : 'VS AI · UNRANKED'}</small><strong>—</strong></div>`)
       const cap = 10
       const shown =
         board.length <= cap
@@ -2306,7 +2335,102 @@ async function init() {
   const switchCamera = () => (view = (view + 1) % 3)
   $('camera').onclick = switchCamera
   $('recover').onclick = reset
+  let queueMode: 'ai' | 'match' = 'ai'
+  try {
+    if (localStorage.getItem('nr.queueMode') === 'match') queueMode = 'match'
+  } catch {}
+  let isRankedMatch = false
+  let isMenuMatchActive = false
+  let localMatchTimer: ReturnType<typeof setInterval> | null = null
+  const stopLocalMatch = () => {
+    if (localMatchTimer) {
+      clearInterval(localMatchTimer)
+      localMatchTimer = null
+    }
+  }
+  const syncQueueModeUi = () => {
+    $('qModeAi').setAttribute('aria-pressed', String(queueMode === 'ai'))
+    $('qModeMatch').setAttribute('aria-pressed', String(queueMode === 'match'))
+    text('qModeAi', lang === 'zh' ? '人机练习' : 'VS AI')
+    text('qModeMatch', lang === 'zh' ? '匹配排位 · 22车' : 'MATCH · 22 GRID')
+    text('menuMatchCancel', lang === 'zh' ? '取消' : 'Cancel')
+    if (state === 'menu') {
+      text(
+        'start',
+        queueMode === 'match'
+          ? (lang === 'zh' ? '开始匹配 →' : 'FIND MATCH →')
+          : tr(lang, 'startBtn'),
+      )
+    }
+  }
+  syncQueueModeUi()
+  $('qModeAi').onclick = () => {
+    stopLocalMatch()
+    isMenuMatchActive = false
+    show('menuMatchBar', false)
+    net.cancelMatch()
+    queueMode = 'ai'
+    try { localStorage.setItem('nr.queueMode', 'ai') } catch {}
+    syncQueueModeUi()
+  }
+  $('qModeMatch').onclick = () => {
+    queueMode = 'match'
+    try { localStorage.setItem('nr.queueMode', 'match') } catch {}
+    syncQueueModeUi()
+  }
+  $('menuMatchCancel').onclick = () => {
+    stopLocalMatch()
+    isMenuMatchActive = false
+    show('menuMatchBar', false)
+    net.cancelMatch()
+    syncQueueModeUi()
+  }
+  const beginMenuMatch = () => {
+    stopLocalMatch()
+    isMenuMatchActive = true
+    show('menuMatchBar', true)
+    net.connect()
+    if (net.connected()) {
+      const ok = net.quickMatch(driverName(), fleet[selected].id, garagePaint[selected], choice, weather)
+      if (ok) {
+        text(
+          'menuMatchText',
+          lang === 'zh' ? '正在加入匹配队列…（22 车满格）' : 'JOINING 22-CAR QUEUE…',
+        )
+        return
+      }
+    }
+    // Seamless 18s local countdown fallback: even with 0 real players / offline server, launch 22-car grid with AI!
+    let secs = 18
+    const paintMsg = () =>
+      text(
+        'menuMatchText',
+        lang === 'zh'
+          ? `匹配中：1 玩家 + 21 AI（共 22 车）· ${secs} 秒后发车`
+          : `MATCHING: 1P + 21 AI (22 GRID) · ${secs}s`,
+      )
+    paintMsg()
+    localMatchTimer = setInterval(() => {
+      secs--
+      if (secs <= 0) {
+        stopLocalMatch()
+        isMenuMatchActive = false
+        show('menuMatchBar', false)
+        isRankedMatch = true
+        aiCount = 21
+        if (mode === 0 && !event) raceControl.requestQualifying(false)
+        start(true)
+      } else {
+        paintMsg()
+      }
+    }, 1000)
+  }
   $('start').onclick = () => {
+    if (mode === 0 && !event && queueMode === 'match') {
+      beginMenuMatch()
+      return
+    }
+    isRankedMatch = false
     if (mode === 0 && !event) raceControl.requestQualifying(qualiCheck.checked)
     start(true)
   }

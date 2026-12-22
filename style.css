@@ -5074,3 +5074,67 @@ header { inset: 22px 3.2vw auto; }
   font-size: 13px;
   color: rgba(255, 255, 255, 0.48);
 }
+
+/* ── Main menu VS AI / Ranked Match 22-grid toggle & live countdown bar ── */
+#queueModeBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 10px;
+}
+#queueModeBar button {
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(145, 134, 199, 0.34);
+  background: rgba(10, 11, 34, 0.72);
+  color: rgba(255, 255, 255, 0.72);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+#queueModeBar button[aria-pressed='true']#qModeAi {
+  border-color: rgba(51, 245, 255, 0.65);
+  background: rgba(51, 245, 255, 0.14);
+  color: #33f5ff;
+  box-shadow: 0 0 16px rgba(51, 245, 255, 0.2);
+}
+#queueModeBar button[aria-pressed='true']#qModeMatch {
+  border-color: rgba(250, 204, 21, 0.78);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.2), rgba(255, 128, 0, 0.14));
+  color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.24);
+}
+#menuMatchBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  margin: 0 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  background: rgba(18, 16, 40, 0.86);
+  color: #fef08a;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#menuMatchBar[hidden] {
+  display: none !important;
+}
+#menuMatchCancel {
+  padding: 3px 10px;
+  min-height: 26px;
+  font-size: 12px;
+  border-color: rgba(255, 75, 114, 0.6);
+  color: #ff9cb2;
+  flex-shrink: 0;
+}
