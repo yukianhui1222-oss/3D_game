@@ -372,6 +372,14 @@ dialog button:focus-visible,
   border: none !important;
   box-shadow: none !important;
   gap: 6px !important;
+  grid-template-columns: 1fr 1fr !important;
+}
+#garage #vehicle,
+#garage #paints {
+  grid-column: 1 / -1 !important;
+}
+#garage #tune {
+  display: none !important;
 }
 #garage #vehicle {
   border-radius: 4px !important;
