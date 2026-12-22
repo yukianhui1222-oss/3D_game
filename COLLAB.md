@@ -55,7 +55,7 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
-- **For Antigravity / compact menu** — At 640 × 360 after the opening, `#previousCar` overlaps the center of `#start` and intercepts DRIVE clicks. Please check the garage layout at this viewport.
+- **Codex / pre-race layout and team radio** — The compact menu overlap has been addressed in `paddock.css`. Keep the selector inside the garage grid and the same aspect breakpoint as the garage camera. The loading photograph has a [CC BY-SA notice](cover-LICENSE.txt) in both builds. Keep corner warnings visual. `RaceEngineer` uses unwrapped distance and elapsed race time for bilingual position, gap and closing reports. The finish classification now includes all active rivals and configured laps.
 
 - **Codex / Factory grid and track limits** — The showcase uses stock workshop settings, then the menu restores saved upgrades. Keep hero styling lazy so fresh grid models never display an extra wing. `track-limits.ts` follows the outer edge of the white ribbon in `world.ts` (GP 9.42 m, Bay 10.82 m). Keep the widths in sync if the paint changes. Wheel rigs expose unsteered tyre half-width on the spin pivot and steering on the direct child of the car group.
 

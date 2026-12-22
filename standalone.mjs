@@ -7,6 +7,7 @@ const licenses = ['three', '@fontsource/orbitron', '@fontsource/rajdhani'].map(
 licenses.push('Meshoptimizer\n' + readFileSync('node_modules/meshoptimizer/LICENSE.md', 'utf8'))
 licenses.push('Rapier 3D\n' + readFileSync('Apache-2.0.txt', 'utf8'))
 licenses.push(readFileSync('circuits-LICENSE.txt', 'utf8'))
+licenses.push(readFileSync('cover-LICENSE.txt', 'utf8'))
 const notice = '<!--\n' + licenses.join('\n\n').replaceAll('--', '- -') + '\n-->'
 const html = readFileSync('dist/index.html', 'utf8') + '\n' + notice
 writeFileSync('dist/index.html', html)

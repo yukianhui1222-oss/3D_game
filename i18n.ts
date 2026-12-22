@@ -6,6 +6,7 @@ const dict: Record<Lang, Record<string, string>> = {
     openOnline: 'Online',
     openProfile: 'Profile',
     openShop: 'Workshop',
+    pickTrackLabel: 'TRACK ›',
     controlsLabel: 'Controls',
     qualiLabel: 'Qualifying lap',
     aiLabel: 'AI Cars',
@@ -57,6 +58,7 @@ const dict: Record<Lang, Record<string, string>> = {
     openOnline: '联机',
     openProfile: '个人资料',
     openShop: '改装工坊',
+    pickTrackLabel: '赛道 ›',
     controlsLabel: '控制',
     qualiLabel: '排位赛单圈',
     aiLabel: 'AI 车辆',
@@ -130,6 +132,7 @@ export function applyLang(lang: Lang) {
   }
   set('openTour', 'openTour')
   set('openOnline', 'openOnline')
+  set('pickTrackLabel', 'pickTrackLabel')
   const shopSpan = document.querySelector('#openShop span')
   if (shopSpan) shopSpan.textContent = t(lang, 'openShop')
   const ctrlSpan = document.querySelector('#editKeys span')

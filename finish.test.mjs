@@ -64,6 +64,13 @@ test('places, penalty window and final time stay locked after rivals continue', 
   assert.deepEqual(result, { total: 150, place: 2, label: '2ND' })
 })
 
+test('full grid classification uses the configured lap count for penalties', () => {
+  const c = circuits[3]
+  const rivals = Array.from({ length: 19 }, () => ({ d: c.length * 3 - 30, pace: 30, finish: 0 }))
+  assert.equal(circuitResult(c, 150, 1, rivals, 3).place, 20)
+  assert.equal(circuitResult(c, 150, 1, rivals, 4).place, 1)
+})
+
 test('turning off cinematics preserves full-speed driving after the flag', () => {
   const lap = (enabled) => new CooldownLap(circuits[3], 0, 0, 30, 0, enabled)
   const slow = lap(true), normal = lap(false)

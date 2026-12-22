@@ -48,13 +48,19 @@ export function mountPreloadArt(panel: HTMLElement) {
       ? Math.min(w * 0.76, h * 0.37, 380)
       : Math.min(w * (w < 900 ? 0.31 : 0.28), h * 0.56, 370)
     const gap = Math.min(column * 0.058, h * 0.024)
+    // The W17 is centred in the photograph. Give it its own frame beside the wordmark.
+    const photoWidth = Math.round(portrait ? Math.min(w * 1.23, Math.max(w, h * 0.94)) : w * 0.75)
+    const photoHeight = Math.round(photoWidth * 9 / 16)
+    const top = Math.round(portrait ? h * 0.28 - photoHeight * 0.53 : h * 0.51 - photoHeight * 0.54)
     const dark = portrait
-      ? 'linear-gradient(0deg, #030914 0%, #030914 41%, #030914cc 48%, transparent 69%)'
-      : 'linear-gradient(90deg, #020713f7 0%, #020b19d9 21%, #020b1996 34%, #020b191c 57%, transparent 72%)'
-    const edge = 'linear-gradient(0deg, #000818a6, transparent 26%, transparent 80%, #00081466)'
+      ? 'linear-gradient(0deg, #030914 0%, #030914 41%, transparent 66%)'
+      : 'linear-gradient(90deg, #030914 25%, #030914e0 32%, #03091466 43%, transparent 58%)'
+    const edge = 'linear-gradient(180deg, #030914 1%, #030914aa 14%, transparent 37%, transparent 73%, #03091470 87%, #030914 99%)'
     scan.style.backgroundImage = dark + ', ' + edge + ', url("' + racer + '")'
-    scan.style.backgroundSize = portrait ? 'cover, cover, auto 59%' : 'cover, cover, cover'
-    scan.style.backgroundPosition = portrait ? 'center, center, 78% top' : 'center, center, 61% 50%'
+    const frame = (portrait ? '50% ' : '100% ') + top + 'px'
+    const size = photoWidth + 'px ' + photoHeight + 'px'
+    scan.style.backgroundSize = 'cover, ' + size + ', ' + size
+    scan.style.backgroundPosition = 'center, ' + frame + ', ' + frame
     Object.assign(panel.style, {
       alignItems: portrait ? 'center' : 'flex-start', justifyContent: portrait ? 'flex-end' : 'center',
       gap: gap + 'px',

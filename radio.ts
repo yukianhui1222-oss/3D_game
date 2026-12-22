@@ -2,36 +2,31 @@ import type { Lang } from './i18n.ts'
 
 const lines: Record<Lang, Record<string, string>> = {
   en: {
-    start: 'Lights out, and away we go.',
-    launch: 'Mega launch! Brilliant getaway.',
-    drs: 'DRS enabled. Push now.',
+    start: 'Good luck. Keep it clean on lap one.',
+    launch: 'Good launch. Settle into your rhythm.',
+    drs: 'DRS open. You can attack.',
     pitSoft: 'Copy, box this lap for softs. Box, box.',
     pitWet: 'Copy, box this lap for wets. Box, box.',
     pitCancel: 'Copy, stay out. Staying out.',
     finalLap: 'Last lap, push to the flag.',
-    hairpinL: 'Hairpin left ahead, brake hard.',
-    hairpinR: 'Hairpin right ahead, brake hard.',
-    chicane: 'Chicane ahead, smooth through here.',
     win: 'Chequered flag! P1, what a drive!',
     finish: 'Chequered flag. Bring it home.',
   },
   zh: {
-    start: '灯灭起跑，全速冲！',
-    launch: '漂亮，起步太稳了！',
-    drs: 'DRS 已开，直接超！',
+    start: '比赛开始，第一圈注意车群。',
+    launch: '起步很好，保持节奏。',
+    drs: '尾翼已打开，可以尝试进攻。',
     pitSoft: '收到，这圈进站换软胎。Box, box。',
     pitWet: '收到，这圈进站换雨胎。Box, box。',
     pitCancel: '收到，取消进站，继续跑。',
     finalLap: '最后一圈了，全力冲刺！',
-    hairpinL: '前面左发卡弯，注意重刹。',
-    hairpinR: '前面右发卡弯，注意重刹。',
-    chicane: '前面连续弯，稳住节奏。',
     win: '方格旗！第一名，跑得太漂亮了！',
     finish: '方格旗，比赛结束，辛苦了。',
   },
 }
 
 const lastSpoken = new Map<string, number>()
+let quietUntil = 0
 
 function pickVoice(lang: Lang): SpeechSynthesisVoice | null {
   try {
@@ -89,20 +84,19 @@ export function radioSpeak(
   enabled: boolean,
   audioCtx: AudioContext | null | undefined,
   cooldownMs = 5000,
+  message?: string,
 ) {
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return
+  if (!enabled || typeof window === 'undefined' || !window.speechSynthesis || document.hidden) return false
   const now = performance.now()
-  const prev = lastSpoken.get(key) ?? 0
-  if (now - prev < cooldownMs) return
-  lastSpoken.set(key, now)
-
-  const text = lines[lang][key]
-  if (!text) return
-
-  beep(audioCtx, [1040, 1360])
+  const prev = lastSpoken.get(key)
+  if (prev !== undefined && now - prev < cooldownMs) return false
+  const text = message ?? lines[lang][key]
+  if (!text) return false
+  const priority = key.startsWith('pit') || key === 'win' || key === 'finish'
   try {
     const synth = window.speechSynthesis
-    if (synth.speaking) synth.cancel()
+    if (!priority && (now < quietUntil || synth.speaking || synth.pending)) return false
+    if (synth.speaking || synth.pending) synth.cancel()
     const u = new SpeechSynthesisUtterance(text)
     const voice = pickVoice(lang)
     if (voice) {
@@ -111,17 +105,22 @@ export function radioSpeak(
     } else {
       u.lang = lang === 'zh' ? 'zh-CN' : 'en-GB'
     }
-    u.rate = lang === 'zh' ? 1.02 : 1.0
-    u.pitch = 1.0
+    u.rate = lang === 'zh' ? 1.06 : 1.04
+    u.pitch = 0.96
     u.volume = 0.88
     synth.speak(u)
+    lastSpoken.set(key, now)
+    quietUntil = now + 4800
+    beep(audioCtx, [1040, 1360])
+    return true
   } catch {
-    /* Speech synthesis unavailable in restricted browsers. */
+    return false
   }
 }
 
 export function clearRadio() {
   lastSpoken.clear()
+  quietUntil = 0
   try {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel()

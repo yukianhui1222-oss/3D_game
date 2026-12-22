@@ -1,0 +1,257 @@
+/* Pre-race layout only. Reserve separate lanes for setup and car selection. */
+body:has(#menu:not([hidden])) {
+  --gutter: clamp(14px, 4vw, 92px);
+  --row: clamp(38px, 5.8vh, 62px);
+  --space: clamp(8px, 1.6vh, 22px);
+  --glass: #07131fee;
+  --line: #cedfea38;
+}
+body:not(.inWorkshop):has(#menu:not([hidden])) #shade {
+  background: linear-gradient(90deg, #030a14fa, #051021cf 23%, transparent 60%),
+    linear-gradient(0deg, #020812ef, transparent 36%, transparent 73%, #020812c9);
+}
+body:has(#menu:not([hidden])) header {
+  inset: clamp(12px, 2.8vh, 38px) var(--gutter) auto;
+  justify-content: space-between;
+  zoom: 1;
+  gap: 6px;
+}
+body:has(#menu:not([hidden])) header :is(.brand, .tools) {
+  position: static;
+  gap: clamp(4px, .7vw, 14px);
+  visibility: visible;
+}
+body:has(#menu:not([hidden])) header button {
+  height: clamp(34px, 5vh, 52px);
+  color: #f3f8fc;
+  background: #081321c2;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: none;
+  white-space: nowrap;
+  font-size: clamp(13px, 1.15vw, 18px);
+}
+body:has(#menu:not([hidden])) header #openTour::before { content: none }
+body:has(#menu:not([hidden])) header #openTour { border-bottom: 2px solid var(--aqua) }
+body:has(#menu:not([hidden])) header .brand { min-width: 0 }
+body:has(#menu:not([hidden])) header #openProfile {
+  max-width: min(20vw, 250px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:has(#menu:not([hidden])) header .brand strong { margin-right: 1vw }
+body:has(#menu:not([hidden])) header #langToggle { padding: 0 9px !important }
+body:has(#menu:not([hidden])) header button:hover { background: #154154 }
+
+main#menu {
+  --w: clamp(302px, 29vw, 550px);
+  left: var(--gutter);
+  top: 50%;
+  transform: translateY(-50%);
+  zoom: 1;
+  display: grid;
+  gap: var(--space);
+  width: var(--w);
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+main#menu h1 {
+  font-size: min(9vw, 11.8vh, 158px);
+  line-height: .93;
+  margin: 0 0 calc(var(--space) * .65) .15em;
+  letter-spacing: -.052em;
+  transform: skew(-10deg);
+  transform-origin: center left;
+}
+main#menu h1 em { display: block }
+main#menu h1, main#menu h1 em { text-shadow: none }
+main#menu button:focus-visible { outline-offset: -3px }
+main#menu .modes > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 4px;
+  text-align: left;
+}
+main#menu .modes b { font-size: clamp(19px, 1.85vw, 32px) }
+main#menu .modes small, #menu #record {
+  color: #b3cad9;
+  letter-spacing: .06em;
+  font-size: clamp(12px, 1vw, 17px);
+}
+#menu #selectTrack {
+  margin: 0;
+  padding: 9px 4%;
+  gap: 4%;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--aqua);
+  border-radius: 3px;
+}
+#menu #previewTrack { width: 16%; height: auto }
+#menu #trackName { font-size: clamp(19px, 1.7vw, 32px) }
+#menu :is(#trackType, .pickLabel) { font-size: clamp(11px, 1vw, 16px) }
+#menu .f1Opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+#menu .f1Opts:not(:has(> :not([hidden]))) { display: none }
+#menu .f1Opts > :not([hidden]) {
+  margin: 0;
+  padding: 0 clamp(7px, 1vw, 18px);
+  height: var(--row);
+  font-size: clamp(13px, 1vw, 18px);
+  border: 0;
+  background: none;
+  border-radius: 0;
+  justify-content: space-between;
+  gap: 3px;
+  letter-spacing: .04em;
+}
+#menu .f1Opts #qualiToggle {
+  grid-column: 1/-1;
+  flex-direction: row-reverse;
+  border-bottom: 1px solid var(--line);
+}
+#menu .f1Opts #lapControl { border-left: 1px solid var(--line) }
+#menu .f1Opts button {
+  width: clamp(26px, 2vw, 34px);
+  height: clamp(26px, 2vw, 34px);
+  min-height: 0;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  color: var(--aqua);
+  font-size: 18px;
+}
+#menu .f1Opts strong { min-width: 1.45em; font-size: 1em }
+#menu .f1Opts button:disabled { opacity: .4; cursor: default }
+#menu #start {
+  height: calc(var(--row) * 1.25);
+  font-style: normal;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 96% 100%, 0 100%);
+  border-radius: 3px;
+  box-shadow: none;
+}
+#menu #record { margin: 0; text-align: left }
+#menu #record:empty { display: none }
+
+#garage {
+  zoom: 1;
+  inset: auto var(--gutter) max(8vh, 52px) auto;
+  width: min(45vw, 640px);
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 0;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+#garage #vehicle {
+  grid-column: 1/-1;
+  position: static;
+  transform: none;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: none;
+  box-shadow: none;
+  min-height: 0;
+}
+#garage #vehicle button { height: calc(var(--row) * 1.12) }
+#garage #previousCar { flex: 0 0 10%; padding: 0; justify-content: center }
+#garage #nextCar { min-width: 0; flex: 1; padding: 0 3%; gap: 2.5% }
+#garage #carName {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(16px, 1.55vw, 26px);
+}
+#garage #carNumber { letter-spacing: 0 }
+#garage :is(#tune, #weather, #openShop) {
+  min-width: 0;
+  padding: 0;
+  height: var(--row);
+  font-size: clamp(13px, 1.08vw, 18px);
+  letter-spacing: .04em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  justify-content: center;
+  white-space: nowrap;
+  color: white;
+}
+#garage :is(#weather, #openShop) { border-left: 1px solid var(--line) }
+#garage #openShop svg { stroke: var(--aqua) }
+#garage #openShop::after { content: none }
+#garage > button:hover, #menu #selectTrack:hover, #menu .f1Opts > label:hover { background: #123345 }
+footer#help { zoom: 1; inset: auto var(--gutter) 2.6vh; font-size: clamp(14px, 1vw, 18px) }
+@media (max-width: 1050px) {
+  #garage #carRole { display: none }
+}
+@media (max-width: 850px), (max-height: 650px) {
+  body:has(#menu:not([hidden])) { --row: 36px; --space: 7px; --gutter: 3vw }
+  main#menu { --w: clamp(275px, 40vw, 325px); max-height: calc(100dvh - 108px) }
+  main#menu h1 { font-size: min(5.4vw, 7vh, 46px); white-space: nowrap }
+  main#menu h1 em { display: inline }
+  #menu .f1Opts > :not([hidden]) { padding: 0 6px; letter-spacing: 0; font-size: 12px }
+  #menu #selectTrack { padding: 5px 3% }
+  #garage { bottom: 4vh; width: min(46vw, 490px) }
+  footer#help { display: none }
+}
+@media (max-width: 589px), (aspect-ratio < 1.12) {
+  body:not(.inWorkshop):has(#menu:not([hidden])) #shade {
+    background: linear-gradient(#030915ec, #04132699 40%, transparent 65%, #030915b5);
+  }
+  main#menu {
+    --w: min(94vw, 460px);
+    top: clamp(62px, 9vh, 118px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-height: calc(100dvh - 2.5 * var(--row) - max(86px, 15vh));
+  }
+  main#menu h1 { text-align: center; font-size: min(12vw, 6.2vh, 63px); white-space: nowrap }
+  main#menu h1 em { display: inline }
+  #garage { left: 50%; transform: translateX(-50%); bottom: 3vh; width: min(94vw, 500px) }
+  #garage #carRole, footer#help { display: none }
+}
+@media (max-width: 670px), (max-height: 480px) {
+  body:has(#menu:not([hidden])) header { top: 9px }
+  body:has(#menu:not([hidden])) header button { font-size: 12px; height: 32px }
+  body:has(#menu:not([hidden])) header .brand button { padding: 0 6px }
+  body:has(#menu:not([hidden])) header .tools button { width: 32px }
+  body:has(#menu:not([hidden])) header #langToggle { padding: 0 5px !important; letter-spacing: 0 }
+  body:has(#menu:not([hidden])) header .tools svg { width: 17px }
+  #garage #carNumber, #garage #openShop svg { display: none }
+  #garage :is(#tune,#weather,#openShop) { font-size: 12px; letter-spacing: 0 }
+}
+@media (max-width: 375px) {
+  body:has(#menu:not([hidden])) header .brand button { padding: 0 3px; font-size: 11px }
+  body:has(#menu:not([hidden])) header .tools button { width: 28px; padding: 0 }
+}
+@media (max-height: 480px) {
+  body:has(#menu:not([hidden])) { --space: 5px; --row: 32px }
+  main#menu { top: 50px; transform: none; max-height: calc(100dvh - 56px) }
+  #menu #selectTrack { padding: 3px 8px }
+  #menu #previewTrack { width: 40px }
+  #menu #trackName { font-size: 16px }
+  #menu #trackType { display: block; font-size: 11px }
+  #menu #record { display: none }
+}
+@media (max-height: 290px), (max-height: 370px) and (max-width: 589px) {
+  main#menu h1 { display: none }
+}
+@media (max-height: 480px) and (max-width: 589px), (max-height: 480px) and (aspect-ratio < 1.12) {
+  main#menu { transform: translateX(-50%); max-height: calc(100dvh - 146px) }
+}

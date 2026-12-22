@@ -8,6 +8,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { loadVCARB01, cloneF1 } from './mercedes.ts'
 import { Handling } from './handling.ts'
 import { TrackLimits } from './track-limits.ts'
+import { RaceEngineer, engineerLine } from './engineer.ts'
+import { clearRadio, radioSpeak } from './radio.ts'
 import { DriftChain } from './challenges.ts'
 import { fleet, setup } from './garage.ts'
 import { circuits, tunes } from './race.ts'
@@ -114,6 +116,77 @@ test('track limits follow local painted edges through bends, crossings and wider
   }
   assert.equal(check(11.80, 0, 'bay'), false)
   assert.equal(check(11.84, 0, 'bay'), true)
+})
+
+test('radio measures crossing times and only forecasts a sustained gain by the same rival', () => {
+  const engineer = new RaceEngineer()
+  const reports = []
+  for (let t = 0; t <= 8; t += 0.25) {
+    const report = engineer.update(t, 50 * t, [
+      { id: 'leader', d: 50 * t + 120 },
+      { id: 'far', d: 50 * t - 220 },
+      { id: 'close', d: 55 * t - 80 },
+    ], 5000)
+    if (report) reports.push(report)
+  }
+  assert.equal(reports.length, 1)
+  const [report] = reports
+  assert.equal(report.place, 2)
+  assert.ok(Math.abs(report.behind - 0.9) < 1e-6)
+  assert.equal(report.catchIn, 9)
+  assert.match(engineerLine('zh', report), /第2名.*0.9秒.*9秒后/)
+  assert.match(engineerLine('en', report), /P 2.*0.9 seconds.*9 seconds/)
+  engineer.reset()
+  assert.equal(engineer.update(0, 0, [], 5000), undefined)
+})
+
+test('team radio respects changing opponents, final position, stable gaps and lapped cars', () => {
+  for (const scenario of ['steady', 'swap', 'last', 'lapped', 'alone']) {
+    const engineer = new RaceEngineer()
+    const calls = []
+    for (let t = 0; t <= 20; t += 0.25) {
+      const d = 40 * t
+      const car = { id: scenario === 'swap' && t > 5 ? 'new' : 'first',
+        d: scenario === 'last' ? d + 60 : scenario === 'lapped' ? d - 5500 :
+          scenario === 'swap' ? d - 110 + 4 * t : d - 60 }
+      const result = engineer.update(t, d, scenario === 'alone' ? [] : [car], 5000)
+      if (result) calls.push(result)
+    }
+    if (scenario === 'alone') { assert.equal(calls.length, 0); continue }
+    assert.equal(calls[0].catchIn, undefined)
+    if (scenario === 'last') {
+      assert.equal(calls[0].ahead, 1.5)
+      assert.equal(calls[0].behind, undefined)
+    }
+    if (scenario === 'steady') {
+      assert.equal(calls.length, 1)
+      assert.equal(calls[0].behind, 1.5)
+    }
+    if (scenario === 'lapped') assert.equal(calls[0].behind, undefined)
+  }
+})
+
+test('radio skips busy or muted updates and allows an urgent pit call', t => {
+  const messages = []
+  const synth = { speaking: false, speak(u) { messages.push(u.text); this.speaking = true },
+    cancel() { this.speaking = false }, getVoices() { return [] } }
+  globalThis.window = { speechSynthesis: synth }
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  globalThis.document = { hidden: false }
+  t.after(() => {
+    clearRadio()
+    delete globalThis.window
+    delete globalThis.SpeechSynthesisUtterance
+    delete globalThis.document
+  })
+  assert.equal(radioSpeak('position', 'en', false, null, 0, 'Muted'), false)
+  assert.equal(radioSpeak('position', 'en', true, null, 0, 'P 2.'), true)
+  assert.equal(radioSpeak('drs', 'en', true, null), false)
+  assert.equal(radioSpeak('pitSoft', 'en', true, null), true)
+  assert.equal(messages.length, 2)
+  clearRadio()
+  assert.equal(synth.speaking, false)
+  assert.equal(radioSpeak('hairpinL', 'en', true, null), false)
 })
 
 const dt = 1 / 60

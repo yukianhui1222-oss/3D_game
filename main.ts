@@ -4,6 +4,7 @@ import { mountOpeningTitle } from './opening-title.ts'
 import { cameraD, openingRev, packSound, passSpacing, passSpeed, passStart } from './opening-audio.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
+import './paddock.css'
 import {
   events,
   durationFor,
@@ -58,6 +59,7 @@ import {
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
+import { RaceEngineer, engineerLine } from './engineer.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { formula } from './formula.ts'
@@ -159,6 +161,7 @@ function syncAudio() {
   $('sound').setAttribute('aria-pressed', String(sound))
   syncMenuBgm()
   if (!sound || document.hidden) {
+    clearRadio()
     motor?.mute()
     if (audio) void audio.suspend().catch(() => {})
     return
@@ -279,6 +282,7 @@ async function init() {
     feedbackUntil = elapsed + 1.5
     if (audio && sound) chime(audio, notes)
   }
+  let lang: Lang = loadLang()
   let weather = clamp(get('weather') | 0, 0, skies.length - 1)
   const sky = new Weather()
   const forecast = $('forecast') as HTMLDialogElement
@@ -311,7 +315,9 @@ async function init() {
   })
   function weatherLabel() {
     sky.reset(weather)
-    text('weather', skies[weather][0].toUpperCase())
+    text('weather', lang === 'zh'
+      ? ['黄昏', '夜雨', '白天', '夜间', '昼夜', '小雨', '大雨', '雷雨', '浓雾', '动态'][weather]
+      : skies[weather][0].toUpperCase())
     $('weather').title = 'Choose weather · ' + skies[weather][1]
     choices.forEach((b, i) => b.setAttribute('aria-pressed', String(i === weather)))
   }
@@ -735,7 +741,7 @@ async function init() {
     show('profileView', !!user)
     if (!user) {
       cloudName = ''
-      text('openProfile', 'Profile')
+      text('openProfile', tr(lang, 'openProfile'))
       text('cloudStatus', 'Supabase · Sign in to sync')
       return
     }
@@ -1039,6 +1045,10 @@ async function init() {
     assignDriver(m.group.name, idx),
   )
   let towerAt = 0
+  const engineer = new RaceEngineer()
+  let nextRadioSample = 0
+  let finalLapReported = false
+  let drsOpenLast = false
 
   const shuffleAiF1Grid = () => {
     if (!realF1Pool.length) return
@@ -1133,12 +1143,12 @@ async function init() {
       return 19
     }
   })()
-  let lang: Lang = loadLang()
   applyLang(lang)
   $('langToggle').onclick = () => {
     lang = lang === 'en' ? 'zh' : 'en'
     saveLang(lang)
     applyLang(lang)
+    weatherLabel()
     menu()
   }
   const autoBrakeEl = $('autoBrake') as HTMLInputElement
@@ -1613,6 +1623,7 @@ async function init() {
   let menuTransBusy = false
   const menuTransEl = $('menuTransition')
   function applyMenu() {
+    clearRadio()
     raceControl.clear()
     onlineRace = false
     leaveResults()
@@ -1625,7 +1636,6 @@ async function init() {
     text('lapLabel', lang === 'zh' ? '圈数' : 'Laps')
     text('trackName', course.name)
     text('trackType', course.style.toUpperCase() + '  ·  ' + (course.length / 1000).toFixed(3) + ' KM')
-    text('location', course.name.toUpperCase())
     outline(course, $('previewTrack') as HTMLCanvasElement)
     gates(-2)
     trails.clear()
@@ -1682,7 +1692,8 @@ async function init() {
     text(
       'sub',
       [
-        lapCount + (lapCount === 1 ? ' LAP · ' : ' LAPS · ') + aiCount + ' RIVALS',
+        lang === 'zh' ? `${lapCount} 圈 · ${aiCount} 位对手` :
+          lapCount + (lapCount === 1 ? ' LAP · ' : ' LAPS · ') + aiCount + (aiCount === 1 ? ' RIVAL' : ' RIVALS'),
         'CITY · 8 SPEED TRAPS',
         '2 PATROLS · SURVIVE 60s',
         '8 GATES · BEAT THE CLOCK',
@@ -1693,7 +1704,9 @@ async function init() {
     document.querySelectorAll('#ticks i').forEach((e, i) => e.classList.toggle('lit', mode === i))
     text('start', tr(lang, 'startBtn'))
     ;($('start') as HTMLButtonElement).disabled = false
-    text('tune', tunes[tune].name.toUpperCase() + (kit().fitted.some(Boolean) ? ' +' : ''))
+    const tuneName = lang === 'zh' ? ['街道', '漂移', '涡轮'][tune] : tunes[tune].name.toUpperCase()
+    text('tune', tuneName + (kit().fitted.some(Boolean) ? ' +' : ''))
+    text('openProfile', cloudName || tr(lang, 'openProfile'))
     $('tune').title = 'Switch handling: Street, Drift, Turbo'
     camera.fov = 46
     camera.updateProjectionMatrix()
@@ -1787,6 +1800,7 @@ async function init() {
   }
   function reset() {
     if (clock < 0 || state !== 'drive') return
+    engineer.reset()
     run.reset++
     if (mode === 0) {
       penalty += 3
@@ -1852,6 +1866,9 @@ async function init() {
     clock = mode === 1 && !event ? 0 : -6
     launchCharge = launchBoost = 0
     clearRadio()
+    engineer.reset()
+    nextRadioSample = 0
+    finalLapReported = drsOpenLast = false
     boost = false
     warning = ''
     place(0)
@@ -1989,6 +2006,7 @@ async function init() {
     drawHUD()
   }
   function dialog(title: string, msg: string, end = false, place = 0) {
+    clearRadio()
     if (mode === 1 && !event) set('cruise', cruiseBest)
     if (!cooldown) motor?.mute()
     state = cooldown ? 'finished' : end ? 'over' : 'paused'
@@ -2057,6 +2075,9 @@ async function init() {
           })
       })
       board.sort((a, b) => b.d - a.d)
+      // The classified result includes time penalties and the whole grid.
+      const playerRow = board.findIndex(row => row.you)
+      if (place > 0 && place !== playerRow + 1) board.splice(place - 1, 0, ...board.splice(playerRow, 1))
       const leadD = board[0]?.d ?? 0
       const pIdx = board.findIndex((r) => r.you)
       const earnedPts = f1PtsTable[pIdx] ?? 0
@@ -2083,7 +2104,7 @@ async function init() {
       const avgSpd = Math.max((progress.distance / Math.max(elapsed, 1)) * 1.0, 52)
       $('finishRows').innerHTML = shown
         .map((r, i) => {
-          const gap = r.pos === 0 ? (lang === 'zh' ? '冠军' : 'WINNER') : '+' + ((leadD - r.d) / avgSpd).toFixed(2) + 's'
+          const gap = r.pos === 0 ? (lang === 'zh' ? '冠军' : 'WINNER') : '+' + Math.max(0, (leadD - r.d) / avgSpd + (r.you ? penalty : 0)).toFixed(2) + 's'
           const pts = f1PtsTable[r.pos] ?? 0
           const cls = `fbRow${r.you ? ' you' : ''}${r.pos < 3 ? ' p' + (r.pos + 1) : ''}`
           return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span><span class="fbPts${pts ? ' scored' : ''}">${pts ? '+' + pts : '—'}</span></div>`
@@ -2299,7 +2320,7 @@ async function init() {
       }
       return 1 + ahead
     }
-    const base = bots.slice(0, Math.min(4, aiCount)).filter((b) => b.d > progress.distance).length
+    const base = rivals.slice(0, aiCount).filter((b) => b.d > progress.distance).length
     const extra = extraBots.filter((eb) => eb.active && eb.d > progress.distance).length
     return 1 + base + extra
   }
@@ -2360,7 +2381,9 @@ async function init() {
           place: rank(),
           label: `FINISHED  ·  POS ${rank()} / ${onlinePlayers.length}`,
         }
-      : circuitResult(course, elapsed, penalty, bots.slice(0, 4))
+      : circuitResult(course, elapsed, penalty, [
+          ...rivals.slice(0, aiCount), ...extraBots.filter(eb => eb.active),
+        ], lapCount)
     const record = event ? profile.results[round].best / 100 : get(recordKey())
     const best = !onlineRace && (!record || resTotal < record)
     if (!event && !onlineRace && best) set(recordKey(), resTotal)
@@ -2389,7 +2412,8 @@ async function init() {
     for (const jet of hero.exhaust) jet.visible = false
     hero.red.color.setHex(0xff144a)
     if (sound && audio) chime(audio, place === 1 ? [523, 659, 784, 1046] : [440, 659, 880])
-    radioSpeak(place === 1 ? 'win' : 'finish', lang, sound, audio, 2000)
+    radioSpeak(place === 1 ? 'win' : 'finish', lang, sound, audio, 2000,
+      place === 1 ? undefined : lang === 'zh' ? `方格旗。第${place}名完赛，辛苦了。` : `Chequered flag. That's P ${place}. Bring it home.`)
   }
 
   function showResults(lap: CooldownLap, dt: number) {
@@ -2530,9 +2554,9 @@ async function init() {
       if (launchCharge >= 0.4) {
         launchBoost = 1.65 * launchCharge
         message(lang === 'zh' ? '弹射起步！' : 'LAUNCH BOOST!', [523, 659, 880, 1046])
-        radioSpeak('launch', lang, sound, audio, 2000)
+        if (!raceControl.qualifying) radioSpeak('launch', lang, sound, audio, 2000)
       } else {
-        radioSpeak('start', lang, sound, audio, 2000)
+        if (!raceControl.qualifying) radioSpeak('start', lang, sound, audio, 2000)
       }
       launchCharge = 0
     }
@@ -2692,6 +2716,8 @@ async function init() {
           ((isF1Grid ? 31 : 22) - gravity) * fixed,
         )
         eb.d += eb.pace * fixed
+        if (!eb.finish && eb.d >= course.length * lapCount)
+          eb.finish = elapsed - (eb.d - course.length * lapCount) / Math.max(eb.pace, 1)
         const vis = isF1Grid ? eb.model : extraSportModels[k]
         const ep = course.point(eb.d, eb.side)
         vis.group.position.copy(ep)
@@ -3072,6 +3098,22 @@ async function init() {
   }
   function drawHUD() {
     const snap = raceControl.snapshot()
+    if (sound && mode === 0 && clock >= 0 && (onlineRace || snap.phase === 'race')) {
+      if (!onlineRace && snap.pitState !== 'none' && snap.pitState !== 'requested') {
+        nextRadioSample = elapsed + 3
+      } else if (elapsed >= nextRadioSample) {
+        nextRadioSample = elapsed + 0.25
+        const field = onlineRace
+          ? onlinePlayers.flatMap(({ id }) => {
+              const remote = remoteModels.get(id)
+              return id !== net.selfId() && remote ? [{ id, d: remote.d }] : []
+            })
+          : [...rivals.slice(0, aiCount), ...extraBots.filter(eb => eb.active)]
+              .map(({ d }, i) => ({ id: String(i), d }))
+        const report = engineer.update(elapsed, progress.distance, field, course.length)
+        if (report) radioSpeak('position', lang, sound, audio, 6000, engineerLine(lang, report))
+      }
+    }
     const isF1Dash = isFormulaId(fleet[selected].id) && mode === 0 && !onlineRace
     document.body.classList.toggle('f1Mode', isF1Dash)
     show('f1Dash', isF1Dash)
@@ -3226,10 +3268,12 @@ async function init() {
       if (hasDrs) {
         text('f1Drs', snap.drs === 'open' ? 'DRS OPEN' : 'DRS ARMED')
         $('f1Drs').classList.toggle('open', snap.drs === 'open')
-        if (snap.drs === 'open') radioSpeak('drs', lang, sound, audio, 12000)
       }
-      if (lapCount > 1 && snap.lap === lapCount && snap.phase === 'race')
-        radioSpeak('finalLap', lang, sound, audio, 60000)
+      if (!finalLapReported && lapCount > 1 && snap.lap === lapCount && snap.phase === 'race' && sound)
+        finalLapReported = radioSpeak('finalLap', lang, sound, audio, 60000)
+      if (snap.drs === 'open' && !drsOpenLast && elapsed > 10 && snap.pitState === 'none')
+        radioSpeak('drs', lang, sound, audio, 35000)
+      drsOpenLast = snap.drs === 'open'
       show('f1Draft', true)
       $('f1Draft').style.visibility = hasDraft ? 'visible' : 'hidden'
       if (hasDraft) text('f1Draft', 'DRAFT ' + Math.round(snap.draft * 100) + '%')
@@ -3292,7 +3336,6 @@ async function init() {
         text('cornerIcon', '⇄')
         text('cornerLabel', tr(lang, 'chicane'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'AHEAD')
-        if (speed > 28) radioSpeak('chicane', lang, sound, audio, 10000)
       } else if (peak > 1.35) {
         const isLeft = firstDir < 0 || leftPeak > rightPeak
         show('cornerWarn', true)
@@ -3300,7 +3343,6 @@ async function init() {
         text('cornerIcon', isLeft ? '↰' : '↱')
         text('cornerLabel', tr(lang, isLeft ? 'hairpinL' : 'hairpinR'))
         text('cornerDist', onset ? 'IN ' + onset + ' M' : 'BRAKE NOW')
-        if (speed > 25) radioSpeak(isLeft ? 'hairpinL' : 'hairpinR', lang, sound, audio, 10000)
       } else if (peak > 0.68) {
         const isLeft = firstDir < 0 || leftPeak > rightPeak
         show('cornerWarn', true)
@@ -3483,9 +3525,9 @@ async function init() {
       }
     } else if (state === 'menu') {
       menuTime += dt * 0.18
-      const narrow = camera.aspect < 1.12
+      const narrow = innerWidth < 590 || camera.aspect < 1.12
       const t = orbit + (narrow ? 0.52 : 0.81) + 0.09 * Math.sin(menuTime)
-      const dist = (narrow ? 7.6 / camera.aspect : Math.max(7.85, 13.1 / camera.aspect)) * menuZoom
+      const dist = (narrow ? Math.max(11.8, 7.6 / camera.aspect) : Math.max(8.4, 13.1 / camera.aspect)) * menuZoom
       const horiz = dist * Math.cos(menuPitch)
       camera.position.set(
         -Math.sin(t) * horiz,
@@ -3494,7 +3536,7 @@ async function init() {
       )
       camera.lookAt(0, 0.78, 0)
       camera.rotateY(narrow ? 0 : Math.atan(0.14 * camera.aspect))
-      if (narrow) camera.rotateX(0.185)
+      camera.rotateX(narrow ? 0.135 : -0.052)
     } else {
       const followError = angle + handling.cameraOffset - camAngle
       camAngle += Math.atan2(Math.sin(followError), Math.cos(followError)) * (1 - Math.exp(-dt * 6))

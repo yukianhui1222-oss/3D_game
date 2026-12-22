@@ -177,3 +177,5 @@ npm run preview
 The build generates a static web app in `dist/` and a self-contained `dist/NeonRush.html`. Open the latter directly to play offline. The tests cover track geometry, reverse driving, checkpoint resets, the two-lap finish, relay timing, speed traps and drift scoring.
 
 The game includes Three.js and meshoptimizer (MIT), Rapier (Apache 2.0), Orbitron and Rajdhani (SIL Open Font License 1.1). The build embeds their notices in both HTML outputs.
+
+The loading screen features [George Russell at the 2026 Dutch Grand Prix](https://commons.wikimedia.org/wiki/File:2026-08-21_Motorsport,_Formel_1,_Gro%C3%9Fer_Preis_der_Niederlande_2026_STP_2185.jpg) by Steffen Prößdorf. The [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) photograph is resized, converted to WebP and displayed with responsive gradients. See [photo credits](cover-LICENSE.txt).
