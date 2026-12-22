@@ -204,73 +204,73 @@ export function tour(p: Career, hooks: Hooks) {
       </div>`
   }
   function shop() {
-    const { id } = car,
-      owned = p.owned.includes(id),
-      cost = prices[id],
-      active = p.driver === id
-    const { look, purchased, fitted } = p.cars[id]
-    const price = level > purchased[part] ? upgradeCost(part, level - 1) : 0
-    const installed = fitted[part] === level
-    const config = (arr: number[]) => performanceKit(car, hooks.tune(), arr)
-    const now = config(fitted),
-      next = config(fitted.map((n, i) => (i === part ? level : n)))
-    function metrics(k: typeof now) {
-      return [
-        Math.round(cruiseSpeed(k.boost) * 3.6),
-        Math.round(k.acc * 100 * (part === 1 ? 1 + k.turbo : 1)) + '%',
-        Math.round((k.grip / 7) * 100 * (part === 4 ? 1 + k.aero : 1)) + '%',
-        Math.round(k.brakes * 100) + '%',
-        (k.capacity / 28).toFixed(1) + ' s',
-        Math.round(k.turn * 100) + '%',
-      ]
+    const { id } = car
+    const active = p.driver === id
+    const availableCars = fleet.filter((c) => hooks.available(c.id))
+    const spec = performanceKit(car, hooks.tune(), p.cars[id].fitted)
+    const maxKmh = Math.round(cruiseSpeed(spec.boost) * 3.6)
+    const launchPct = Math.round(spec.acc * 100)
+    const gripPct = Math.round((spec.grip / 7) * 100)
+    const brakePct = Math.round(spec.brakes * 100)
+    const nitroSec = (spec.capacity / 28).toFixed(1)
+    const steerPct = Math.round(spec.turn * 100)
+    const idx = Math.max(0, availableCars.findIndex((c) => c.id === id))
+    const teamColor = (n: string) => {
+      const k = n.toLowerCase()
+      if (k.includes('mercedes')) return '#00d2be'
+      if (k.includes('red bull')) return '#3671c6'
+      if (k.includes('mclaren')) return '#ff8000'
+      if (k.includes('ferrari')) return '#e10600'
+      if (k.includes('audi')) return '#f43f5e'
+      if (k.includes('aston')) return '#229971'
+      if (k.includes('cadillac')) return '#f5c518'
+      if (k.includes('haas')) return '#e2e8f0'
+      if (k.includes('williams')) return '#3b82f6'
+      if (k.includes('alpine')) return '#ff6bb5'
+      if (k.includes('vcarb') || k.includes('racing bulls')) return '#6692ff'
+      return '#e10600'
     }
-    const a = metrics(now),
-      b = metrics(next)
-    const swatch = (
-      type: 'rim' | 'glow',
-      name: string,
-    ) => `<div class="swatchRow"><strong>${name}</strong>
-       ${palette.map((tone, i) => `<button data-do="${type}:${i}" aria-label="${name} ${swatches[i]}" aria-pressed="${look[type] === i}" style="--chip:${tone || 'transparent'}">${!i ? '×' : ''}</button>`).join('')}</div>`
-    body.innerHTML = `<div class="shopPane">
-      <div class="chooseCar"><button aria-label="Previous model" data-do="car:-1">‹</button>
-      <div><small>${car.role} &nbsp; / &nbsp; ${active ? 'Active race car' : owned ? 'In garage' : 'Showroom'}</small>
-      <strong>${car.name}</strong></div><button aria-label="Next model" data-do="car:1">›</button></div>
-      ${active ? '' : `<button class="purchase" data-do="select" ${cost > p.credits && !owned ? 'disabled' : ''}>${owned ? 'Select for season' : cost > p.credits ? 'Unlock car · Need ' + cr(cost - p.credits) + ' more' : 'Unlock & drive · ' + cr(cost)}</button>`}
-      <div class="seg">${['Aero & Setup', 'Livery & Trim'].map((name, i) => `<button data-do="screen:${i}" aria-pressed="${screen === i}">${name}</button>`).join('')}</div>
-      ${
-        screen === 0
-          ? `<div class="partList">${parts
-              .map(
-                ([name], i) => `<button data-do="part:${i}" aria-pressed="${i === part}"><svg viewBox="0 0 24 24" aria-hidden="true">${partIcons[i]}</svg><b>${name}</b>
-        <span>${[1, 2, 3].map((n) => `<i class="${fitted[i] >= n ? 'on' : purchased[i] >= n ? 'have' : ''}"></i>`).join('')}</span></button>`,
-              )
-              .join('')}
-        <button data-do="factory" ${fitted.some(Boolean) ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true">${stockIcon}</svg><b>Fit stock</b></button></div>
-      <div class="seg">${stages.map((s, i) => `<button data-do="stage:${i}" aria-pressed="${level === i}" ${i > purchased[part] + 1 ? 'disabled' : ''}>${s}</button>`).join('')}</div>
-      <div class="partInfo"><strong>${level ? parts[part][level] : 'Factory ' + parts[part][0].toLowerCase()}</strong>
-        <span>${stages[fitted[part]]} fitted</span></div>
-      <div class="hint">${parts[part][5]} per stage</div>
-      <div class="dyno">${['Max km/h', part === 1 ? 'Peak pull' : 'Launch', part === 4 ? 'Fast grip' : 'Grip', 'Brake', 'Nitro', 'Steer'].map((label, i) => `<div><small>${label}</small>${a[i]}${a[i] !== b[i] ? '<b> → ' + b[i] + '</b>' : ''}</div>`).join('')}</div>
-      <button class="go" data-do="fit" ${!owned || installed || price > p.credits ? 'disabled' : ''}>${!owned ? 'Buy car to upgrade' : installed ? 'Installed' : price > p.credits ? 'Need ' + cr(price - p.credits) + ' more' : price ? 'Install · ' + cr(price) : 'Fit for free'}</button>`
-          : `${swatch('rim', 'Rims')}${swatch('glow', 'Glow')}
-      <small>Door vinyl</small><div class="seg">${decals.map((name, i) => `<button data-do="decal:${i}" aria-pressed="${look.decal === i}">${name}</button>`).join('')}</div>
-      <label class="plateLabel">Rear plate<input id="plate" maxlength="8" autocomplete="off" placeholder="NR  01" value="${look.plate}"></label>
-      <div class="hint">A–Z, 0–9, spaces and dashes. Leave blank for factory trim.</div>
-      <button class="purchase" data-do="clear">Restore factory style</button>`
-      }
-      <div class="seg angles">${['Rear', 'Side', 'Front'].map((s, i) => `<button data-do="angle:${i}">${s}</button>`).join('')}</div>
+    const accent = teamColor(car.name)
+
+    body.innerHTML = `<div class="showroomPane">
+      <div class="srHead" style="--team:${accent}">
+        <div class="srHeadMeta">
+          <small>${String(idx + 1).padStart(2, '0')} / ${String(availableCars.length).padStart(2, '0')} &nbsp;·&nbsp; ${car.role}</small>
+          <strong>${car.name}</strong>
+        </div>
+        <button class="srDriveBtn ${active ? 'isActive' : ''}" data-do="useShowroomCar" ${active ? 'disabled' : ''}>
+          ${active ? 'ACTIVE CAR' : 'DRIVE THIS CAR →'}
+        </button>
+      </div>
+      <div class="srSpecs">
+        <div><small>TOP SPEED</small><strong>${maxKmh} km/h</strong></div>
+        <div><small>LAUNCH</small><strong>${launchPct}%</strong></div>
+        <div><small>GRIP</small><strong>${gripPct}%</strong></div>
+        <div><small>BRAKES</small><strong>${brakePct}%</strong></div>
+        <div><small>NITRO</small><strong>${nitroSec} s</strong></div>
+        <div><small>STEER</small><strong>${steerPct}%</strong></div>
+      </div>
+      <div class="srList" role="listbox" aria-label="Team showroom">
+        ${availableCars
+          .map(
+            (c, i) => `
+          <button
+            class="srRow ${c.id === id ? 'selected' : ''} ${c.id === p.driver ? 'equipped' : ''}"
+            style="--team:${teamColor(c.name)}"
+            data-do="pickCar:${c.id}"
+            aria-pressed="${c.id === id}"
+          >
+            <span class="srNum">${String(i + 1).padStart(2, '0')}</span>
+            <i class="srDot"></i>
+            <span class="srRowName">${c.name}</span>
+            <small class="srTag">${c.id === p.driver ? 'ACTIVE' : 'F1'}</small>
+          </button>`,
+          )
+          .join('')}
+      </div>
+      <div class="seg angles srAngles">${['Rear', 'Side', 'Front'].map((s, i) => `<button data-do="angle:${i}">${s}</button>`).join('')}</div>
     </div>`
     hooks.preview(car, angle)
-    if (screen === 1) {
-      const input = $('plate') as HTMLInputElement
-      input.oninput = () => {
-        look.plate = input.value = plateText(input.value)
-        save()
-        hooks.preview(car, 0)
-        angle = 0
-        status()
-      }
-    }
   }
   function driver() {
     const cleared = p.results.filter((r) => r.mask).length
@@ -355,6 +355,21 @@ export function tour(p: Career, hooks: Hooks) {
       case 'screen':
         screen = n
         break
+      case 'pickCar': {
+        const picked = fleet.find((c) => c.id === n)
+        if (picked && hooks.available(picked.id)) {
+          car = picked
+          resetLevel()
+        }
+        break
+      }
+      case 'useShowroomCar': {
+        p.driver = car.id
+        if (!p.owned.includes(car.id)) p.owned.push(car.id)
+        save()
+        message = car.name + ' selected'
+        break
+      }
       case 'car': {
         const list = fleet.filter((c) => hooks.available(c.id))
         car = list[(list.indexOf(car) + n + list.length) % list.length]
