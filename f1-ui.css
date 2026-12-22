@@ -533,6 +533,49 @@ dialog button:focus-visible,
   transform: translateY(-1px);
 }
 
+/* Race Selection (#picker) & Weather (#forecast) */
+#forecast {
+  width: min(860px, 92vw) !important;
+  max-width: 92vw !important;
+  padding: 30px 36px 32px !important;
+}
+#forecast #forecastTitle {
+  font-size: clamp(26px, 2.6vw, 34px) !important;
+}
+#forecast #weatherGrid {
+  gap: 14px !important;
+  margin-top: 16px !important;
+}
+#forecast #weatherGrid button {
+  padding: 18px 20px !important;
+  min-height: 76px !important;
+  gap: 14px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease), transform 0.15s var(--f1-ease) !important;
+}
+#forecast #weatherGrid button:hover {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  transform: translateY(-1px);
+}
+#forecast #weatherGrid button[aria-pressed='true'] {
+  border-color: var(--f1-cyan) !important;
+  background: rgba(0, 229, 255, 0.14) !important;
+}
+#forecast #weatherGrid button strong,
+#forecast #weatherGrid button b {
+  font-size: 18px !important;
+}
+#forecast #weatherGrid button small {
+  font-size: 14px !important;
+  color: var(--f1-muted) !important;
+}
+#forecast #weatherGrid button svg {
+  width: 34px !important;
+  height: 34px !important;
+}
 /* Race Selection (#picker) */
 #picker #trackStage {
   border-radius: var(--f1-radius) !important;
