@@ -83,7 +83,8 @@ export function tour(p: Career, hooks: Hooks) {
     document.body.classList.toggle('srCollapsed', inShop && srCollapsed)
     if (!srToggle) return
     srToggle.hidden = !inShop
-    srToggle.textContent = srCollapsed ? '› SHOW LIST' : '‹ HIDE LIST'
+    srToggle.textContent = srCollapsed ? '›' : '‹'
+    srToggle.title = srCollapsed ? 'Show list' : 'Hide list'
   }
   if (srToggle) {
     srToggle.onclick = () => {

@@ -1157,33 +1157,45 @@ body.srCollapsed #tour.workshop > :is(#tourHead, #tourContent, #tourStatus) {
   pointer-events: none !important;
 }
 #srToggleList {
-  position: fixed;
-  top: 22px;
-  left: 22px;
+  position: absolute;
+  top: 50%;
+  right: -28px;
+  left: auto !important;
+  transform: translateY(-50%);
   z-index: 30;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-left: 3px solid var(--f1-red);
-  background: rgba(9, 12, 18, 0.88);
+  width: 28px;
+  height: 76px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 0 8px 8px 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-left: none;
+  background: rgba(11, 15, 23, 0.92);
   color: #ffffff;
   font-family: 'Orbitron', sans-serif;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
   cursor: pointer;
   pointer-events: auto !important;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  transition: left 0.26s var(--f1-ease), border-color 0.16s var(--f1-ease), background-color 0.16s var(--f1-ease);
+  box-shadow: 6px 0 18px rgba(0, 0, 0, 0.45);
+  transition: background-color 0.16s var(--f1-ease), border-color 0.16s var(--f1-ease), color 0.16s var(--f1-ease);
 }
-body.inWorkshop:not(.srCollapsed) #srToggleList {
-  left: calc(min(36vw, 480px) + 18px);
+body.srCollapsed #srToggleList {
+  position: fixed;
+  top: 50%;
+  left: 0 !important;
+  right: auto;
+  transform: translateY(-50%);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  border-right: 2px solid var(--f1-red);
 }
 #srToggleList:hover {
-  border-color: var(--f1-cyan);
-  background: rgba(0, 229, 255, 0.16);
+  border-color: var(--f1-red);
+  background: rgba(225, 6, 0, 0.24);
+  color: #ffffff;
 }
 #srToggleList[hidden] {
   display: none !important;
