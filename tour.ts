@@ -259,16 +259,16 @@ export function tour(p: Career, hooks: Hooks) {
           <strong>${car.name}</strong>
         </div>
         <button class="srDriveBtn ${active ? 'isActive' : ''}" data-do="useShowroomCar" ${active ? 'disabled' : ''}>
-          ${active ? 'ACTIVE CAR' : 'DRIVE THIS CAR →'}
+          ${active ? '✓ ACTIVE CAR' : 'DRIVE THIS CAR →'}
         </button>
       </div>
-      <div class="srSpecs">
-        <div><small>TOP SPEED</small><strong>${maxKmh} km/h</strong></div>
-        <div><small>LAUNCH</small><strong>${launchPct}%</strong></div>
-        <div><small>GRIP</small><strong>${gripPct}%</strong></div>
-        <div><small>BRAKES</small><strong>${brakePct}%</strong></div>
-        <div><small>NITRO</small><strong>${nitroSec} s</strong></div>
-        <div><small>STEER</small><strong>${steerPct}%</strong></div>
+      <div class="srSpecs" style="--team:${accent}">
+        <div><small>TOP SPEED</small><strong>${maxKmh}<em>km/h</em></strong></div>
+        <div><small>LAUNCH</small><strong>${launchPct}<em>%</em></strong></div>
+        <div><small>GRIP</small><strong>${gripPct}<em>%</em></strong></div>
+        <div><small>BRAKES</small><strong>${brakePct}<em>%</em></strong></div>
+        <div><small>NITRO</small><strong>${nitroSec}<em>s</em></strong></div>
+        <div><small>STEER</small><strong>${steerPct}<em>%</em></strong></div>
       </div>
       <div class="srList" role="listbox" aria-label="Team showroom">
         ${availableCars
@@ -283,7 +283,7 @@ export function tour(p: Career, hooks: Hooks) {
             <span class="srNum">${String(i + 1).padStart(2, '0')}</span>
             <i class="srDot"></i>
             <span class="srRowName">${c.name}</span>
-            <small class="srTag">${c.id === p.driver ? 'ACTIVE' : 'F1'}</small>
+            ${c.id === p.driver ? '<small class="srTag">ACTIVE</small>' : ''}
           </button>`,
           )
           .join('')}
