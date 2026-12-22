@@ -725,10 +725,20 @@ dialog button:focus-visible,
   background: rgba(0, 229, 255, 0.12) !important;
 }
 
-/* ── Game-UI-UX restraint: align cleanly on 1440p & ultrawide ───────────── */
-@media (min-width: 2400px) {
+/* ── Game-UI-UX restraint: bold proportional scale on 1440p & ultrawide ─── */
+@media (min-width: 2100px) {
   #menu {
+    zoom: 1.22;
     max-width: 480px;
+  }
+  header {
+    zoom: 1.18;
+  }
+  #garage {
+    zoom: 1.18;
+  }
+  #help {
+    zoom: 1.12;
   }
   #hud #f1Tower {
     min-width: 256px;
@@ -737,9 +747,19 @@ dialog button:focus-visible,
     min-width: 310px;
   }
 }
-@media (min-width: 3000px) {
+@media (min-width: 2900px) {
   header {
     inset: 24px 3.2vw auto !important;
+    zoom: 1.32;
+  }
+  #menu {
+    zoom: 1.36;
+  }
+  #garage {
+    zoom: 1.3;
+  }
+  #help {
+    zoom: 1.22;
   }
 }
 
