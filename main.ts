@@ -4035,17 +4035,17 @@ async function init() {
     podium.position.y = 0.275
     grp.add(podium)
 
-    // Dedicated clean showroom lighting
-    const topLight = new THREE.PointLight(0xffffff, 650, 56, 1.35)
+    // Dedicated bright studio showroom lighting
+    const topLight = new THREE.PointLight(0xffffff, 1100, 62, 1.25)
     topLight.position.set(0, 12.5, 0)
     grp.add(topLight)
-    const rimLightA = new THREE.PointLight(0xe10600, 160, 42, 1.5)
-    rimLightA.position.set(16, 5, 16)
+    const rimLightA = new THREE.PointLight(0xe10600, 220, 46, 1.4)
+    rimLightA.position.set(16, 5.5, 16)
     grp.add(rimLightA)
-    const rimLightB = new THREE.PointLight(0x00e5ff, 150, 42, 1.5)
-    rimLightB.position.set(-16, 5, -16)
+    const rimLightB = new THREE.PointLight(0x00e5ff, 210, 46, 1.4)
+    rimLightB.position.set(-16, 5.5, -16)
     grp.add(rimLightB)
-    const amb = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.35)
+    const amb = new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 1.9)
     grp.add(amb)
 
     // Place all loaded F1 cars evenly around the circle, noses pointing OUTWARD!

@@ -491,6 +491,11 @@ dialog button:focus-visible,
   background: rgba(3, 5, 10, 0.72) !important;
   backdrop-filter: blur(5px);
 }
+/* Keep 360° F1 Showroom stage 100% crisp & un-dimmed behind the left panel */
+#tour.workshop::backdrop {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
 :is(#picker, #forecast, #controls, #online, #profileDialog) .pickerHeader h2 {
   font-style: normal !important;
   text-shadow: none !important;
