@@ -378,19 +378,19 @@ async function init() {
   const qualiCheck = $('qualiCheck') as HTMLInputElement
   $('pitSoft').onclick = () => {
     if (raceControl.requestPit('soft')) {
-      message('BOX FOR SOFT TYRES')
+      message(lang === 'zh' ? '进站换软胎' : 'BOX FOR SOFT TYRES')
       radioSpeak('pitSoft', lang, sound, audio, 1500)
     }
   }
   $('pitWet').onclick = () => {
     if (raceControl.requestPit('wet')) {
-      message('BOX FOR WET TYRES')
+      message(lang === 'zh' ? '进站换雨胎' : 'BOX FOR WET TYRES')
       radioSpeak('pitWet', lang, sound, audio, 1500)
     }
   }
   $('pitCancel').onclick = () => {
     raceControl.cancelPit()
-    message('PIT CANCELLED')
+    message(lang === 'zh' ? '已取消进站' : 'PIT CANCELLED')
     radioSpeak('pitCancel', lang, sound, audio, 1500)
   }
   const saved = fleet.findIndex((spec) => spec.id === initialCarId)
@@ -1149,7 +1149,7 @@ async function init() {
     saveLang(lang)
     applyLang(lang)
     weatherLabel()
-    menu()
+    if (state === 'menu') menu()
   }
   const autoBrakeEl = $('autoBrake') as HTMLInputElement
   let autoBrakeEnabled = (() => {
@@ -1677,6 +1677,7 @@ async function init() {
     const spec = fleet[selected]
     paint = garagePaint[selected]
     text('carName', spec.name)
+    $('garage').style.setProperty('--team', f1TeamMeta[spec.name]?.color ?? '#54fff7')
     text('carRole', spec.role)
     const available = cars.filter((model) => model !== null)
     text(
@@ -3258,15 +3259,16 @@ async function init() {
         const el = $(secIds[s])
         el.className = sectorColorState[s]
       }
-      text('f1Best', snap.bestLap !== null ? 'BEST ' + time(snap.bestLap) : 'BEST —')
-      text('f1Tyre', 'TYRE ' + snap.compound.slice(0, 3).toUpperCase())
+      text('f1Best', (lang === 'zh' ? '最佳 ' : 'BEST ') + (snap.bestLap !== null ? time(snap.bestLap) : '—'))
+      const tyre = $('f1Tyre')
+      if (tyre.dataset.compound !== snap.compound) tyre.dataset.compound = snap.compound
+      text('f1Tyre', tr(lang, snap.compound))
       const hasDrs = snap.drs !== 'off'
       const hasDraft = snap.draft > 0.14
-      show('f1Aero', true)
-      show('f1Drs', true)
-      $('f1Drs').style.visibility = hasDrs ? 'visible' : 'hidden'
+      show('f1Aero', hasDrs || hasDraft)
+      show('f1Drs', hasDrs)
       if (hasDrs) {
-        text('f1Drs', snap.drs === 'open' ? 'DRS OPEN' : 'DRS ARMED')
+        text('f1Drs', tr(lang, snap.drs === 'open' ? 'drsOpen' : 'drsArmed'))
         $('f1Drs').classList.toggle('open', snap.drs === 'open')
       }
       if (!finalLapReported && lapCount > 1 && snap.lap === lapCount && snap.phase === 'race' && sound)
@@ -3274,9 +3276,8 @@ async function init() {
       if (snap.drs === 'open' && !drsOpenLast && elapsed > 10 && snap.pitState === 'none')
         radioSpeak('drs', lang, sound, audio, 35000)
       drsOpenLast = snap.drs === 'open'
-      show('f1Draft', true)
-      $('f1Draft').style.visibility = hasDraft ? 'visible' : 'hidden'
-      if (hasDraft) text('f1Draft', 'DRAFT ' + Math.round(snap.draft * 100) + '%')
+      show('f1Draft', hasDraft)
+      if (hasDraft) text('f1Draft', (lang === 'zh' ? '尾流 ' : 'DRAFT ') + Math.round(snap.draft * 100) + '%')
       const pitBusy = snap.pitState !== 'none'
       show('pitSoft', !pitBusy && snap.phase === 'race' && snap.lap < lapCount)
       show('pitWet', !pitBusy && snap.phase === 'race' && snap.lap < lapCount)
@@ -3285,23 +3286,13 @@ async function init() {
       text(
         'f1PitState',
         snap.pitState === 'servicing'
-          ? 'BOX ' + snap.pitSeconds.toFixed(1) + 's'
+          ? (lang === 'zh' ? '换胎 ' : 'BOX ') + snap.pitSeconds.toFixed(1) + 's'
           : snap.pitState === 'requested' || snap.pitState === 'entry'
-            ? 'PIT → ' + (snap.requestedCompound || '').toUpperCase()
+            ? (lang === 'zh' ? '进站 → ' : 'PIT → ') + (snap.requestedCompound ? tr(lang, snap.requestedCompound) : '')
             : snap.pitState === 'exit'
-              ? 'PIT EXIT'
+              ? (lang === 'zh' ? '驶出维修区' : 'PIT EXIT')
               : '',
       )
-      // Keep #f1Hud locked cleanly above #map and matching its width on all screen sizes.
-      const mapEl = $('map')
-      const hudEl = $('f1Hud')
-      const mapRect = mapEl.getBoundingClientRect()
-      if (mapRect.height > 0) {
-        const z = Number(getComputedStyle(hudEl).zoom) || 1
-        hudEl.style.bottom = (innerHeight - mapRect.top + 10) / z + 'px'
-        hudEl.style.left = mapRect.left / z + 'px'
-        hudEl.style.width = Math.max(248, mapRect.width / z) + 'px'
-      }
     }
     // Corner / chicane lookahead warning on circuits so big turns & S-bends never surprise the driver.
     const warnEl = $('cornerWarn')

@@ -5,6 +5,8 @@ body:has(#menu:not([hidden])) {
   --space: clamp(8px, 1.6vh, 22px);
   --glass: #07131fee;
   --line: #cedfea38;
+  --amber: #ffbf47;
+  --lilac: #c3afff;
 }
 body:not(.inWorkshop):has(#menu:not([hidden])) #shade {
   background: linear-gradient(90deg, #030a14fa, #051021cf 23%, transparent 60%),
@@ -32,7 +34,14 @@ body:has(#menu:not([hidden])) header button {
   font-size: clamp(13px, 1.15vw, 18px);
 }
 body:has(#menu:not([hidden])) header #openTour::before { content: none }
-body:has(#menu:not([hidden])) header #openTour { border-bottom: 2px solid var(--aqua) }
+body:has(#menu:not([hidden])) header .brand button {
+  border-bottom: 2px solid var(--tab-color);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--tab-color) 14%, transparent), transparent), var(--glass);
+}
+#openTour { --tab-color: var(--amber) }
+#openOnline { --tab-color: var(--aqua) }
+#openProfile { --tab-color: var(--lilac) }
+body:has(#menu:not([hidden])) header .brand button:hover { border-color: var(--tab-color) }
 body:has(#menu:not([hidden])) header .brand { min-width: 0 }
 body:has(#menu:not([hidden])) header #openProfile {
   max-width: min(20vw, 250px);
@@ -101,8 +110,9 @@ main#menu .modes small, #menu #record {
 #menu .f1Opts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: var(--glass);
+  background: #17182ff2;
   border: 1px solid var(--line);
+  border-left: 3px solid var(--lilac);
   border-radius: 3px;
 }
 #menu .f1Opts:not(:has(> :not([hidden]))) { display: none }
@@ -123,6 +133,27 @@ main#menu .modes small, #menu #record {
   flex-direction: row-reverse;
   border-bottom: 1px solid var(--line);
 }
+#menu #qualiCheck {
+  appearance: none;
+  cursor: pointer;
+  width: 2.15em;
+  height: 1.2em;
+  font-size: inherit;
+  border-radius: 1em;
+  background: #444762;
+  padding: .16em;
+}
+#menu #qualiCheck::before {
+  content: '';
+  display: block;
+  width: .88em;
+  height: .88em;
+  background: white;
+  border-radius: 50%;
+  transition: transform .15s ease;
+}
+#menu #qualiCheck:checked { background: var(--lilac) }
+#menu #qualiCheck:checked::before { transform: translateX(.95em); background: #16162c }
 #menu .f1Opts #lapControl { border-left: 1px solid var(--line) }
 #menu .f1Opts button {
   width: clamp(26px, 2vw, 34px);
@@ -130,19 +161,32 @@ main#menu .modes small, #menu #record {
   min-height: 0;
   border-radius: 3px;
   border: 1px solid var(--line);
-  color: var(--aqua);
+  color: var(--lilac);
   font-size: 18px;
 }
-#menu .f1Opts strong { min-width: 1.45em; font-size: 1em }
+#menu .f1Opts button:hover { background: #443567; border-color: var(--lilac) }
+#menu .f1Opts strong { min-width: 1.45em; font-size: 1em; color: white }
 #menu .f1Opts button:disabled { opacity: .4; cursor: default }
 #menu #start {
   height: calc(var(--row) * 1.25);
+  background: var(--amber);
+  position: relative;
+  overflow: hidden;
   font-style: normal;
   clip-path: polygon(0 0, 100% 0, 100% 72%, 96% 100%, 0 100%);
   border-radius: 3px;
   box-shadow: none;
 }
-#menu #record { margin: 0; text-align: left }
+#menu #start::after {
+  content: '';
+  position: absolute;
+  inset: 0 max(4.5%, calc(var(--row) * .32)) 0 auto;
+  width: 7%;
+  transform: skewX(-25deg);
+  background: repeating-linear-gradient(90deg, #391d0026 0 22%, transparent 22% 39%);
+}
+#menu #start:hover { background: #ffda80 }
+#menu #record { margin: 0; text-align: left; color: #ffe0a4 }
 #menu #record:empty { display: none }
 
 #garage {
@@ -163,12 +207,12 @@ main#menu .modes small, #menu #record {
   position: static;
   transform: none;
   width: 100%;
-  background: none;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--team) 24%, transparent), transparent 78%);
+  box-shadow: inset 0 3px var(--team);
   border: 0;
   border-radius: 0;
   border-bottom: 1px solid var(--line);
   backdrop-filter: none;
-  box-shadow: none;
   min-height: 0;
 }
 #garage #vehicle button { height: calc(var(--row) * 1.12) }
@@ -181,6 +225,7 @@ main#menu .modes small, #menu #record {
   text-overflow: ellipsis;
   font-size: clamp(16px, 1.55vw, 26px);
 }
+#garage :is(#carNumber, #previousCar, .carArrow) { color: color-mix(in srgb, var(--team) 55%, white) }
 #garage #carNumber { letter-spacing: 0 }
 #garage :is(#tune, #weather, #openShop) {
   min-width: 0;
@@ -197,9 +242,12 @@ main#menu .modes small, #menu #record {
   color: white;
 }
 #garage :is(#weather, #openShop) { border-left: 1px solid var(--line) }
-#garage #openShop svg { stroke: var(--aqua) }
+#garage #weather::after { color: var(--amber) }
+#garage #openShop svg { stroke: var(--lilac) }
+#garage #openShop { background: #ae85ff1a; color: #e1d5ff }
 #garage #openShop::after { content: none }
-#garage > button:hover, #menu #selectTrack:hover, #menu .f1Opts > label:hover { background: #123345 }
+#garage > button:hover, #menu #selectTrack:hover { background: #123345 }
+#garage #openShop:hover, #menu .f1Opts > label:hover { background: #332b51 }
 footer#help { zoom: 1; inset: auto var(--gutter) 2.6vh; font-size: clamp(14px, 1vw, 18px) }
 @media (max-width: 1050px) {
   #garage #carRole { display: none }
