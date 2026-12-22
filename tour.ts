@@ -40,6 +40,7 @@ import {
   readRankedNum,
   loadRankedTier,
   isPromoReady,
+  tierEmblemSvg,
 } from './ranked.ts'
 import { skies } from './weather.ts'
 import { palette, swatches, decals } from './styling.ts'
@@ -151,16 +152,21 @@ export function tour(p: Career, hooks: Hooks) {
     const isMax = tierIdx >= rankedTiers.length - 1
     const pct = isMax
       ? 100
-      : Math.max(0, Math.min(100, ((rPts - tier.minPts) / Math.max(1, tier.promoPts - tier.minPts)) * 100))
+      : Math.max(0, Math.min(100, Math.round(((rPts - tier.minPts) / Math.max(1, tier.promoPts - tier.minPts)) * 100)))
     const selected = getCar(p.driver)
     body.innerHTML = `
       <div class="ladderHero" style="--tier:${tier.color};--tierGlow:${tier.glow}">
         <div class="ladderBadgeWrap">
-          <div class="ladderBadge">${tier.badge}</div>
-          <div>
+          <div class="ladderEmblem">${tierEmblemSvg(tier.id, 78)}</div>
+          <div class="ladderIdentity">
             <small>RANKED SEASON · 22-CAR GRID</small>
-            <h3>${tier.name} <em>${tier.zhName}</em></h3>
-            <div class="ladderPts">${rPts} <span>/ ${isMax ? 'MAX' : tier.promoPts} PTS</span></div>
+            <h3>${tier.name}</h3>
+            <div class="ladderSub">${tier.zhName}</div>
+            <div class="ladderProgRow">
+              <div class="ladderBar"><i style="width:${pct}%"></i></div>
+              <span class="ladderPts">${rPts} / ${isMax ? 'MAX' : tier.promoPts} PTS</span>
+              <b class="ladderPct">${pct}%</b>
+            </div>
           </div>
         </div>
         <div class="ladderMiniStats">
@@ -168,14 +174,13 @@ export function tour(p: Career, hooks: Hooks) {
           <div><small>WINS</small><strong>${rWins}</strong></div>
           <div><small>BEST</small><strong>${rBest > 0 ? 'P' + rBest : '—'}</strong></div>
         </div>
-        <div class="ladderBar"><i style="width:${pct}%"></i></div>
       </div>
       <div class="tierStrip">
         ${rankedTiers
           .map(
             (t, i) => `
-          <div class="tierNode ${i < tierIdx ? 'done' : i === tierIdx ? 'cur' : 'lock'}" style="--tier:${t.color}">
-            <b>${t.badge}</b>
+          <div class="tierNode ${i < tierIdx ? 'done' : i === tierIdx ? 'cur' : 'lock'}" style="--tier:${t.color};--tierGlow:${t.glow}">
+            <div class="tierNodeIcon">${tierEmblemSvg(t.id, 42)}</div>
             <span>${t.name}</span>
             <small>${t.minPts}+ PTS</small>
           </div>`,
@@ -183,22 +188,26 @@ export function tour(p: Career, hooks: Hooks) {
           .join('')}
       </div>
       <div class="promoPanel ${promoReady ? 'ready' : ''}">
-        <div>
+        <div class="promoLeft">
           <small>${isMax ? 'APEX CHAMPION' : promoReady ? '★ PROMOTION TRIAL UNLOCKED' : 'NEXT PROMOTION TRIAL'}</small>
-          <strong>${isMax ? 'DEFEND THE CROWN' : `${tier.name} → ${nextTier.name}`}</strong>
-          <p>${tier.trialDesc}</p>
-          <div class="promoMeta">
-            <span>REWARD: <b>+${cr(tier.rewardCr)}</b></span>
-            <span>${isMax ? 'MAX TIER' : promoReady ? 'READY TO CHALLENGE' : `NEED ${Math.max(0, tier.promoPts - rPts)} MORE PTS`}</span>
+          <div class="promoMatchup">
+            ${tierEmblemSvg(tier.id, 34)}
+            <strong>${tier.name}</strong>
+            ${isMax ? '' : `<span class="promoArrow">→</span>${tierEmblemSvg(nextTier.id, 34)}<strong>${nextTier.name}</strong>`}
+          </div>
+          <div class="promoReqs">
+            <span>🏁 22-Car Grid · <b>Top ${tier.reqPos}</b></span>
+            <span>⚡ Speed · <b>≥ ${tier.reqPeak} km/h</b></span>
+            <span class="promoReward">🎁 <b>+${cr(tier.rewardCr)}</b></span>
           </div>
         </div>
         <div class="promoActions">
           <button class="promoCarBtn" data-do="garage">
             <small>RACE CAR · ${tunes[hooks.tune()].name}</small>
-            <b>${selected.name}</b>
+            <b>${selected.name} ›</b>
           </button>
           <button class="go promoStartBtn" data-do="rankedLaunch">
-            ${promoReady ? `START PROMOTION TRIAL →` : `PLAY RANKED · 22 GRID →`}
+            ${promoReady ? 'START PROMOTION TRIAL →' : 'PLAY RANKED · 22 GRID →'}
           </button>
         </div>
       </div>`
