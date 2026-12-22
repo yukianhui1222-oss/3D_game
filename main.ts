@@ -4580,7 +4580,7 @@ async function init() {
     idx: number
   } | null = null
   const aerialDur = 2.2
-  const burnoutDur = 2.6
+  const burnoutDur = 4.4
   const flybyDur = 3.2
   let showcaseShots: number[][] = []
   const buildShowcaseShots = () => {
@@ -4686,7 +4686,7 @@ async function init() {
         // Dramatic 11-car simultaneous grid burnout right after the aerial shot!
         const bp = T.MathUtils.smoothstep(t, aerialEnd, burnoutEnd)
         const doSmoke = (burnoutSpawn -= dt) <= 0
-        if (doSmoke) burnoutSpawn = 0.045
+        if (doSmoke) burnoutSpawn = 0.035
         for (let i = 0; i < showcaseList.length; i++) {
           const item = showcaseList[i]
           const d0 = i === 0 ? 0 : -10 - (i - 1) * 7.5
@@ -4716,11 +4716,11 @@ async function init() {
           }
         }
         tickAiSmoke(dt)
-        const camD = T.MathUtils.lerp(7.5, -28, bp)
-        const camP = course.point(camD, T.MathUtils.lerp(7.8, 9.2, bp))
-        const lookP = course.point(T.MathUtils.lerp(-18, -36, bp), 0)
-        camera.position.set(camP.x, camP.y + T.MathUtils.lerp(1.45, 2.2, bp), camP.z)
-        camera.fov = T.MathUtils.lerp(42, 46, bp)
+        const camD = T.MathUtils.lerp(8.5, -20, bp)
+        const camP = course.point(camD, T.MathUtils.lerp(6.8, 8.0, bp))
+        const lookP = course.point(T.MathUtils.lerp(-14, -30, bp), 0)
+        camera.position.set(camP.x, camP.y + T.MathUtils.lerp(1.25, 1.85, bp), camP.z)
+        camera.fov = T.MathUtils.lerp(40, 44, bp)
         camera.lookAt(lookP.x, lookP.y + 0.55, lookP.z)
         camera.updateProjectionMatrix()
       } else if (t >= burnoutEnd && showcaseList.length > 0) {
