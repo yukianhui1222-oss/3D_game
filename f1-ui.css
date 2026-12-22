@@ -417,14 +417,14 @@ dialog button:focus-visible,
 }
 #garage #carNumber {
   font-family: 'Orbitron', sans-serif !important;
-  font-size: 12px !important;
+  font-size: 14px !important;
   font-weight: 800 !important;
   color: var(--f1-red) !important;
   letter-spacing: 0.14em !important;
 }
 #garage #carName {
   font-family: 'Orbitron', sans-serif !important;
-  font-size: 16px !important;
+  font-size: 20px !important;
   font-weight: 800 !important;
   letter-spacing: 0.03em !important;
   color: #ffffff !important;
@@ -434,7 +434,7 @@ dialog button:focus-visible,
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   color: #cbd5e1 !important;
   border-radius: 3px !important;
-  font-size: 10px !important;
+  font-size: 11.5px !important;
   letter-spacing: 0.1em !important;
 }
 #garage #vehicle .carArrow {
