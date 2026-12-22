@@ -151,9 +151,13 @@ The HUD reports the current sky and road state in changing or adverse weather. P
 
 ## Pit lane
 
-Choose **PIT SOFT** or **PIT WET** before the final lap. Slow down and move to the right side of the straight about 180 m before the line. Follow the cyan arrows through the gap. Keep applying throttle to drive along the lane. The guide brakes to a stop at your team board, holds the car through any time penalty and tyre change, then releases it when the lane is clear. Without a request you can drive straight through. Reset only straightens the car inside the lane.
+Choose **PIT SOFT** or **PIT WET** before the final lap. Slow down and move toward the side shown by the PIT ENTRY arrow. Distance is measured to the opening. Follow the cyan arrows through the gap. Keep applying throttle to drive along the lane. The guide brakes to a stop at your team board, holds the car through any time penalty and tyre change, then releases it when the lane is clear. Without a request you can drive straight through. Reset only straightens the car inside the lane.
 
-The HUD button cycles automatic, manual off and manual on. **B** engages manual limiting and toggles it on subsequent presses. Rebind it in Controls. Speed is checked at the entry stripe before automatic limiting. Limits are 80 km/h by default, 60 at Monaco, Zandvoort, Singapore and Bay City. All 25 lanes follow the game's start straight and share an approximate layout.
+The HUD button cycles automatic, manual off and manual on. **B** engages manual limiting and toggles it on subsequent presses. Rebind it in Controls. Speed is checked at the entry stripe before automatic limiting. Limits are 80 km/h by default, 60 at Monaco, Zandvoort, Singapore and Bay City. Each of the 25 layouts in `pit-rules.ts` sets its own side, merge lengths, timing stripes and stall positions. They fit the game's widened straights and are approximate. Bay City is fictional. Yas Marina has a covered exit gallery on the right instead of a grade-separated crossover.
+
+The external cameras blend to a service view during a stop. Press **C** to change camera or stay in T-Cam to watch from the cockpit. The mechanic rig follows service time, including after a network reconnect. The four wheel teams, two stabilisers and two jack operators use the car's own hub positions. Time penalties delay all work. Close-up animation is limited to four simultaneous crews within 65 metres including the player.
+
+References include [F1's service sequence](https://www.formula1.com/en/latest/article/anatomy-of-a-pit-stop-how-do-f1-teams-service-their-cars-in-less-than-two.5p9LNdd8XJdvP4mRsXoGsB), the [Zandvoort circuit guide](https://www.circuitzandvoort.nl/en/presentation/) and FIA pit drawings for [Monaco](https://api.fia.com/system/files/decision-document/2026_monaco_grand_prix_-_competition_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_red_zone.pdf#page=3) and [Montreal](https://www.fia.com/system/files/decision-document/2025_canadian_grand_prix_-_event_notes_-_circuit_map_pit_lane_emergency_exits_map_ers_battery_containment_area_red_zones.pdf#page=2).
 
 [2026 FIA sporting regulations, Section B](https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_06_-_2026-04-28.pdf#page=15) inform the penalty types. Game settings live in `pit-rules.ts`. Entry excesses over 0, 5, 15 and 30 km/h trigger 5 seconds, 10 seconds, a drive-through or a 10-second stop-and-go respectively. Ordinary time penalties precede tyre service or count at the finish. Mandatory passes exclude service. Enter before a third crossing of the timing line. Unserved mandatory penalties issued in the last three laps convert to 20 or 30 seconds at the flag. Earlier unserved mandatory penalties cause disqualification.
 
@@ -161,7 +165,7 @@ Run `npm run test:online` to exercise two real sockets on loopback. Run `npm run
 
 ## Circuit scenery
 
-The venues use original procedural models, with approximate placement and proportions for the widened road. The stands and buildings are scenery. The right-hand pit lane is driveable in circuit races. Five pairs of start lights follow the existing three-second countdown.
+The venues use original procedural models, with approximate placement and proportions for the widened road. The stands and buildings are scenery. The pit lane is driveable in circuit races. Five pairs of start lights follow the existing three-second countdown.
 
 - [Monza](https://www.formula1.com/en/latest/article/engines-espresso-and-tifosi-passion-the-ultimate-fan-guide-to-monza.1rkB3TtIgupczEs1naB0C8) features a projecting podium, parkland and a crossing beneath the historic oval.
 - [Silverstone](https://www.hilton.com/en-gb/hotels/bhxssgi-hilton-garden-inn-silverstone/) pairs the Wing with a hotel and footbridge on Hamilton Straight.

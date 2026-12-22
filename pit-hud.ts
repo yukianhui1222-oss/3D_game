@@ -1,4 +1,4 @@
-import { labels, lane, teams, rules } from './pit-rules.ts'
+import { labels, teams, rules } from './pit-rules.ts'
 import type { PitRun } from './pit.ts'
 
 const byId = (id: string) => document.getElementById(id)!
@@ -6,7 +6,7 @@ const zhLabels: typeof labels = { five: '罚时 5 秒', ten: '罚时 10 秒', dr
 const translations: Record<string,string> = {
   'PIT RELEASED':'安全放车', 'BOX MISSED · CONTINUE':'已错过车位，继续行驶',
   'PIT SPEEDING':'维修道超速', 'UNSAFE RELEASE · HOLD':'暂缓放车 · 注意来车',
-  'UNSAFE RELEASE':'不安全放车', 'TRAFFIC · HOLD RIGHT':'有来车 · 保持靠右',
+  'UNSAFE RELEASE':'不安全放车', 'TRAFFIC · HOLD LEFT':'有来车，保持靠左', 'TRAFFIC · HOLD RIGHT':'有来车 · 保持靠右',
   'BOX OCCUPIED':'车位占用', 'WRONG BOX':'车位错误', 'INVALID DRIVE-THROUGH':'通过维修道处罚未完成',
   'STOP INTERRUPTED':'停车中断', 'PENALTY SERVED':'处罚已执行', 'ILLEGAL ENTRY':'违规进站',
   'PIT LINE':'越过维修区边界', 'NO REVERSING':'禁止倒车', 'TRACK LIMITS':'赛道限制',
@@ -23,7 +23,8 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
   const limit = run.limit + ' km/h'
   const active = (auto && run.limited) || manual
   const committed = run.active || !!run.special || !!run.requested
-  const near = run.s < -lane.split && run.s >= -350
+  const l = run.layout
+  const near = run.s < -l.splitIn && run.s >= -l.entry-220
   const can = race && !run.requested && run.canChoose && (run.highLap < run.laps || run.active)
   byId('pitSoft').hidden = byId('pitWet').hidden = !can
   byId('pitCancel').hidden = !run.requested || run.locked || !!run.special
@@ -38,17 +39,19 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
      say(' · BY L',' · 最迟第 ') + (pending.lap+rules.crossings) + (zh?' 圈':'') : '') : ''
   line('pitFine',penalty)
   const status = {
-    RACING: near ? say('PIT ENTRY ↗','进站 ↗') + '  ' + Math.max(0,Math.round(-lane.start-run.s)) + ' m' : '',
+    RACING: near ? say('PIT ENTRY','进站') + (l.side>0?' ↗ ':' ↖ ') + Math.max(0,Math.round(-l.entry-run.s)) + ' m' : '',
     PIT_ENTRY: say('PIT ENTRY','进入维修道'),
     PIT_LIMITED: run.due?.kind === 'drive' ? say('DRIVE THROUGH','通过维修道') : '',
     APPROACHING_BOX: run.gap <= 2 ? say('STOP','停车') : say('APPROACH','靠近车位'),
     STOPPED: say('STOPPED','已停车'),
     PENALTY_WAIT: say('PENALTY','罚时'),
-    PIT_SERVICE: say('PIT SERVICE IN PROGRESS','正在换胎'),
+    PIT_SERVICE: run.remaining>run.serviceTime*.8 ? say('WHEEL GUNS','松开轮毂螺母') :
+      run.remaining>run.serviceTime*.37 ? say('TYRE CHANGE','正在换胎') :
+      run.remaining>run.serviceTime*.13 ? say('LOCK WHEELS','锁紧螺母') : say('JACKS DOWN','落车'),
     RELEASE: say('HOLD','等待放车'),
-    PIT_EXIT: say('PIT EXIT ↖','出站 ↖'),
+    PIT_EXIT: say('PIT EXIT','出站')+(l.side>0?' ↖':' ↗'),
   }[run.stage]
-  const box = committed && (run.needsBox || run.locked) ?
+  const box = committed && !run.locked && run.needsBox ?
     ' · ' + teams[run.team] + ' ' + String(run.team+1).padStart(2,'0') : ''
   const dist = run.active && run.needsBox && !run.locked && run.gap > 0 ? ' · ' + Math.ceil(run.gap) + ' m' : ''
   const timer = run.stage==='PENALTY_WAIT' || run.stage==='PIT_SERVICE' ? ' · ' + (Math.ceil(run.remaining*10)/10).toFixed(1) + 's' : ''

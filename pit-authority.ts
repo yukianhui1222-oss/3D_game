@@ -1,6 +1,6 @@
 import type { Circuit } from './race.ts'
 import { PitRun, surroundings, type Traffic } from './pit.ts'
-import { insideRoad, station, lane, teamIndex } from './pit-rules.ts'
+import { insideRoad, station, teamIndex } from './pit-rules.ts'
 
 type Frame = {x:number; z:number; speed:number; yaw:number; steer:number; boost:boolean; brake:boolean}
 export class PitAuthority {
@@ -35,6 +35,7 @@ export class PitAuthority {
   accept(frame: Frame, now:number, others:Traffic[]) {
     const {run,course,frame:old} = this
     if (this.finished || run.dsq || now < this.start) return false
+    const l = run.layout
     const {x,z,speed,yaw,steer} = frame
     if (![x,z,speed,yaw,steer].every(Number.isFinite) || Math.abs(steer)>3 || speed < 0 || speed > 180)
       return false
@@ -46,13 +47,13 @@ export class PitAuthority {
     const n = course.near(x,z,run.lastD)
     const d = run.lastD + course.delta(n.d,run.lastD)
     const s = station(d,course.length)
-    if (Math.abs(d-run.lastD)>10 || Math.abs(n.offset)>12 && !insideRoad(s,n.offset)) return false
+    if (Math.abs(d-run.lastD)>10 || Math.abs(n.offset)>12 && !insideRoad(s,n.offset,l)) return false
     if (!run.legal(d,n.offset)) {
       run.violation('PIT LINE')
       return false
     }
     if (run.locked && (motion > .001 || speed > .01)) return false
-    const inZone = run.limited && s < lane.limit
+    const inZone = run.limited && s < l.limitOut
     const tolerance = Math.min(.14,this.limitedBudget+dt) - motion/(run.limit/3.6)
     if (inZone && tolerance < 0) {
       run.speeding(Math.max(1,speed*3.6-run.limit))
@@ -61,18 +62,18 @@ export class PitAuthority {
     this.limitedBudget = inZone ? tolerance : .12
     this.budget = budget
     this.last = now
-    const context = surroundings(this.traffic,others,run.length)
+    const context = surroundings(this.traffic,others,run.length,l)
     const stationary = motion < .001 && speed < .01
     // Require consecutive stationary samples, with no credit for dropped heartbeats.
     const credit = dt > .5 || (!this.stopped && run.locked) ? 0 : dt
     this.stopped = stationary
     // A client cannot claim zero speed and sweep the entry in a single packet.
     // Use elapsed server time over the final 11 metres as a second speed check.
-    if (!run.active && s >= -lane.split && run.s < -lane.split && n.offset > lane.divider) {
+    if (!run.active && s >= -l.splitIn && run.s < -l.splitIn && n.offset*l.side > l.divider) {
       this.elapsedAtLine = now
       this.approach = 0
-    } else if (run.active && run.s < -lane.limit) this.approach += motion
-    const crossing = run.active && run.s < -lane.limit && s >= -lane.limit
+    } else if (run.active && run.s < -l.limitIn) this.approach += motion
+    const crossing = run.active && run.s < -l.limitIn && s >= -l.limitIn
     const minimum = crossing ? Math.max(0, (this.approach - 1) / ((now-this.elapsedAtLine)/1000+.085) - 6) : 0
     const measured = stationary ? 0 : Math.max(speed,.16,minimum)
     run.step(credit,d,n.offset,measured,context)

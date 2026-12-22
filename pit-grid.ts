@@ -46,7 +46,7 @@ export function backfill(course:Circuit, laps:number, firstSlot:number, count:nu
     snapshot() {
       return cars.map(({driver,d,side,pace,yawKick,finish})=>({
         d,side,pace,yawKick,finish,team:driver.run.team,held:driver.run.locked,
-        compound:driver.run.compound,stage:driver.run.stage,remaining:driver.run.remaining,
+        serviceTime:driver.run.serviceTime,requested:driver.run.requested,compound:driver.run.compound,stage:driver.run.stage,remaining:driver.run.remaining,
       }))
     },
   }

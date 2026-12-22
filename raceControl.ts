@@ -147,7 +147,7 @@ export class RaceControl {
   // cannot repeat an already completed split. Return true only on grid release.
   update(t: number, d: number, offset: number, angle: number, penalty: number) {
     if (this.phase !== 'race' && !this.qualifying) return false
-    if (offset > 12) this.valid = false
+    if (Math.abs(offset) > 12) this.valid = false
     const current: Sample = [t, d, offset, angle]
     const prev = this.previous
     this.previous = current
@@ -222,7 +222,7 @@ export class RaceControl {
       lastSectors: [...this.last],
       ghost,
       gridPosition: this.grid.length === 5 ? this.grid.indexOf(4) + 1 : null,
-      pitState: this.pits.locked ? 'servicing' : this.pits.active ? (this.pits.s >= 76 ? 'exit' : 'entry') :
+      pitState: this.pits.locked ? 'servicing' : this.pits.active ? (this.pits.s >= this.pits.layout.limitOut ? 'exit' : 'entry') :
         this.pits.requested ? 'requested' : 'none',
       pitSeconds: this.pits.remaining,
       compound: this.pits.compound,

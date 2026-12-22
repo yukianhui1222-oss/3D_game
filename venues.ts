@@ -199,31 +199,8 @@ export function venue(course: Circuit, group: T.Group, box: Box, random: () => n
       quad(a, b, b.clone().setY(y + 3.75), a.clone().setY(y + 3.75), flag[i])
     }
   }
-  // Pit apron, individual shutters, hospitality windows and timing screens.
-  const end = spa ? 13 : silver ? 19 : 18
-  for (let i = -15; i < end; i++) {
-    const z = -10 * i
-    block(21, -0.27, z, 19, 0.55, 10, 0x666974)
-    block(18, 0.04, z, 0.18, 0.025, 10, snow)
-    block(24, 0.04, z, 0.25, 0.025, 10, accent)
-    block(36, 3.25, z, 18, 14.5, 10, spa ? 0x76828a : 0xc1c8c9)
-    block(26.9, 2.4, z, 0.3, 4.8, 9, ink)
-    for (let j = 0; j < 4; j++) block(26.68, 0.7 + j * 0.95, z, 0.1, 0.065, 8.9, steel)
-    block(26.65, 5.1, z, 0.8, 0.52, 9.7, i % 4 === 0 ? accent : ink)
-    block(26, 5.65, z, 3, 0.45, 10, snow)
-    block(26.55, 8, z, 1, 3.9, 10, glass)
-    for (let j = -2; j < 3; j++) block(25.96, 8, z + 2 * j, 0.18, 4, 0.12, steel)
-    block(25.8, 7, z, 0.3, 0.14, 10, snow)
-    block(35, 10.35, z, 22, 0.65, 10, snow)
-    block(23.94, 10.35, z, 0.13, 0.49, 10, accent)
-    if (gulf && i % 2 === 0) tent(35, 10.8, z, 11, 10)
-    if (!gulf && !silver && i % 4 === 0) flags(26, 10.6, z)
-    if (spa) {
-      block(36, 12.3, z, 16, 3.7, 10, ink)
-      block(27.9, 12.3, z, 0.5, 2.5, 9.3, glass)
-      block(35, 14.35, z, 20, 0.5, 10, snow)
-    }
-  }
+  // The shared, road-aligned garage row owns the apron and windows.
+  if (gulf) for (let i=-12;i<=12;i+=2) tent(35,10.8,-10*i,11,10)
   // Landmark buildings beside the starting straight.
   if (silver) {
     // Silverstone Wing and the hotel facing it across the Hamilton Straight.
@@ -268,14 +245,14 @@ export function venue(course: Circuit, group: T.Group, box: Box, random: () => n
     block(0, 12.8, -92.44, 29, 3.95, 0.28, snow, title)
   } else if (monza) {
     // Circular cantilevered podium and the glazed race control tower.
-    block(29, 10, -82, 14, 22, 16, snow)
+    block(33, 15, -82, 14, 12, 16, snow)
     for (let j = 0; j < 4; j++) {
       block(28, 12 + j * 3, -82, 16, 2.5, 18, glass)
       block(28, 13.33 + j * 3, -82, 17, 0.34, 19, snow)
     }
     block(15, 9, -82, 22, 1.5, 6, steel)
     beam(vec(6, 8.65, -82), vec(20, 5, -82), 0.8, ink)
-    block(20, 5, -82, 1.5, 11, 3, steel)
+    block(20, 7, -82, 1.5, 5, 3, steel)
     round(5, 10, -82, 6.3, 6.3, 2.1, red, 40)
     round(5, 11.15, -82, 6.5, 6.5, 0.25, snow, 40)
     round(5, 13.9, -82, 6, 6, 0.6, ink, 40)

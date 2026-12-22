@@ -50,8 +50,9 @@ import { Handling } from './handling.ts'
 import { TrackLimits } from './track-limits.ts'
 import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
 import { PitDriver, guidePit, guiding } from './pit-drive.ts'
-import { teamIndex, insideRoad, station, lane } from './pit-rules.ts'
+import { teamIndex, insideRoad, station } from './pit-rules.ts'
 import { surroundings, type Traffic } from './pit.ts'
+import { createCrews, wheelGun } from './pit-crew.ts'
 import { pitHUD } from './pit-hud.ts'
 import { raceControl } from './raceControl.ts'
 import { loadGT3, reflections } from './porsche.ts'
@@ -246,6 +247,32 @@ async function init() {
   if (choice < 0) choice = circuits.findIndex((c) => c.id === 'monza')
   let course = circuits[choice]
   let world = buildWorld(scene, course)
+  const crews = createCrews(scene)
+  let pitView = 0, serviceSound = 0
+  function showCrews() {
+    const p = raceControl.pits
+    if (mode!==0 || state!=='drive') return
+    const approaching=p.active && p.requested && p.needsBox && p.gap>0 && p.gap<33 && p.warning!=='BOX OCCUPIED'
+    if (p.locked && p.requested) crews.show(hero,p)
+    else if (approaching || (p.active && p.serviceTime>0 && p.stopped>0 && p.gap> -10)) {
+      // Keep waiting personnel anchored to the garage marks, not the moving vehicle.
+      const position=course.point(p.box,p.layout.bay*p.layout.side)
+      const rotation=new T.Quaternion().setFromEuler(new T.Euler(
+        Math.atan(course.laneGrade(p.box,p.layout.bay*p.layout.side)),-course.yaw(p.box),0,'YXZ'))
+      crews.show(hero,p,{position,rotation})
+    }
+    const near=(group:T.Group)=>group.position.distanceToSquared(hero.group.position)<65*65
+    const field=onlineRace ? net.grid : pitDrivers
+    field.forEach((entry,i)=>{
+      const run='run' in entry ? entry.run : entry
+      const car=pitCars[i]?.model
+      if (car && run.stage==='PIT_SERVICE' && near(car.group)) crews.show(car,run)
+    })
+    if(onlineRace) for(const [id,run] of net.traffic){
+      const car=remoteModels.get(id)?.model
+      if(car && run.stage==='PIT_SERVICE' && near(car.group)) crews.show(car,run)
+    }
+  }
   const progress = new Progress(course)
   const gates = makeGates(scene),
     trails = makeTrails(scene)
@@ -1796,6 +1823,7 @@ async function init() {
   const menuTransEl = $('menuTransition')
   function applyMenu() {
     clearRadio()
+    pitView = serviceSound = 0
     raceControl.clear()
     if (onlineRace || isRankedMatch) {
       if (onlineRace) net.leave()
@@ -1809,7 +1837,7 @@ async function init() {
     leaveResults()
     loadCourse()
     world.openCity(false)
-    world.pitSignal(raceControl.pits,0,[])
+    world.pitSignal(raceControl.pits,[])
     show('selectTrack', !inCity())
     show('qualiToggle', mode === 0)
     show('aiControl', mode === 0)
@@ -2019,6 +2047,7 @@ async function init() {
   }
   function start(preview = false) {
     leaveResults()
+    pitView = serviceSound = 0
     run = runStats()
     visits.fill(0)
     show('receipt', false)
@@ -3021,14 +3050,14 @@ async function init() {
       const {d,side,pace} = carsAI[i]
       return {d,side,pace,team:run.team,held:run.locked}
     })
-    const neighbors = surroundings(mine,pitField,course.length)
+    const neighbors = surroundings(mine,pitField,course.length,pit.layout)
     pitField.push(mine)
     const controlled = pitDrivers.map((driver,i) => {
       const managed = driver.tick(carsAI[i],pitField[i],pitField,fixed,sky.wet,elapsed)
       if (managed && driver.run.locked) pitField[i].held = true
       return managed
     })
-    world.pitSignal(pit,elapsed,pitField.filter(v=>v.held).map(v=>v.team))
+    world.pitSignal(pit,pitField.filter(v=>v.held).map(v=>v.team))
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
     const manualBrake = !servicing && key('brake')
     const manualThrottle = !servicing && key('throttle')
@@ -3312,7 +3341,7 @@ async function init() {
     const q = body.translation(),
       n = inCity() ? null : course.near(q.x, q.z, progress.distance)
     const at = n ? station(n.d, course.length) : 0
-    const apron = mode === 0 && n && insideRoad(at,n.offset)
+    const apron = mode === 0 && n && insideRoad(at,n.offset,pit.layout)
     if (n && mode === 0 && (!pit.legal(progress.distance+course.delta(n.d,progress.distance),n.offset)
         || (servicing && (p.x !== q.x || p.z !== q.z)))) {
       body.setTranslation(p,true)
@@ -3335,7 +3364,7 @@ async function init() {
       const v = body.linvel(), measured = Math.hypot(v.x,v.z)
       if (onlineRace) {
         // Force a sample at the limiter line before the assisted speed cap takes effect.
-        if (pit.active && !limited && pit.s < -lane.limit && at >= -lane.limit) netSendAt = .033
+        if (pit.active && !limited && pit.s < -pit.layout.limitIn && at >= -pit.layout.limitIn) netSendAt = .033
         syncOnline(fixed,q,measured,handling.steer,boosted,!!brake)
       }
       // Online movement is predicted, but only the server can advance a locked timer.
@@ -3349,6 +3378,14 @@ async function init() {
         if (pit.locked && prev === 'APPROACHING_BOX') chime(audio,[490,330])
         if (pit.stage === 'PIT_LIMITED' && pit.stopped) chime(audio,[690,990])
       }
+      if (pit.stage==='PIT_SERVICE' && pit.serviceTime>0) {
+        const phase=1-pit.remaining/pit.serviceTime
+        if (sound && audio) {
+          if (serviceSound<.06 && phase>=.06) wheelGun(audio,false)
+          if (serviceSound<.68 && phase>=.68) wheelGun(audio,true)
+        }
+        serviceSound=phase
+      } else serviceSound=0
       if (pit.dsq && !onlineRace) return disqualified()
     }
     if (n && raceControl.update(elapsed, progress.distance, n.offset, angle, penalty)) {
@@ -4050,6 +4087,20 @@ async function init() {
           aim.lerp(origin, 0.8)
         }
       }
+      const pit=raceControl.pits
+      const entering=pit.active && pit.needsBox && pit.gap<6 && pit.gap>0 && pit.warning!=='BOX OCCUPIED'
+      const watch=mode===0 && !reducedMotion.matches && (pit.locked || entering)
+      pitView += ((watch?1:0)-pitView)*(1-Math.exp(-dt*(watch?6:8)))
+      if (pitView>.001 && view!==2) {
+        // Trackside three-quarter view. Leave the T-cam under driver control.
+        const side=-pit.layout.side*pit.layout.garage
+        const arc=pit.stage==='PIT_SERVICE'?1-pit.remaining/pit.serviceTime:pit.stopped&&pit.serviceTime?1:0
+        const room=Math.max(1,1.46/camera.aspect)
+        const eye=new T.Vector3(side*(5.35+.52*arc),3.25+.44*arc,4.3-1.1*arc)
+          .multiplyScalar(room).applyQuaternion(hero.group.quaternion).add(hero.group.position)
+        camera.position.lerp(eye,pitView)
+        aim.lerp(hero.group.position.clone().add(new T.Vector3(0,.54,0)),pitView)
+      }
       camera.lookAt(aim)
       // Speed drives the view, so releasing boost does not zoom in at full pace.
       const baseFov = isF1 ? 66 : 61
@@ -4086,7 +4137,7 @@ async function init() {
 
   function renderWithMirror() {
     const mirrorEl = $('rearMirror')
-    const showMirror = state === 'drive' && !document.hidden
+    const showMirror = state === 'drive' && !document.hidden && (view===2 || pitView<.08)
     show('rearMirror', showMirror)
     if (!showMirror) {
       renderer.render(scene, camera)
@@ -4747,7 +4798,12 @@ async function init() {
       if (state === 'menu') sky.advance(dt)
       world.environment(sky, hero.group, state === 'menu' ? 0 : clock)
       if (state === 'drive') fx.render(camera)
-      renderWithMirror()
+      try {
+        showCrews()
+        renderWithMirror()
+      } finally {
+        crews.clear()
+      }
     }
     requestAnimationFrame(loop)
   }

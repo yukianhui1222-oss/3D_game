@@ -1,3 +1,4 @@
+import { pitLayout } from './pit-rules.ts'
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import type { venue } from './venues.ts'
@@ -159,7 +160,7 @@ export function buildGrandPrix(...[course, group, box, random, canvas]: Paramete
     )
   }
   const part = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) =>
-    box(V(x, y, z), w, h, d, color, 0, lit)
+    box(V(x*pitLayout(id).side, y, z), w, h, d, color, 0, lit)
   const label = (title: string, bg: string) =>
     new T.MeshBasicMaterial({
       map: canvas(1024, 128, (c) => {
@@ -198,7 +199,7 @@ export function buildGrandPrix(...[course, group, box, random, canvas]: Paramete
       !reserves.some(([a, b, s]) => (a - x) ** 2 + (b - z) ** 2 < (s + r) ** 2)
     )
   }
-  // Keep the service apron on the right to match RaceControl's pit entry.
+  const lane = pitLayout(id)
   // Garage fleet behind the timing suite, visible on the camera flyover.
   for (let i = -6; i <= 4; i++) {
     const z = -21 * i
@@ -209,27 +210,7 @@ export function buildGrandPrix(...[course, group, box, random, canvas]: Paramete
     part(52, 2.26, z + 9.94, 3.52, 0.9, 0.14, glass)
     for (const k of [-5, 4, 8]) part(52, 0.02, z + k, 4.18, 1.35, 1.2, dark)
   }
-  const end = id === 'austin' ? 10 : 14
-  for (let i = -14; i < end; i++) {
-    const z = -10 * i
-    part(22, -0.6, z, 18, 1.2, 10, 0x727577)
-    for (const x of [16, 23]) part(x, 0.035, z, 0.2, 0.04, 10, white)
-    part(36, 3, z, 18, 14, 10, 0xb9c3c7)
-    part(26.9, 2.45, z, 0.35, 4.9, 8.9, dark)
-    for (let j = 0; j < 6; j++) part(26.67, 1 + j * 0.6, z, 0.12, 0.05, 8.8, steel)
-    const team = shirts[Math.floor((i + 14) / 3) % shirts.length]
-    part(26.5, 5, z, 1, 0.65, 9.95, team)
-    part(25.9, 5.6, z, 3, 0.37, 10, white)
-    part(26.5, 7.8, z, 1.2, 3.8, 10, glass)
-    for (let k = -2; k <= 2; k++) part(25.8, 7.8, z + k * 2, 0.3, 3.9, 0.13, steel)
-    part(34, 10, z, 22, 0.7, 10, white)
-    part(22.95, 10, z, 0.15, 0.56, 10, accent)
-    if (i % 3 === 0) {
-      part(29, 13, z, 0.1, 6, 0.1, steel)
-      part(29, 15.1, z + 1.42, 0.09, 1.6, 2.8, style.wall[0])
-      part(29, 15.1, z + 1.42, 0.12, 0.48, 2.8, style.wall[1])
-    }
-  }
+  // Keep the podium and timing suite above the new working garages.
   // Glazed timing suite, cantilevered podium and roof antenna.
   for (let j = 0; j < 3; j++) {
     part(32, 12 + j * 3.3, -69, 16 + j, 3.25, 20, glass)
@@ -238,8 +219,8 @@ export function buildGrandPrix(...[course, group, box, random, canvas]: Paramete
   part(32, 24, -69, 0.3, 9, 0.3, steel)
   part(32, 28.6, -69, 0.45, 0.45, 0.45, 0xff301b)
   part(19, 8, -69, 14, 1, 12, accent)
-  for (const z of [-64, -74]) beam(V(13, 7.8, z), V(25, 3, z), 0.47, steel)
-  box(V(32, 16, -58.7), 18, 2.4, 0.35, white, 0, title)
+  for (const z of [-64, -74]) beam(V(13*lane.side, 7.8, z), V(25*lane.side, 5.4, z), 0.47, steel)
+  box(V(32*lane.side, 16, -58.7), 18, 2.4, 0.35, white, 0, title)
   for (const side of [-1, 1]) part(14 * side, 4, -31, 0.55, 12, 0.55, steel)
   part(0, 9.7, -31, 29, 0.55, 0.65, steel)
   box(V(0, 11.25, -31), 28, 2.7, 0.6, white, 0, title)
@@ -276,7 +257,10 @@ export function buildGrandPrix(...[course, group, box, random, canvas]: Paramete
     }),
   })
   crowd.map!.anisotropy = 8
-  for (const [d, offset, bays] of style.stands) {
+  for (const [d, original, bays] of style.stands) {
+    const offset = Math.abs(d) < 50 ? original*lane.side : original
+    const dist = course.delta(d,0)
+    if (offset*lane.side>0 && dist > -lane.entry-Math.abs(bays)*5 && dist < lane.exit+Math.abs(bays)*5 && Math.abs(offset)<32) continue
     const a = yaw(d),
       side = Math.sign(offset)
     const right = V(Math.cos(a) * side, 0, Math.sin(a) * side),

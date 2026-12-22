@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { setTimeout as pause } from 'node:timers/promises'
 import { WebSocket } from 'ws'
 import { circuits } from './race.ts'
-import { pathSide } from './pit-rules.ts'
+import { pathSide,pitLayout } from './pit-rules.ts'
 
 test('two sockets, shared box, forged result ignored and resumable service', {timeout:65000}, async t=>{
   const child = spawn(process.execPath,['--experimental-strip-types','server.mjs'],{
@@ -60,7 +60,7 @@ test('two sockets, shared box, forged result ignored and resumable service', {ti
     await pause(56)
   }
   for(let d=-145;d<-48;d+=.5) {
-    frame(d,pathSide(d,-48),15)
+    frame(d,pathSide(d,pitLayout(c.id),-48),15)
     await pause(34)
   }
   for(let i=0;i<12;i++){frame(-48,21.8,0);await pause(40)}

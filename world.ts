@@ -1,5 +1,5 @@
 import { buildPitLane } from './pit-scene.ts'
-import { lane, opening, station } from './pit-rules.ts'
+import { pitLayout, opening, station } from './pit-rules.ts'
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import { scenery } from './scenery.ts'
@@ -23,6 +23,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
   const root = new T.Group()
   scene.add(root)
   const pavement = asphalt(root)
+  const lane = pitLayout(id)
   const bay = id === 'bay'
   const location = gpLocations[id]
   let seed = 713
@@ -395,7 +396,7 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         const a = sections[i],
           b = sections[(i + 1) % count],
           d = (i * length) / count
-        if (s === 1 && opening(station(d, length))) continue
+        if (s === lane.side && opening(station(d, length),lane)) continue
         let wall = 0xb0b6b8
         if (Math.abs(course.delta(d, 0)) < 180) wall = 0xd5d4cb
         else if (location) wall = location.wall[Math.floor(d / 12) % location.wall.length]
@@ -500,8 +501,8 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         p.y += h
         return p
       }
-      if (s === 1 && Math.abs(station(d, length)) <= lane.start) {
-        if (!opening(station(d, length))) {
+      if (s === lane.side && station(d,length)>=-lane.entry && station(d,length)<=lane.exit) {
+        if (!opening(station(d, length),lane)) {
           const p = at(lane.divider, .42)
           wallPositions.push({ p, groups: course.collisionGroups(d, true) })
           if (bay) box(p, .65, .84, length / count * 1.34, 0x18132d, ang)

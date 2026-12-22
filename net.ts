@@ -102,8 +102,9 @@ export function createNet(hooks: NetHooks) {
   let selfId = ''
   let room: RoomState | null = null
   const remotes = new Map<string, RemoteCar>()
-  const traffic = new Map<string,Traffic>()
-  let grid: (Traffic & {yawKick:number;finish:number})[] = []
+  type PitSnapshot=Traffic & Pick<PitRun,'stage'|'remaining'|'serviceTime'|'requested'|'compound'>
+  const traffic = new Map<string,PitSnapshot>()
+  let grid: (PitSnapshot & {yawKick:number;finish:number})[] = []
   let resumeKey = '', reconnectAt = 0
   let result: {total:number; added:number; place:number} | null = null
   function expire() {
@@ -159,7 +160,7 @@ export function createNet(hooks: NetHooks) {
       if (msg.type === 'grid') grid = msg.cars
       if (msg.type === 'pitSync') {
         if (msg.id === selfId) hooks.onPit(msg.pit,msg.correction)
-        else traffic.set(msg.id,msg.traffic)
+        else traffic.set(msg.id,{...msg.traffic,...msg.pit})
       } else if (msg.type === 'finish') {
         traffic.delete(msg.id)
         if (msg.id===selfId) {
