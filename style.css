@@ -5262,81 +5262,69 @@ header { inset: 22px 3.2vw auto; }
   }
 }
 
-/* ── Ranked Ladder & Promotion Trial view inside #tour ── */
+/* ── Ranked Ladder & Promotion Trial view inside #tour (spacious & simplified) ── */
+#tour:not(.workshop) {
+  width: min(1160px, 95vw) !important;
+  max-width: 95vw !important;
+  padding: 24px 30px 28px !important;
+}
 .ladderHero {
   position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 20px 24px;
-  border-radius: 16px;
+  gap: 24px;
+  padding: 28px 34px;
+  border-radius: 20px;
   background:
-    radial-gradient(ellipse at 0% 50%, var(--tierGlow, rgba(250, 204, 21, 0.22)) 0%, transparent 55%),
+    radial-gradient(ellipse at 0% 50%, var(--tierGlow, rgba(250, 204, 21, 0.24)) 0%, transparent 55%),
     linear-gradient(135deg, #162038 0%, #0f172a 100%);
-  border: 1px solid color-mix(in srgb, var(--tier, #facc15) 65%, transparent);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  margin-bottom: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--tier, #facc15) 68%, transparent);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.38);
+  margin-bottom: 18px;
 }
 .ladderBadgeWrap {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 24px;
   flex: 1;
-  min-width: 280px;
+  min-width: 300px;
 }
 .ladderEmblem {
-  width: 84px;
-  height: 84px;
+  width: 112px;
+  height: 112px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  filter: drop-shadow(0 0 16px var(--tierGlow, rgba(250, 204, 21, 0.5)));
+  filter: drop-shadow(0 0 22px var(--tierGlow, rgba(250, 204, 21, 0.55)));
 }
 .ladderIdentity {
   flex: 1;
   min-width: 0;
 }
-.ladderIdentity small {
-  display: block;
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--tier, #facc15);
-  text-shadow: none;
-}
 .ladderIdentity h3 {
-  margin: 2px 0 1px;
+  margin: 0 0 14px;
   font-family: 'Orbitron', sans-serif;
-  font-size: clamp(24px, 2.8vw, 32px);
+  font-size: clamp(32px, 3.8vw, 46px);
   font-weight: 900;
   font-style: normal;
-  line-height: 1.1;
+  line-height: 1.05;
   text-shadow: none;
   color: #ffffff;
-}
-.ladderSub {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  color: #cbd5e1;
-  margin-bottom: 10px;
-  text-shadow: none;
 }
 .ladderProgRow {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 .ladderBar {
   flex: 1;
-  height: 8px;
+  height: 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
-  max-width: 260px;
+  max-width: 360px;
 }
 .ladderBar i {
   display: block;
@@ -5347,68 +5335,69 @@ header { inset: 22px 3.2vw auto; }
 }
 .ladderPts {
   font-family: 'Orbitron', sans-serif;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 800;
   color: #ffffff;
   white-space: nowrap;
 }
 .ladderPct {
   font-family: 'Orbitron', sans-serif;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--tier, #facc15);
   white-space: nowrap;
 }
 .ladderMiniStats {
   display: flex;
-  gap: 10px;
+  gap: 14px;
 }
 .ladderMiniStats > div {
-  min-width: 78px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  min-width: 96px;
+  padding: 14px 18px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(148, 163, 184, 0.24);
   text-align: center;
 }
 .ladderMiniStats small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #94a3b8;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 .ladderMiniStats strong {
   font-family: 'Orbitron', sans-serif;
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 900;
   color: #ffffff;
 }
 .tierStrip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 9px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 .tierNode {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 10px 6px 9px;
-  border-radius: 13px;
+  justify-content: center;
+  padding: 16px 8px 14px;
+  border-radius: 16px;
   text-align: center;
   border: 1px solid rgba(148, 163, 184, 0.18);
   background: #141c30;
-  opacity: 0.55;
+  opacity: 0.5;
   transition: transform 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
 }
 .tierNodeIcon {
-  width: 42px;
-  height: 42px;
+  width: 54px;
+  height: 54px;
   display: grid;
   place-items: center;
-  margin-bottom: 5px;
+  margin-bottom: 8px;
 }
 .tierNode.done {
   opacity: 0.92;
@@ -5416,94 +5405,80 @@ header { inset: 22px 3.2vw auto; }
 }
 .tierNode.cur {
   opacity: 1;
-  transform: translateY(-2px);
-  border: 1.5px solid var(--tier);
+  transform: translateY(-3px);
+  border: 2px solid var(--tier);
   background: #1c2844;
-  box-shadow: 0 0 18px var(--tierGlow, rgba(250, 204, 21, 0.35));
+  box-shadow: 0 0 22px var(--tierGlow, rgba(250, 204, 21, 0.38));
 }
 .tierNode.cur .tierNodeIcon {
-  filter: drop-shadow(0 0 10px var(--tierGlow, rgba(250, 204, 21, 0.5)));
+  filter: drop-shadow(0 0 12px var(--tierGlow, rgba(250, 204, 21, 0.55)));
 }
 .tierNode span {
   display: block;
   font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #f1f5f9;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-}
-.tierNode small {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  color: #94a3b8;
-  margin-top: 1px;
 }
 .promoPanel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  padding: 18px 22px;
-  border-radius: 16px;
+  gap: 24px;
+  padding: 24px 30px;
+  border-radius: 20px;
   background: #151e34;
   border: 1px solid rgba(148, 163, 184, 0.25);
 }
 .promoPanel.ready {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(16, 185, 129, 0.12) 100%);
-  border: 1.5px solid rgba(250, 204, 21, 0.72);
-  box-shadow: 0 0 26px rgba(250, 204, 21, 0.16);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(16, 185, 129, 0.14) 100%);
+  border: 1.5px solid rgba(250, 204, 21, 0.78);
+  box-shadow: 0 0 28px rgba(250, 204, 21, 0.18);
 }
 .promoLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
   flex: 1;
-  min-width: 260px;
-}
-.promoLeft > small {
-  display: block;
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: #fde047;
-  margin-bottom: 6px;
 }
 .promoMatchup {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 10px;
+  gap: 12px;
 }
 .promoMatchup strong {
   font-family: 'Orbitron', sans-serif;
-  font-size: clamp(16px, 1.9vw, 21px);
+  font-size: clamp(20px, 2.2vw, 26px);
   font-weight: 900;
   color: #ffffff;
 }
 .promoArrow {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 900;
   color: #fde047;
 }
 .promoReqs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 .promoReqs span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 11px;
+  padding: 8px 16px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(148, 163, 184, 0.24);
   font-family: 'Rajdhani', sans-serif;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   color: #e2e8f0;
 }
@@ -5511,62 +5486,33 @@ header { inset: 22px 3.2vw auto; }
   color: #ffffff;
 }
 .promoReqs .promoReward {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.5);
   color: #a7f3d0;
 }
 .promoReqs .promoReward b {
   color: #34d399;
 }
-.promoActions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 248px;
-}
-.promoCarBtn {
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(255, 255, 255, 0.07);
-  color: #f8fafc;
-  text-align: left;
-  cursor: pointer;
-}
-.promoCarBtn:hover {
-  border-color: rgba(56, 189, 248, 0.65);
-}
-.promoCarBtn small {
-  display: block;
-  color: #94a3b8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-.promoCarBtn b {
-  display: block;
-  font-size: 15px;
-  color: #38bdf8;
-}
 .promoStartBtn {
   margin: 0 !important;
-  width: 100%;
-  padding: 13px 18px !important;
-  border-radius: 11px !important;
+  min-width: 260px;
+  padding: 16px 28px !important;
+  border-radius: 13px !important;
+  font-size: 16px !important;
   background: linear-gradient(90deg, #facc15, #f59e0b) !important;
   color: #0b1120 !important;
   font-weight: 900 !important;
-  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
 }
 .promoStartBtn:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
 }
-@media (max-width: 720px) {
+@media (max-width: 780px) {
   .tierStrip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .promoActions {
+  .promoStartBtn {
     width: 100%;
   }
 }

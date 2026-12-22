@@ -157,14 +157,12 @@ export function tour(p: Career, hooks: Hooks) {
     body.innerHTML = `
       <div class="ladderHero" style="--tier:${tier.color};--tierGlow:${tier.glow}">
         <div class="ladderBadgeWrap">
-          <div class="ladderEmblem">${tierEmblemSvg(tier.id, 78)}</div>
+          <div class="ladderEmblem">${tierEmblemSvg(tier.id, 108)}</div>
           <div class="ladderIdentity">
-            <small>RANKED SEASON · 22-CAR GRID</small>
             <h3>${tier.name}</h3>
-            <div class="ladderSub">${tier.zhName}</div>
             <div class="ladderProgRow">
               <div class="ladderBar"><i style="width:${pct}%"></i></div>
-              <span class="ladderPts">${rPts} / ${isMax ? 'MAX' : tier.promoPts} PTS</span>
+              <span class="ladderPts">${rPts} / ${isMax ? 'MAX' : tier.promoPts}</span>
               <b class="ladderPct">${pct}%</b>
             </div>
           </div>
@@ -180,36 +178,28 @@ export function tour(p: Career, hooks: Hooks) {
           .map(
             (t, i) => `
           <div class="tierNode ${i < tierIdx ? 'done' : i === tierIdx ? 'cur' : 'lock'}" style="--tier:${t.color};--tierGlow:${t.glow}">
-            <div class="tierNodeIcon">${tierEmblemSvg(t.id, 42)}</div>
+            <div class="tierNodeIcon">${tierEmblemSvg(t.id, 52)}</div>
             <span>${t.name}</span>
-            <small>${t.minPts}+ PTS</small>
           </div>`,
           )
           .join('')}
       </div>
       <div class="promoPanel ${promoReady ? 'ready' : ''}">
         <div class="promoLeft">
-          <small>${isMax ? 'APEX CHAMPION' : promoReady ? '★ PROMOTION TRIAL UNLOCKED' : 'NEXT PROMOTION TRIAL'}</small>
           <div class="promoMatchup">
-            ${tierEmblemSvg(tier.id, 34)}
+            ${tierEmblemSvg(tier.id, 42)}
             <strong>${tier.name}</strong>
-            ${isMax ? '' : `<span class="promoArrow">→</span>${tierEmblemSvg(nextTier.id, 34)}<strong>${nextTier.name}</strong>`}
+            ${isMax ? '' : `<span class="promoArrow">→</span>${tierEmblemSvg(nextTier.id, 42)}<strong>${nextTier.name}</strong>`}
           </div>
           <div class="promoReqs">
-            <span>🏁 22-Car Grid · <b>Top ${tier.reqPos}</b></span>
-            <span>⚡ Speed · <b>≥ ${tier.reqPeak} km/h</b></span>
-            <span class="promoReward">🎁 <b>+${cr(tier.rewardCr)}</b></span>
+            <span>Top <b>${tier.reqPos}</b></span>
+            <span>≥ <b>${tier.reqPeak} km/h</b></span>
+            <span class="promoReward">+<b>${cr(tier.rewardCr)}</b></span>
           </div>
         </div>
-        <div class="promoActions">
-          <button class="promoCarBtn" data-do="garage">
-            <small>RACE CAR · ${tunes[hooks.tune()].name}</small>
-            <b>${selected.name} ›</b>
-          </button>
-          <button class="go promoStartBtn" data-do="rankedLaunch">
-            ${promoReady ? 'START PROMOTION TRIAL →' : 'PLAY RANKED · 22 GRID →'}
-          </button>
-        </div>
+        <button class="go promoStartBtn" data-do="rankedLaunch">
+          ${promoReady ? 'START PROMOTION →' : 'PLAY RANKED →'}
+        </button>
       </div>`
   }
   function shop() {
