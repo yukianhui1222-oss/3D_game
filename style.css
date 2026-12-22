@@ -5152,6 +5152,21 @@ header { inset: 22px 3.2vw auto; }
   color: rgba(255, 255, 255, 0.48);
 }
 
+/* ── Locked Laps / AI Cars visual state when in Ranked Match mode ── */
+#lapControl.isLocked,
+#aiControl.isLocked {
+  opacity: 0.72;
+}
+#lapControl.isLocked button,
+#aiControl.isLocked button {
+  opacity: 0.3;
+  pointer-events: none;
+}
+#lapControl.isLocked strong,
+#aiControl.isLocked strong {
+  color: #fde047;
+}
+
 /* ── Main menu VS AI / Ranked Match 22-grid toggle & live countdown bar ── */
 #queueModeBar {
   display: grid;

@@ -9,6 +9,7 @@ export type RankedTier = {
   promoPts: number
   reqPos: number
   reqPeak: number
+  laps: number
   trialName: string
   trialDesc: string
   rewardCr: number
@@ -26,6 +27,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 50,
     reqPos: 12,
     reqPeak: 220,
+    laps: 3,
     trialName: 'ROOKIE PROMOTION',
     trialDesc: '22-car grid · Finish Top 12 & reach 220 km/h',
     rewardCr: 2000,
@@ -41,6 +43,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 120,
     reqPos: 10,
     reqPeak: 250,
+    laps: 5,
     trialName: 'POINTS PROMOTION',
     trialDesc: '22-car grid · Finish Top 10 & reach 250 km/h',
     rewardCr: 3500,
@@ -56,6 +59,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 210,
     reqPos: 7,
     reqPeak: 270,
+    laps: 7,
     trialName: 'MIDFIELD PROMOTION',
     trialDesc: '22-car grid · Finish Top 7 & reach 270 km/h',
     rewardCr: 5000,
@@ -71,6 +75,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 320,
     reqPos: 5,
     reqPeak: 285,
+    laps: 10,
     trialName: 'FRONT-RUNNER TRIAL',
     trialDesc: '22-car grid · Finish Top 5 & reach 285 km/h',
     rewardCr: 7500,
@@ -86,6 +91,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 460,
     reqPos: 3,
     reqPeak: 300,
+    laps: 13,
     trialName: 'PODIUM TRIAL',
     trialDesc: '22-car grid · Finish Podium (Top 3) & reach 300 km/h',
     rewardCr: 10000,
@@ -101,6 +107,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 650,
     reqPos: 1,
     reqPeak: 315,
+    laps: 16,
     trialName: 'CHAMPION TRIAL',
     trialDesc: '22-car grid · Win P1 & reach 315 km/h',
     rewardCr: 15000,
@@ -116,6 +123,7 @@ export const rankedTiers: RankedTier[] = [
     promoPts: 9999,
     reqPos: 1,
     reqPeak: 325,
+    laps: 20,
     trialName: 'MAX RANK REACHED',
     trialDesc: 'Defend your crown on the 22-car grid!',
     rewardCr: 25000,
@@ -165,6 +173,11 @@ export function saveRankedTier(tier: number): void {
     const safe = Math.max(0, Math.min(rankedTiers.length - 1, Math.floor(tier)))
     localStorage.setItem(tierKey, String(safe))
   } catch {}
+}
+
+export function tierLaps(tierIdx: number): number {
+  const safe = Math.max(0, Math.min(rankedTiers.length - 1, Math.floor(tierIdx)))
+  return Math.min(20, rankedTiers[safe].laps)
 }
 
 export function isPromoReady(tier: number, pts: number): boolean {

@@ -27,6 +27,7 @@ import {
   saveRankedTier,
   isPromoReady,
   checkPromoPass,
+  tierLaps,
 } from './ranked.ts'
 import { styling } from './styling.ts'
 import { circuitResult, CooldownLap, views } from './finish.ts'
@@ -635,6 +636,11 @@ async function init() {
       show('menuMatchBar', false)
       isRankedMatch = isMenuMatchActive
       isMenuMatchActive = false
+      if (isRankedMatch) {
+        const lockedLaps = tierLaps(loadRankedTier())
+        progress.laps = lockedLaps
+        raceControl.setLaps(lockedLaps)
+      }
       onlineDialog.close()
       onlineRace = true
       mode = 0
@@ -2386,15 +2392,35 @@ async function init() {
     }
   }
   const syncQueueModeUi = () => {
-    $('qModeAi').setAttribute('aria-pressed', String(queueMode === 'ai'))
-    $('qModeMatch').setAttribute('aria-pressed', String(queueMode === 'match'))
+    const isMatch = queueMode === 'match'
+    const lockedLaps = tierLaps(loadRankedTier())
+    $('qModeAi').setAttribute('aria-pressed', String(!isMatch))
+    $('qModeMatch').setAttribute('aria-pressed', String(isMatch))
     text('qModeAi', lang === 'zh' ? '人机练习' : 'VS AI')
     text('qModeMatch', lang === 'zh' ? '匹配排位 · 22车' : 'MATCH · 22 GRID')
     text('menuMatchCancel', lang === 'zh' ? '取消' : 'Cancel')
+    // Lock Laps & AI count during Ranked Match (laps determined by tier, max 20; track stays selectable!)
+    $('lapControl').classList.toggle('isLocked', isMatch)
+    $('aiControl').classList.toggle('isLocked', isMatch)
+    if (isMatch) {
+      progress.laps = lockedLaps
+      raceControl.setLaps(lockedLaps)
+      text('lapValue', String(lockedLaps))
+      ;($('lapMinus') as HTMLButtonElement).disabled = true
+      ;($('lapPlus') as HTMLButtonElement).disabled = true
+      text('aiValue', '21')
+      ;($('aiMinus') as HTMLButtonElement).disabled = true
+      ;($('aiPlus') as HTMLButtonElement).disabled = true
+    } else {
+      syncLapConfig()
+      updateAiLabel()
+      ;($('aiMinus') as HTMLButtonElement).disabled = aiCount <= 0
+      ;($('aiPlus') as HTMLButtonElement).disabled = aiCount >= 19
+    }
     if (state === 'menu') {
       text(
         'start',
-        queueMode === 'match'
+        isMatch
           ? (lang === 'zh' ? '开始匹配 →' : 'FIND MATCH →')
           : tr(lang, 'startBtn'),
       )
@@ -2455,6 +2481,9 @@ async function init() {
         show('menuMatchBar', false)
         isRankedMatch = true
         aiCount = 21
+        const lockedLaps = tierLaps(loadRankedTier())
+        progress.laps = lockedLaps
+        raceControl.setLaps(lockedLaps)
         if (mode === 0 && !event) raceControl.requestQualifying(false)
         start(true)
       } else {
@@ -2468,6 +2497,7 @@ async function init() {
       return
     }
     isRankedMatch = false
+    syncLapConfig()
     if (mode === 0 && !event) raceControl.requestQualifying(qualiCheck.checked)
     start(true)
   }

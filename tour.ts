@@ -194,6 +194,7 @@ export function tour(p: Career, hooks: Hooks) {
           <div class="promoReqs">
             <span>Top <b>${tier.reqPos}</b></span>
             <span>≥ <b>${tier.reqPeak} km/h</b></span>
+            <span><b>${tier.laps} Laps</b></span>
             <span class="promoReward">+<b>${cr(tier.rewardCr)}</b></span>
           </div>
         </div>
