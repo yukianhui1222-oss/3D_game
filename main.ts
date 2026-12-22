@@ -4117,7 +4117,7 @@ async function init() {
       sky,
       car,
       -4,
-      preview ? { lights: preview.lights, lens: lenses[fleet[selected].id] } : undefined,
+      preview ? { lights: [0, 0], lens: lenses[fleet[selected].id] } : undefined,
     )
     return true
   }
