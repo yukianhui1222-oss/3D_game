@@ -50,17 +50,21 @@ main#menu {
   transform: translateY(-50%);
   zoom: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space);
   width: var(--w);
   max-height: calc(100dvh - 160px);
+  overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   touch-action: pan-y;
 }
+main#menu::-webkit-scrollbar { display: none }
 main#menu h1 {
-  font-size: min(9vw, 11.8vh, 158px);
+  /* Reserve both ends of the two-line wordmark for its skew. */
+  font-size: min(9vw, 11.8vh, 158px, calc(var(--w) * .28));
   line-height: .93;
-  margin: 0 0 calc(var(--space) * .65) .15em;
+  margin: 0 .2em calc(var(--space) * .65);
   letter-spacing: -.052em;
   transform: skew(-10deg);
   transform-origin: center left;
@@ -203,7 +207,7 @@ footer#help { zoom: 1; inset: auto var(--gutter) 2.6vh; font-size: clamp(14px, 1
 @media (max-width: 850px), (max-height: 650px) {
   body:has(#menu:not([hidden])) { --row: 36px; --space: 7px; --gutter: 3vw }
   main#menu { --w: clamp(275px, 40vw, 325px); max-height: calc(100dvh - 108px) }
-  main#menu h1 { font-size: min(5.4vw, 7vh, 46px); white-space: nowrap }
+  main#menu h1 { font-size: min(5.4vw, 7vh, 46px, calc(var(--w) * .145)); white-space: nowrap }
   main#menu h1 em { display: inline }
   #menu .f1Opts > :not([hidden]) { padding: 0 6px; letter-spacing: 0; font-size: 12px }
   #menu #selectTrack { padding: 5px 3% }
