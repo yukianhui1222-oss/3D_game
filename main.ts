@@ -4099,8 +4099,12 @@ async function init() {
 
         const logoTex = texLoader.load(logoSrc)
         logoTex.colorSpace = THREE.SRGBColorSpace
+        logoTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
+        logoTex.generateMipmaps = false
+        logoTex.minFilter = THREE.LinearFilter
+        logoTex.magFilter = THREE.LinearFilter
         const logoPlane = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.2, 2.2),
+          new THREE.PlaneGeometry(1.92, 1.92),
           new THREE.MeshBasicMaterial({ map: logoTex, transparent: true }),
         )
         logoPlane.position.z = 0.08
