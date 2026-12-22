@@ -35,18 +35,17 @@ const partIcons = [
 ]
 const stockIcon = '<path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5M4 4v4.5h4.5"/>'
 import { circuits, tunes } from './race.ts'
+import {
+  rankedTiers,
+  readRankedNum,
+  loadRankedTier,
+  isPromoReady,
+} from './ranked.ts'
 import { skies } from './weather.ts'
 import { palette, swatches, decals } from './styling.ts'
 import { drawAtlas } from './atlas.ts'
 import { route } from './challenges.ts'
 
-const readRankedStat = (key: string) => {
-  try {
-    return Number(localStorage.getItem('nr.' + key)) || 0
-  } catch {
-    return 0
-  }
-}
 const $ = (id: string) => document.getElementById(id)!
 export const cr = (n: number) => n.toLocaleString('en-US') + ' CR'
 const num = (n: number) => String(n + 1).padStart(2, '0')
@@ -71,6 +70,7 @@ type Hooks = {
   launch: (event: number) => void
   tune: () => number
   click: () => void
+  launchRanked?: () => void
 }
 export function tour(p: Career, hooks: Hooks) {
   const panel = $('tour') as HTMLDialogElement,
@@ -94,9 +94,10 @@ export function tour(p: Career, hooks: Hooks) {
     }
   }
   function status() {
-    const rPts = readRankedStat('f1Points')
+    const rPts = readRankedNum('f1Points')
+    const tier = rankedTiers[loadRankedTier()]
     $('wallet').innerHTML =
-      '<span class="rankedPill">PTS ' + rPts + '</span> <span>★ ' + stars(p) + '/60</span> ' + cr(p.credits)
+      `<span class="rankedPill" style="border-color:${tier.color};color:${tier.color}">${tier.badge} · ${rPts} PTS</span> <span>★ ${stars(p)}/60</span> ${cr(p.credits)}`
     $('tourStatus').textContent = persistent ? message : 'Session only · Browser storage unavailable'
   }
   function open(page = 0, id = p.driver, round = -1) {
@@ -139,66 +140,68 @@ export function tour(p: Career, hooks: Hooks) {
     if (prev) body.querySelector<HTMLElement>('[data-do="' + prev + '"]')?.focus({ preventScroll: true })
   }
   function map() {
-    const chapter = Math.floor(focus / 4),
-      e = events[focus],
-      rec = p.results[focus],
-      why = lock(p, focus)
-    const circuit = circuits.find((c) => c.id === e[2])!,
-      selected = getCar(p.driver)
-    const best =
-      e[1] === 'drift'
-        ? rec.best + ' pts'
-        : e[1] === 'escape'
-          ? rec.best + ' km/h'
-          : hooks.time(rec.best / 100)
-    const entry = hooks.available(selected.id)
+    const tierIdx = loadRankedTier()
+    const tier = rankedTiers[tierIdx]
+    const nextTier = rankedTiers[Math.min(rankedTiers.length - 1, tierIdx + 1)]
+    const rPts = readRankedNum('f1Points')
+    const rMatches = readRankedNum('rankedMatches')
+    const rWins = readRankedNum('rankedWins')
+    const rBest = readRankedNum('rankedBest')
+    const promoReady = isPromoReady(tierIdx, rPts)
+    const isMax = tierIdx >= rankedTiers.length - 1
+    const pct = isMax
+      ? 100
+      : Math.max(0, Math.min(100, ((rPts - tier.minPts) / Math.max(1, tier.promoPts - tier.minPts)) * 100))
+    const selected = getCar(p.driver)
     body.innerHTML = `
-      <div class="headliner"><div><small>F1 2026 &nbsp; / &nbsp; SEASON CHAMPIONSHIP</small><h3>${chapters[chapter]}</h3></div>
-      <div class="chapterScore">${clears(p, chapter)} / 4 cleared${progress(clears(p, chapter), 4)}</div></div>
-      <div class="chapters">${chapters
-        .map(
-          (name, i) => `<button data-do="chapter:${i}" aria-pressed="${i === chapter}">
-        <b>${num(i)}</b> <span>${name}</span> <small>${lock(p, i * 4) ? thresholds[i] + ' ★' : clears(p, i) + '/4'}</small></button>`,
-        )
-        .join('')}</div>
-      <div class="eventGrid"><div class="eventList">${events
-        .map((item, i) =>
-          Math.floor(i / 4) !== chapter
-            ? ''
-            : `
-        <button data-do="event:${i}" aria-pressed="${i === focus}">
-          <b>${num(i)}</b><span>${item[0]}<small>${formats[item[1]]} · ${skies[item[3]][0]}</small></span>
-          <strong>${lock(p, i) ? 'LOCK' : tag(count(p.results[i].mask))}</strong>
-        </button>`,
-        )
-        .join('')}
-        <button class="tourCar" data-do="garage"><span><small>RACE CAR · ${tunes[hooks.tune()].name}</small>${selected.name}</span> Change ›</button>
+      <div class="ladderHero" style="--tier:${tier.color};--tierGlow:${tier.glow}">
+        <div class="ladderBadgeWrap">
+          <div class="ladderBadge">${tier.badge}</div>
+          <div>
+            <small>RANKED SEASON · 22-CAR GRID</small>
+            <h3>${tier.name} <em>${tier.zhName}</em></h3>
+            <div class="ladderPts">${rPts} <span>/ ${isMax ? 'MAX' : tier.promoPts} PTS</span></div>
+          </div>
+        </div>
+        <div class="ladderMiniStats">
+          <div><small>MATCHES</small><strong>${rMatches}</strong></div>
+          <div><small>WINS</small><strong>${rWins}</strong></div>
+          <div><small>BEST</small><strong>${rBest > 0 ? 'P' + rBest : '—'}</strong></div>
+        </div>
+        <div class="ladderBar"><i style="width:${pct}%"></i></div>
       </div>
-      <div class="brief">
-        <div class="venue"><div><small>${formats[e[1]]} &nbsp; / &nbsp; ${skies[e[3]][1]}</small>
-        <strong>${circuit.name}</strong><span>${rec.mask ? 'Best · ' + best : 'First clear · ' + cr(purse(focus))}</span></div>
-        <canvas width="360" height="300"></canvas></div>
-        <div class="tasks">${goals(e)
+      <div class="tierStrip">
+        ${rankedTiers
           .map(
-            ([goal], i) =>
-              `<div class="${rec.mask & (1 << i) ? 'won' : ''}"><b>${rec.mask & (1 << i) ? '★' : '☆'}</b> ${goal} <small>${i ? 'BONUS' : 'GOAL'}</small></div>`,
+            (t, i) => `
+          <div class="tierNode ${i < tierIdx ? 'done' : i === tierIdx ? 'cur' : 'lock'}" style="--tier:${t.color}">
+            <b>${t.badge}</b>
+            <span>${t.name}</span>
+            <small>${t.minPts}+ PTS</small>
+          </div>`,
           )
-          .join('')}</div>
-        <div class="hint">${why || e[9]}</div>
-        <button class="go" data-do="launch" ${why || !entry ? 'disabled' : ''}>${why ? 'Locked' : !entry ? 'Choose another car' : (rec.mask ? 'Replay' : 'Race') + ' &nbsp; / &nbsp; ' + cr(rec.mask ? purse(focus) / 2 : purse(focus)) + ' &nbsp; →'}</button>
-      </div></div>`
-    const canvas = body.querySelector('canvas')!
-    if (e[1] === 'relay' || e[1] === 'traps' || e[1] === 'drift') {
-      canvas.width = 672
-      canvas.height = 624
-      drawAtlas(
-        canvas,
-        { x: 0, z: 0 },
-        0,
-        route.map(() => 0),
-        e[1] === 'relay' ? 0 : undefined,
-      )
-    } else hooks.outline(circuit, canvas)
+          .join('')}
+      </div>
+      <div class="promoPanel ${promoReady ? 'ready' : ''}">
+        <div>
+          <small>${isMax ? 'APEX CHAMPION' : promoReady ? '★ PROMOTION TRIAL UNLOCKED' : 'NEXT PROMOTION TRIAL'}</small>
+          <strong>${isMax ? 'DEFEND THE CROWN' : `${tier.name} → ${nextTier.name}`}</strong>
+          <p>${tier.trialDesc}</p>
+          <div class="promoMeta">
+            <span>REWARD: <b>+${cr(tier.rewardCr)}</b></span>
+            <span>${isMax ? 'MAX TIER' : promoReady ? 'READY TO CHALLENGE' : `NEED ${Math.max(0, tier.promoPts - rPts)} MORE PTS`}</span>
+          </div>
+        </div>
+        <div class="promoActions">
+          <button class="promoCarBtn" data-do="garage">
+            <small>RACE CAR · ${tunes[hooks.tune()].name}</small>
+            <b>${selected.name}</b>
+          </button>
+          <button class="go promoStartBtn" data-do="rankedLaunch">
+            ${promoReady ? `START PROMOTION TRIAL →` : `PLAY RANKED · 22 GRID →`}
+          </button>
+        </div>
+      </div>`
   }
   function shop() {
     const { id } = car,
@@ -272,10 +275,10 @@ export function tour(p: Career, hooks: Hooks) {
   function driver() {
     const cleared = p.results.filter((r) => r.mask).length
     const elite = p.results.filter((r) => r.mask === 7).length
-    const rPts = readRankedStat('f1Points')
-    const rMatches = readRankedStat('rankedMatches')
-    const rWins = readRankedStat('rankedWins')
-    const rBest = readRankedStat('rankedBest')
+    const rPts = readRankedNum('f1Points')
+    const rMatches = readRankedNum('rankedMatches')
+    const rWins = readRankedNum('rankedWins')
+    const rBest = readRankedNum('rankedBest')
     const badges = [
       ['First flag', 'Clear a season round', cleared, 1],
       ['Podium club', 'Finish in the top three', p.podiums, 3],
@@ -327,6 +330,11 @@ export function tour(p: Career, hooks: Hooks) {
       id = car.id
     const kit = p.cars[id]
     switch (action) {
+      case 'rankedLaunch':
+        launching = true
+        panel.close()
+        if (hooks.launchRanked) hooks.launchRanked()
+        return
       case 'chapter':
         focus = n * 4
         break

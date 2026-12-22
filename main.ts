@@ -21,6 +21,13 @@ import {
   type Round,
 } from './career.ts'
 import { cr, loadCareer, tour } from './tour.ts'
+import {
+  rankedTiers,
+  loadRankedTier,
+  saveRankedTier,
+  isPromoReady,
+  checkPromoPass,
+} from './ranked.ts'
 import { styling } from './styling.ts'
 import { circuitResult, CooldownLap, views } from './finish.ts'
 import { celebration } from './celebration.ts'
@@ -539,6 +546,15 @@ async function init() {
     tune: () => tune,
     click: () => {
       if (sound && audio) chime(audio, [660, 880])
+    },
+    launchRanked: () => {
+      document.body.classList.remove('inWorkshop')
+      event = undefined
+      mode = 0
+      queueMode = 'match'
+      try { localStorage.setItem('nr.queueMode', 'match') } catch {}
+      syncQueueModeUi()
+      beginMenuMatch()
     },
   })
   function openHub(page: number, focus = -1) {
@@ -2220,6 +2236,7 @@ async function init() {
       const earnedPts = f1PtsTable[pIdx] ?? 0
       // Only Ranked Match games count toward profile F1 points, matches, wins, and best finish!
       let totalSeasonPts = get('f1Points')
+      let promoBanner = ''
       if (isRankedMatch) {
         totalSeasonPts += earnedPts
         set('f1Points', totalSeasonPts)
@@ -2227,13 +2244,33 @@ async function init() {
         if (pIdx === 0) set('rankedWins', get('rankedWins') + 1)
         const prevBest = get('rankedBest')
         if (prevBest === 0 || pIdx + 1 < prevBest) set('rankedBest', pIdx + 1)
+        const curTier = loadRankedTier()
+        if (checkPromoPass(curTier, totalSeasonPts, pIdx + 1, peak)) {
+          const nextIdx = curTier + 1
+          saveRankedTier(nextIdx)
+          const reward = rankedTiers[curTier].rewardCr
+          profile.credits += reward
+          promoBanner =
+            lang === 'zh'
+              ? `晋级成功 → ${rankedTiers[nextIdx].zhName} (+${cr(reward)})`
+              : `PROMOTED → ${rankedTiers[nextIdx].name} (+${cr(reward)})`
+        } else if (isPromoReady(curTier, totalSeasonPts)) {
+          const t = rankedTiers[curTier]
+          promoBanner =
+            lang === 'zh'
+              ? `晋级赛未达标 · 目标 Top ${t.reqPos} & ${t.reqPeak} km/h`
+              : `PROMO READY · TOP ${t.reqPos} & ${t.reqPeak} KM/H`
+        }
       }
       $('finishMetrics').innerHTML =
         `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
         `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
         (isRankedMatch
           ? `<div class="fmCard gold"><small>${lang === 'zh' ? `排位积分 · 总计 ${totalSeasonPts}` : `RANKED PTS · TOTAL ${totalSeasonPts}`}</small><strong>+${earnedPts}</strong></div>`
-          : `<div class="fmCard"><small>${lang === 'zh' ? '人机练习（不计入排位）' : 'VS AI · UNRANKED'}</small><strong>—</strong></div>`)
+          : `<div class="fmCard"><small>${lang === 'zh' ? '人机练习（不计入排位）' : 'VS AI · UNRANKED'}</small><strong>—</strong></div>`) +
+        (promoBanner
+          ? `<div class="fmCard gold"><small>${lang === 'zh' ? '段位状态' : 'TIER STATUS'}</small><strong>${promoBanner}</strong></div>`
+          : '')
       const cap = 10
       const shown =
         board.length <= cap

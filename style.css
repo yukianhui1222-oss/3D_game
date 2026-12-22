@@ -5261,3 +5261,243 @@ header { inset: 22px 3.2vw auto; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ── Ranked Ladder & Promotion Trial view inside #tour ── */
+.ladderHero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 24px 26px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.85));
+  border: 1px solid var(--tier, #facc15);
+  box-shadow: 0 0 28px var(--tierGlow, rgba(250, 204, 21, 0.25));
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.ladderBadgeWrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ladderBadge {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0b1120;
+  background: var(--tier, #facc15);
+  box-shadow: 0 0 24px var(--tierGlow, rgba(250, 204, 21, 0.45));
+  flex-shrink: 0;
+}
+.ladderBadgeWrap small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--tier, #facc15);
+}
+.ladderBadgeWrap h3 {
+  margin: 2px 0 4px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-style: normal;
+  text-shadow: none;
+  color: #ffffff;
+}
+.ladderBadgeWrap h3 em {
+  font-style: normal;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-left: 8px;
+}
+.ladderPts {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fde047;
+}
+.ladderPts span {
+  font-size: 13px;
+  color: #94a3b8;
+}
+.ladderMiniStats {
+  display: flex;
+  gap: 12px;
+}
+.ladderMiniStats > div {
+  min-width: 72px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  text-align: center;
+}
+.ladderMiniStats small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+}
+.ladderMiniStats strong {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 18px;
+  color: #ffffff;
+}
+.ladderBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.ladderBar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--tier, #facc15), #ffffff);
+  transition: width 0.35s ease;
+}
+.tierStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tierNode {
+  padding: 10px 6px;
+  border-radius: 11px;
+  text-align: center;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.6);
+  opacity: 0.55;
+}
+.tierNode.done {
+  opacity: 0.92;
+  border-color: color-mix(in srgb, var(--tier) 60%, transparent);
+}
+.tierNode.cur {
+  opacity: 1;
+  border-color: var(--tier);
+  background: rgba(30, 41, 59, 0.92);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tier) 38%, transparent);
+}
+.tierNode b {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 13px;
+  color: var(--tier);
+}
+.tierNode span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tierNode small {
+  display: block;
+  font-size: 10px;
+  color: #94a3b8;
+  margin-top: 1px;
+}
+.promoPanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: rgba(20, 28, 46, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+}
+.promoPanel.ready {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(16, 185, 129, 0.14));
+  border: 1px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 28px rgba(250, 204, 21, 0.2);
+}
+.promoPanel small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fde047;
+}
+.promoPanel strong {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 20px;
+  color: #ffffff;
+  margin: 3px 0 4px;
+}
+.promoPanel p {
+  margin: 0 0 8px;
+  color: #cbd5e1;
+  font-size: 15px;
+}
+.promoMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+.promoMeta b {
+  color: #34d399;
+}
+.promoActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 240px;
+}
+.promoCarBtn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+.promoCarBtn small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+.promoCarBtn b {
+  display: block;
+  font-size: 14px;
+  color: #38bdf8;
+}
+.promoStartBtn {
+  margin: 0 !important;
+  width: 100%;
+  background: linear-gradient(90deg, #facc15, #f59e0b) !important;
+  color: #0b1120 !important;
+  font-weight: 900 !important;
+}
+@media (max-width: 720px) {
+  .tierStrip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .promoActions {
+    width: 100%;
+  }
+}
