@@ -4580,6 +4580,7 @@ async function init() {
     idx: number
   } | null = null
   const aerialDur = 2.2
+  const burnoutDur = 2.6
   const flybyDur = 3.2
   let showcaseShots: number[][] = []
   const buildShowcaseShots = () => {
@@ -4598,7 +4599,7 @@ async function init() {
     }
     return groups
   }
-  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + flybyDur + titleHold
+  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + burnoutDur + flybyDur + titleHold
   const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
@@ -4644,6 +4645,7 @@ async function init() {
       const entryB = activeIds.length > 1 ? showcaseList[activeIds[1]] : undefined
       splitShot = null
       const aerialEnd = windowEnd + aerialDur
+      const burnoutEnd = aerialEnd + burnoutDur
       if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
         // Panoramic 11-car aerial pullout FIRST, showcasing the entire 2026 grid lined up
         for (let i = 0; i < showcaseList.length; i++) {
@@ -4680,9 +4682,51 @@ async function init() {
         camera.fov = T.MathUtils.lerp(44, 52, fp)
         camera.lookAt(midX, midY + 0.6, midZ)
         camera.updateProjectionMatrix()
-      } else if (t >= aerialEnd && showcaseList.length > 0) {
+      } else if (t >= aerialEnd && t < burnoutEnd && showcaseList.length > 0) {
+        // Dramatic 11-car simultaneous grid burnout right after the aerial shot!
+        const bp = T.MathUtils.smoothstep(t, aerialEnd, burnoutEnd)
+        const doSmoke = (burnoutSpawn -= dt) <= 0
+        if (doSmoke) burnoutSpawn = 0.045
+        for (let i = 0; i < showcaseList.length; i++) {
+          const item = showcaseList[i]
+          const d0 = i === 0 ? 0 : -10 - (i - 1) * 7.5
+          const s0 = i === 0 ? 0 : (i - 1) % 2 === 0 ? -3.8 : 3.8
+          const p0 = course.point(d0, s0)
+          const h0 = course.yaw(d0)
+          const jitter = Math.sin(t * 46 + i * 2.1) * 0.014
+          item.group.position.set(p0.x, p0.y + Math.abs(jitter) * 0.4, p0.z)
+          pose(item.group, h0 + jitter * 0.3, h0, course.laneGrade(d0, s0))
+          item.group.visible = true
+          if (item.model && 'wheels' in item.model) {
+            const ws = item.model.wheels
+            // Spin rear wheels aggressively for burnout while front brakes hold
+            for (let wi = Math.max(0, ws.length - 2); wi < ws.length; wi++) {
+              ws[wi].rotation.x -= dt * 44
+            }
+          }
+          if (item.model && 'exhaust' in item.model) {
+            for (const jet of item.model.exhaust) jet.visible = (i + Math.floor(t * 18)) % 3 === 0
+          }
+          if (item.model && 'rearLight' in item.model && typeof item.model.rearLight === 'function') {
+            item.model.rearLight(Math.floor(t * 14 + i) % 2 === 0, 1.45)
+          }
+          if (doSmoke) {
+            emitAiSmoke(p0.x, p0.y, p0.z, h0, -0.82)
+            emitAiSmoke(p0.x, p0.y, p0.z, h0, 0.82)
+          }
+        }
+        tickAiSmoke(dt)
+        const camD = T.MathUtils.lerp(7.5, -28, bp)
+        const camP = course.point(camD, T.MathUtils.lerp(7.8, 9.2, bp))
+        const lookP = course.point(T.MathUtils.lerp(-18, -36, bp), 0)
+        camera.position.set(camP.x, camP.y + T.MathUtils.lerp(1.45, 2.2, bp), camP.z)
+        camera.fov = T.MathUtils.lerp(42, 46, bp)
+        camera.lookAt(lookP.x, lookP.y + 0.55, lookP.z)
+        camera.updateProjectionMatrix()
+      } else if (t >= burnoutEnd && showcaseList.length > 0) {
         // Fixed low trackside camera FINALE as all 11 real 2026 F1 cars roar past into the NEON RUSH logo!
-        const ft = t - aerialEnd
+        tickAiSmoke(dt)
+        const ft = t - burnoutEnd
         const camP = course.point(cameraD, 6.2)
         const lookP = course.point(-4, 0)
         camera.position.set(camP.x, camP.y + 0.78, camP.z)
