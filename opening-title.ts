@@ -12,7 +12,7 @@ import alpine from './team-marks/alpine.webp?inline'
 import racingBulls from './team-marks/racingbulls.webp?inline'
 
 // In grid order, independent of which GLBs finished loading before the film.
-const teams = [
+export const teamMarks = [
   ['Mercedes', mercedes, '#27f4d2'],
   ['Red Bull', redBull, '#528bff'],
   ['McLaren', mclaren, '#ff8000'],
@@ -25,6 +25,7 @@ const teams = [
   ['Alpine', alpine, '#ff91c6'],
   ['Racing Bulls', racingBulls, '#617aff'],
 ] as const
+const teams = teamMarks
 
 export function mountOpeningTitle(logo: HTMLElement) {
   const caption = logo.querySelector<HTMLElement>('.filmLogoSub')!

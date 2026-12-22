@@ -1,6 +1,6 @@
 import './style.css'
 import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
-import { mountOpeningTitle } from './opening-title.ts'
+import { mountOpeningTitle, teamMarks } from './opening-title.ts'
 import { cameraD, openingRev, packSound, passSpacing, passSpeed, passStart } from './opening-audio.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
@@ -4049,7 +4049,16 @@ async function init() {
     const amb = new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 1.9)
     grp.add(amb)
 
-    // Place all loaded F1 cars evenly around the circle, noses pointing OUTWARD!
+    // Place all loaded F1 cars evenly around the circle, noses pointing OUTWARD,
+    // with each team's glowing logo pylon mounted on the center podium directly behind it!
+    const texLoader = new THREE.TextureLoader()
+    const findTeamMark = (carName: string) => {
+      const lower = carName.toLowerCase()
+      if (lower.includes('vcarb') || lower.includes('racing bulls'))
+        return teamMarks.find(([t]) => t === 'Racing Bulls')
+      return teamMarks.find(([t]) => lower.includes(t.toLowerCase()))
+    }
+    const logoRadius = 5.55
     const f1Entries = fleet
       .map((spec, idx) => ({ spec, idx, mesh: cars[idx] }))
       .filter((e) => isFormulaId(e.spec.id) && !!e.mesh)
@@ -4065,6 +4074,39 @@ async function init() {
       clone.rotation.set(0, theta + Math.PI, 0)
       grp.add(clone)
       showroomAngles.set(e.spec.id, theta)
+
+      // Matching Team Logo display pylon on the center podium directly behind this car
+      const mark = findTeamMark(e.spec.name)
+      if (mark) {
+        const [, logoSrc, teamHex] = mark
+        const panelGrp = new THREE.Group()
+        panelGrp.position.set(Math.sin(theta) * logoRadius, 2.05, Math.cos(theta) * logoRadius)
+        panelGrp.rotation.y = theta
+
+        const back = new THREE.Mesh(
+          new THREE.BoxGeometry(2.65, 2.65, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.35, metalness: 0.65 }),
+        )
+        panelGrp.add(back)
+
+        const stripeGeo = new THREE.BoxGeometry(2.65, 0.1, 0.18)
+        const stripeMat = new THREE.MeshBasicMaterial({ color: teamHex })
+        const topBar = new THREE.Mesh(stripeGeo, stripeMat)
+        topBar.position.y = 1.36
+        const botBar = new THREE.Mesh(stripeGeo, stripeMat)
+        botBar.position.y = -1.36
+        panelGrp.add(topBar, botBar)
+
+        const logoTex = texLoader.load(logoSrc)
+        logoTex.colorSpace = THREE.SRGBColorSpace
+        const logoPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.2, 2.2),
+          new THREE.MeshBasicMaterial({ map: logoTex, transparent: true }),
+        )
+        logoPlane.position.z = 0.08
+        panelGrp.add(logoPlane)
+        grp.add(panelGrp)
+      }
     })
 
     grp.visible = false
