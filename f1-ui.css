@@ -1041,63 +1041,22 @@ dialog button:focus-visible,
   backdrop-filter: blur(12px);
 }
 
-/* Pause Menu & Race Results (#overlay) — beats .results #overlay.hasBoard section in style.css */
+/* Pause Menu & Race Results (#overlay) — exact transform scaling so it never clips or scrolls */
 .results #overlay.hasBoard > section,
 #overlay.hasBoard > section {
-  zoom: var(--results-scale, 1) !important;
+  zoom: 1 !important;
+  transform: scale(var(--results-scale, 1)) !important;
+  transform-origin: left center !important;
   height: auto !important;
-  max-height: calc(100dvh / var(--results-scale, 1)) !important;
-  padding: 20px 28px !important;
+  max-height: none !important;
+  padding: 16px 28px !important;
   box-sizing: border-box !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
+  overflow: visible !important;
   align-content: center !important;
-  scrollbar-width: none !important;
-}
-#overlay.hasBoard > section::-webkit-scrollbar {
-  display: none !important;
 }
 #overlay.hasBoard #finishBoard {
   max-height: none !important;
   overflow: visible !important;
-}
-@media (min-height: 800px) {
-  .results #overlay.hasBoard > section,
-  #overlay.hasBoard > section {
-    max-height: none !important;
-    overflow-y: visible !important;
-    padding: 14px 26px !important;
-  }
-  #overlay.hasBoard #finishRows > div,
-  #overlay.hasBoard #finishBoard .fbHead {
-    padding-block: 5px !important;
-  }
-}
-@media (max-height: 799px) {
-  .results #overlay.hasBoard > section,
-  #overlay.hasBoard > section {
-    max-height: none !important;
-    overflow-y: visible !important;
-    padding: 10px 22px !important;
-    gap: 6px !important;
-  }
-  #overlay.hasBoard #finishRows > div,
-  #overlay.hasBoard #finishBoard .fbHead {
-    padding-block: 4px !important;
-  }
-}
-@media (max-height: 479px) {
-  #overlay.hasBoard > section {
-    align-content: flex-start !important;
-    padding-top: 12px !important;
-    padding-bottom: 12px !important;
-  }
-  #overlay.hasBoard #finishBoard {
-    max-height: 36dvh !important;
-    overflow-y: auto !important;
-    scrollbar-width: thin !important;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent !important;
-  }
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar,
 #tour.workshop .srList::-webkit-scrollbar {

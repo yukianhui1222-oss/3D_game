@@ -4159,32 +4159,17 @@ async function init() {
     lastResizeH = 0,
     lastResizeDpr = 0
   function fitFinishOverlay() {
-    if (innerHeight >= 960) return
     const ov = $('overlay')
     if (!ov.classList.contains('hasBoard') || ov.hidden) return
     const sec = ov.querySelector(':scope > section') as HTMLElement | null
     if (!sec) return
-    const measureSpan = () => {
-      void sec.offsetHeight
-      const kids = Array.from(sec.children).filter(
-        (el): el is HTMLElement => el instanceof HTMLElement && !el.hidden && el.offsetHeight > 0,
-      )
-      if (!kids.length) return 0
-      const top = Math.min(...kids.map((el) => el.getBoundingClientRect().top))
-      const bot = Math.max(...kids.map((el) => el.getBoundingClientRect().bottom))
-      return bot - top + 24
-    }
     document.documentElement.style.setProperty('--results-scale', '1')
-    const natH = measureSpan()
-    if (!natH) return
-    const target = innerHeight * 0.92
-    let s = clamp(target / natH, 0.5, 1.15)
-    document.documentElement.style.setProperty('--results-scale', s.toFixed(3))
-    const actualH = measureSpan()
-    if (actualH > target) {
-      s = clamp(s * (target / actualH), 0.48, 1.15)
-      document.documentElement.style.setProperty('--results-scale', s.toFixed(3))
-    }
+    void sec.offsetHeight
+    const natH = sec.offsetHeight
+    const natW = sec.offsetWidth
+    if (!natH || !natW) return
+    const fit = Math.min((innerHeight * 0.92) / natH, (innerWidth * 0.92) / natW)
+    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.5, 1.28).toFixed(3))
   }
   function resize() {
     const w = innerWidth,
