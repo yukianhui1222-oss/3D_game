@@ -3619,7 +3619,8 @@ async function init() {
     if ('rearLight' in hero && typeof hero.rearLight === 'function') {
       hero.rearLight(wantStrobe && (brake || strobeOn), brake ? 1.45 : lowVis ? 1.15 : 0.85)
     }
-    for (const e of hero.exhaust) e.visible = boost
+    const f1Car = isFormulaId(fleet[selected].id)
+    for (const e of hero.exhaust) e.visible = boost && !f1Car
     hero.wheels.forEach((wheel, i) => {
       const radius = fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37
       wheel.rotation.x -= (along * fixed * (i < 2 ? 1 : 1 + handling.wheelspin)) / radius

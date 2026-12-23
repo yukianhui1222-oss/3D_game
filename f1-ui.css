@@ -962,23 +962,26 @@ dialog button:focus-visible,
 }
 #f1Tower {
   border-radius: 8px !important;
-  border: 1px solid var(--f1-line) !important;
-  background: rgba(7, 9, 14, 0.56) !important;
-  backdrop-filter: blur(10px);
+  border: none !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.88);
 }
 #f1Tower .twHead {
-  border-bottom: 1px solid var(--f1-line) !important;
-  color: var(--f1-muted) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: rgba(235, 240, 250, 0.82) !important;
   letter-spacing: 0.14em;
 }
 
 /* Top-right Lap / Sector / Strategy Card */
 #f1Hud {
   border-radius: 8px !important;
-  border: 1px solid var(--f1-line) !important;
-  border-left: 3px solid var(--f1-red) !important;
-  background: rgba(7, 9, 14, 0.68) !important;
-  backdrop-filter: blur(10px);
+  border: none !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.88);
 }
 #f1PitBar button {
   border-radius: 6px !important;
