@@ -1901,6 +1901,10 @@ async function init() {
     sky.reset(weather)
     line.hide()
     fx.clear()
+    for (const puff of burnoutPuffs) {
+      puff.sp.visible = false
+      puff.life = 0
+    }
     keys.clear()
     document.body.classList.remove('play', 'f1Mode')
     show('f1Dash', false)
