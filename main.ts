@@ -2515,6 +2515,7 @@ async function init() {
           return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span><span class="fbPts${pts ? ' scored' : ''}">${pts ? '+' + pts : '—'}</span></div>`
         })
         .join('')
+      requestAnimationFrame(fitFinishOverlay)
     }
     text('again', end && onlineRace ? (lang === 'zh' ? '返回主页' : 'HOME') : end ? (lang === 'zh' ? '再来一局' : 'RACE AGAIN') : lang === 'zh' ? '继续比赛' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
@@ -4157,6 +4158,17 @@ async function init() {
   let lastResizeW = 0,
     lastResizeH = 0,
     lastResizeDpr = 0
+  function fitFinishOverlay() {
+    const ov = $('overlay')
+    if (!ov.classList.contains('hasBoard') || ov.hidden) return
+    const sec = ov.querySelector(':scope > section') as HTMLElement | null
+    if (!sec) return
+    document.documentElement.style.setProperty('--results-scale', '1')
+    const natH = sec.scrollHeight
+    const natW = sec.scrollWidth
+    const fit = Math.min((innerHeight * 0.95) / Math.max(natH, 1), (innerWidth * 0.96) / Math.max(natW, 1))
+    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.52, 1.25).toFixed(3))
+  }
   function resize() {
     const w = innerWidth,
       h = innerHeight,
@@ -4166,6 +4178,7 @@ async function init() {
     const resultsScale = clamp(Math.min(w / 1400, h / 810), 0.62, 1.25)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
+    fitFinishOverlay()
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     if (w !== lastResizeW || h !== lastResizeH || dpr !== lastResizeDpr) {

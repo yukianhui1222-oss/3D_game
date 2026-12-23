@@ -1061,7 +1061,7 @@ dialog button:focus-visible,
   max-height: none !important;
   overflow: visible !important;
 }
-@media (min-height: 621px) {
+@media (min-height: 480px) {
   .results #overlay.hasBoard > section,
   #overlay.hasBoard > section {
     max-height: none !important;
@@ -1074,7 +1074,7 @@ dialog button:focus-visible,
     padding-block: 4px !important;
   }
 }
-@media (max-height: 620px) {
+@media (max-height: 479px) {
   #overlay.hasBoard > section {
     align-content: flex-start !important;
     padding-top: 12px !important;
