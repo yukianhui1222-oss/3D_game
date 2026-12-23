@@ -1197,19 +1197,15 @@ header,
 #hud #speed,
 #hud #map,
 #hud #rearMirror,
-#hud #fiaBanner,
-#picker,
-#profileDialog,
-#onlineDialog,
-#rankedDialog {
+#hud #fiaBanner {
   zoom: var(--ui-scale, 1) !important;
 }
 #picker,
 #profileDialog,
 #onlineDialog,
 #rankedDialog {
-  max-width: calc((100vw - 24px) / var(--ui-scale, 1)) !important;
-  max-height: calc((100dvh - 24px) / var(--ui-scale, 1)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
 }
 #menu {
   zoom: var(--ui-scale, 1) !important;
