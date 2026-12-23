@@ -132,13 +132,28 @@ let audio: AudioContext | undefined,
   music: ReturnType<typeof playMusic> | undefined,
   sound = get('muted') !== 1
 let menuBgmState: 'menu' | 'race' = 'menu'
-const menuBgm = new Audio('./menu-bgm.mp3')
-menuBgm.loop = true
+const menuTracks = ['./menu-bgm.mp3', './menu-bgm-2.mp3']
+let menuTrackIdx = Math.random() < 0.5 ? 0 : 1
+const menuBgm = new Audio(menuTracks[menuTrackIdx])
+menuBgm.loop = false
 menuBgm.volume = 0.45
 menuBgm.preload = 'auto'
 let menuBgmAvailable = true
 let menuBgmArmed = false
+menuBgm.onended = () => {
+  menuTrackIdx = (menuTrackIdx + 1) % menuTracks.length
+  menuBgm.src = menuTracks[menuTrackIdx]
+  menuBgm.currentTime = 0
+  syncMenuBgm()
+}
 menuBgm.onerror = () => {
+  if (menuTrackIdx !== 0) {
+    menuTrackIdx = 0
+    menuBgm.src = menuTracks[0]
+    menuBgm.loop = true
+    syncMenuBgm()
+    return
+  }
   menuBgmAvailable = false
 }
 
