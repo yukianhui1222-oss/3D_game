@@ -1061,9 +1061,19 @@ dialog button:focus-visible,
   max-height: none !important;
   overflow: visible !important;
 }
+@media (min-height: 821px) {
+  .results #overlay.hasBoard > section,
+  #overlay.hasBoard > section {
+    max-height: none !important;
+    overflow-y: visible !important;
+    padding: 16px 28px !important;
+  }
+}
 @media (max-height: 820px) {
   #overlay.hasBoard > section {
     align-content: flex-start !important;
+    padding-top: 14px !important;
+    padding-bottom: 14px !important;
   }
   #overlay.hasBoard #finishBoard {
     max-height: 36dvh !important;
@@ -1090,14 +1100,6 @@ dialog button:focus-visible,
   background: rgba(225, 6, 0, 0.65);
 }
 @media (max-height: 820px) {
-  #overlay.hasBoard h2#title {
-    font-size: clamp(32px, 5.2vh, 48px) !important;
-    line-height: 0.95 !important;
-    margin: 0 !important;
-  }
-  #overlay.hasBoard #totalTime {
-    font-size: clamp(22px, 3.2vh, 30px) !important;
-  }
   #overlay.hasBoard #finishMetrics {
     gap: 6px !important;
   }

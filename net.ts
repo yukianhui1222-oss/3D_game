@@ -107,6 +107,7 @@ export function createNet(hooks: NetHooks) {
   type PitSnapshot=Traffic & Pick<PitRun,'stage'|'remaining'|'serviceTime'|'requested'|'compound'>
   const traffic = new Map<string,PitSnapshot>()
   let grid: (PitSnapshot & {yawKick:number;finish:number})[] = []
+  let gridAt = 0
   let resumeKey = '', reconnectAt = 0
   let result: {total:number; added:number; place:number} | null = null
   function expire() {
@@ -159,7 +160,10 @@ export function createNet(hooks: NetHooks) {
         return
       }
       if (msg.type === 'expired') return expire()
-      if (msg.type === 'grid') grid = msg.cars
+      if (msg.type === 'grid') {
+        grid = msg.cars
+        gridAt = performance.now()
+      }
       if (msg.type === 'pitSync') {
         if (msg.id === selfId) hooks.onPit(msg.pit,msg.correction)
         else traffic.set(msg.id,{...msg.traffic,...msg.pit})
@@ -259,6 +263,7 @@ export function createNet(hooks: NetHooks) {
 
   function stepRemotes(dt: number) {
     const k = 1 - Math.exp(-dt * 14)
+    const now = performance.now()
     for (const r of remotes.values()) {
       r.x += (r.tx - r.x) * k
       r.y += (r.ty - r.y) * k
@@ -268,6 +273,11 @@ export function createNet(hooks: NetHooks) {
       r.speed += (r.tspeed - r.speed) * k
       r.steer += (r.tsteer - r.steer) * k
       r.d += (r.td - r.d) * k
+    }
+    if (grid.length && now - gridAt < 350) {
+      for (const frame of grid) {
+        if (!frame.finish && !frame.held) frame.d += frame.pace * dt
+      }
     }
   }
 

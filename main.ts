@@ -654,11 +654,18 @@ async function init() {
     }
   })()
   const driverName = () => {
-    const v = playerNameInput.value.trim().slice(0, 16) || 'Driver'
+    if (currentUser && cloudName) return cloudName.slice(0, 16)
+    const raw = playerNameInput.value.trim().slice(0, 16)
+    const v = raw && !/^Driver(\s*\d*)?$/i.test(raw) ? raw : ''
     try {
-      localStorage.setItem('neon.driverName', v)
+      if (v) localStorage.setItem('neon.driverName', v)
     } catch {}
     return v
+  }
+  const onlinePlayerLabel = (rp: RoomPlayer | undefined, fallbackSlot: number) => {
+    const raw = rp?.name?.trim() || ''
+    if (!raw || /^Driver(\s*\d*)?$/i.test(raw)) return `Player ${(rp?.slot ?? fallbackSlot) + 1}`
+    return raw.slice(0, 12)
   }
   function renderRoom(room: RoomState | null, selfId: string) {
     show('onlineEntry', !room)
@@ -2267,7 +2274,11 @@ async function init() {
         // Safety/escort cars (i >= 4) are completely disabled in F1 Grand Prix mode (mode === 0).
         model.group.visible = mode === 0 ? i < 4 && i < wantAI : mode === 2 && i >= 4
         b.setEnabled(mode === 2 && i >= 4)
-        if (mode === 0 && i < 4 && i < wantAI && !hasQualiGrid) {
+        if (mode === 0 && onlineRace && i < 4 && i < wantAI) {
+          const slot = onlinePlayers.length + i
+          bot.d = -8 - 6 * slot
+          bot.side = slot % 2 ? -3.8 : 3.8
+        } else if (mode === 0 && i < 4 && i < wantAI && !hasQualiGrid) {
           const relSlot = playerGridPos - (aiSlots[i] ?? i + 1)
           bot.d = relSlot * 8
           bot.side = gridSideFor(relSlot)
@@ -2295,9 +2306,10 @@ async function init() {
         eb.model.group.visible = false
         if (!active) return
         const vis = isF1Grid ? eb.model : extraSportModels[k]
+        const slot = onlinePlayers.length + k + 4
         const relSlot = hasQualiGrid ? k + 5 : playerGridPos - (aiSlots[k + 4] ?? k + 5)
-        eb.d = relSlot * 8
-        eb.side = gridSideFor(relSlot)
+        eb.d = onlineRace ? -8 - 6 * slot : relSlot * 8
+        eb.side = onlineRace ? (slot % 2 ? -3.8 : 3.8) : gridSideFor(relSlot)
         eb.pace = 0
         eb.finish = 0
         eb.sideVel = 0
@@ -2358,7 +2370,7 @@ async function init() {
       results.push('Traps  ' + traps().filter(Boolean).length + '/' + (event?.[4] ?? route.length))
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
     text('detail', [msg, results.join('  ·  ')].filter(Boolean).join('\n'))
-    const showBoard = end && mode === 0 && !onlineRace && !raceControl.pits.dsq
+    const showBoard = end && mode === 0 && !raceControl.pits.dsq
     $('overlay').classList.toggle('hasBoard', showBoard)
     show('finishTeam', showBoard)
     show('finishMetrics', showBoard)
@@ -2375,32 +2387,72 @@ async function init() {
         return `${m}:${sec}`
       }
       const f1PtsTable = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
+      const selfOnline = onlineRace ? onlinePlayers.find((p) => p.id === net.selfId()) : undefined
       const pTagRaw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
-      const pCode = pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
+      const pCode = onlineRace
+        ? onlinePlayerLabel(selfOnline, selfOnline?.slot ?? 0)
+        : pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
       const pTyre = fSnap.compound === 'soft' ? 'S' : fSnap.compound === 'wet' ? 'W' : 'M'
-      const board: { code: string; color: string; d: number; tyre: string; you: boolean }[] = [
-        { code: pCode, color: pMeta.color, d: progress.distance, tyre: pTyre, you: true },
+      const board: { code: string; color: string; d: number; tyre: string; you: boolean; finishTime?: number }[] = [
+        { code: pCode, color: pMeta.color, d: progress.distance, tyre: pTyre, you: true, finishTime: onlineRace ? (net.result?.total || undefined) : undefined },
       ]
-      for (let i = 0; i < Math.min(4, aiCount); i++) {
-        board.push({
-          code: rivalMeta[i].code,
-          color: rivalMeta[i].color,
-          d: bots[i].d,
-          tyre: aiTyre(i),
-          you: false,
-        })
-      }
-      extraBots.forEach((eb, k) => {
-        if (eb.active)
+      if (onlineRace) {
+        for (const rp of onlinePlayers) {
+          if (rp.id === net.selfId()) continue
+          const carName = fleet.find((c) => c.id === rp.carId)?.name ?? ''
+          const meta = f1TeamMeta[carName] ?? { color: '#33f5ff', drivers: ['P'] }
+          const snapP = net.traffic.get(rp.id)
+          const rTyre = snapP?.compound === 'soft' ? 'S' : snapP?.compound === 'wet' ? 'W' : 'M'
+          const rD = rp.finish ? course.length * lapCount : (remoteModels.get(rp.id)?.d ?? 0)
           board.push({
-            code: rivalMeta[4 + k].code,
-            color: rivalMeta[4 + k].color,
-            d: eb.d,
-            tyre: aiTyre(4+k),
+            code: onlinePlayerLabel(rp, rp.slot),
+            color: meta.color,
+            d: rD,
+            tyre: rTyre,
+            you: false,
+            finishTime: rp.finish || undefined,
+          })
+        }
+        for (let i = 0; i < aiCount; i++) {
+          const gridCar = net.grid[i]
+          const meta = rivalMeta[i % rivalMeta.length]
+          const aiT = gridCar?.compound === 'soft' ? 'S' : gridCar?.compound === 'wet' ? 'W' : 'M'
+          board.push({
+            code: meta.code,
+            color: meta.color,
+            d: gridCar?.d ?? pitCars[i]?.d ?? 0,
+            tyre: aiT,
+            you: false,
+            finishTime: gridCar?.finish || undefined,
+          })
+        }
+      } else {
+        for (let i = 0; i < Math.min(4, aiCount); i++) {
+          board.push({
+            code: rivalMeta[i].code,
+            color: rivalMeta[i].color,
+            d: bots[i].d,
+            tyre: aiTyre(i),
             you: false,
           })
+        }
+        extraBots.forEach((eb, k) => {
+          if (eb.active)
+            board.push({
+              code: rivalMeta[4 + k].code,
+              color: rivalMeta[4 + k].color,
+              d: eb.d,
+              tyre: aiTyre(4+k),
+              you: false,
+            })
+        })
+      }
+      board.sort((a, b) => {
+        if (a.finishTime && b.finishTime) return a.finishTime - b.finishTime
+        if (a.finishTime) return -1
+        if (b.finishTime) return 1
+        return b.d - a.d
       })
-      board.sort((a, b) => b.d - a.d)
       // The classified result includes time penalties and the whole grid.
       const playerRow = board.findIndex(row => row.you)
       if (place > 0 && place !== playerRow + 1) board.splice(place - 1, 0, ...board.splice(playerRow, 1))
@@ -2820,11 +2872,15 @@ async function init() {
     net.grid.forEach((frame,i)=>{
       const car = pitCars[i]
       if (!car || i>=aiCount) return
-      const blend = 1-Math.exp(-dt*22)
-      car.d += (frame.d-car.d)*blend
-      car.side += (frame.side-car.side)*blend
-      car.pace = frame.pace
-      car.yawKick = frame.yawKick
+      const kPace = 1 - Math.exp(-dt * 14)
+      const kPos = 1 - Math.exp(-dt * 8)
+      car.pace += (frame.pace - car.pace) * kPace
+      car.d += car.pace * dt
+      const errD = frame.d - car.d
+      if (Math.abs(errD) > 28) car.d = frame.d
+      else car.d += errD * kPos
+      car.side += (frame.side - car.side) * kPos
+      car.yawKick += (frame.yawKick - car.yawKick) * kPace
       car.finish = frame.finish
       const model = car.model
       model.group.position.copy(course.point(car.d,car.side))
@@ -3704,7 +3760,7 @@ async function init() {
     const isF1Dash = isFormulaId(fleet[selected].id) && mode === 0
     document.body.classList.toggle('f1Mode', isF1Dash)
     show('f1Dash', isF1Dash)
-    const showTower = mode === 0 && !onlineRace && !raceControl.qualifying && aiCount > 0
+    const showTower = mode === 0 && !raceControl.qualifying && (onlineRace ? onlinePlayers.length + aiCount > 1 : aiCount > 0)
     show('f1Tower', showTower)
     let towerMaxRows = 12
     if (showTower) {
@@ -3725,8 +3781,11 @@ async function init() {
       towerAt = elapsed + 0.12
       const playerName = fleet[selected].name
       const playerMeta = f1TeamMeta[playerName] ?? { color: '#33f5ff', drivers: ['YOU'] }
+      const selfOnline = onlineRace ? onlinePlayers.find((p) => p.id === net.selfId()) : undefined
       const rawTag = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
-      const playerCode = rawTag && rawTag !== 'DRI' ? rawTag : 'YOU'
+      const playerCode = onlineRace
+        ? onlinePlayerLabel(selfOnline, selfOnline?.slot ?? 0)
+        : rawTag && rawTag !== 'DRI' ? rawTag : 'YOU'
       const playerCompound =
         snap.compound === 'soft' ? 'S' : snap.compound === 'wet' ? 'W' : 'M'
       const rows: { code: string; color: string; d: number; you: boolean; tyre: string; fl: boolean }[] = [
@@ -3739,27 +3798,59 @@ async function init() {
           fl: !!snap.bestLap,
         },
       ]
-      for (let i = 0; i < Math.min(4, aiCount); i++) {
-        rows.push({
-          code: rivalMeta[i].code,
-          color: rivalMeta[i].color,
-          d: bots[i].d,
-          you: false,
-          tyre: aiTyre(i),
-          fl: false,
-        })
-      }
-      extraBots.forEach((eb, k) => {
-        if (eb.active)
+      if (onlineRace) {
+        for (const rp of onlinePlayers) {
+          if (rp.id === net.selfId()) continue
+          const carName = fleet.find((c) => c.id === rp.carId)?.name ?? ''
+          const meta = f1TeamMeta[carName] ?? { color: '#33f5ff', drivers: ['P'] }
+          const snapP = net.traffic.get(rp.id)
+          const rTyre = snapP?.compound === 'soft' ? 'S' : snapP?.compound === 'wet' ? 'W' : 'M'
+          const rD = rp.finish ? course.length * lapCount : (remoteModels.get(rp.id)?.d ?? 0)
           rows.push({
-            code: rivalMeta[4 + k].code,
-            color: rivalMeta[4 + k].color,
-            d: eb.d,
+            code: onlinePlayerLabel(rp, rp.slot),
+            color: meta.color,
+            d: rD,
             you: false,
-            tyre: aiTyre(4+k),
+            tyre: rTyre,
             fl: false,
           })
-      })
+        }
+        for (let i = 0; i < aiCount; i++) {
+          const gridCar = net.grid[i]
+          const meta = rivalMeta[i % rivalMeta.length]
+          const aiT = gridCar?.compound === 'soft' ? 'S' : gridCar?.compound === 'wet' ? 'W' : 'M'
+          rows.push({
+            code: meta.code,
+            color: meta.color,
+            d: gridCar?.d ?? pitCars[i]?.d ?? 0,
+            you: false,
+            tyre: aiT,
+            fl: false,
+          })
+        }
+      } else {
+        for (let i = 0; i < Math.min(4, aiCount); i++) {
+          rows.push({
+            code: rivalMeta[i].code,
+            color: rivalMeta[i].color,
+            d: bots[i].d,
+            you: false,
+            tyre: aiTyre(i),
+            fl: false,
+          })
+        }
+        extraBots.forEach((eb, k) => {
+          if (eb.active)
+            rows.push({
+              code: rivalMeta[4 + k].code,
+              color: rivalMeta[4 + k].color,
+              d: eb.d,
+              you: false,
+              tyre: aiTyre(4+k),
+              fl: false,
+            })
+        })
+      }
       rows.sort((a, b) => b.d - a.d)
       if (!rows.some((r) => r.fl) && rows[0] && progress.lap >= 2) rows[0].fl = true
       const leaderD = rows[0]?.d ?? 0
@@ -4072,7 +4163,7 @@ async function init() {
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across small laptops, 1080p, 1440p & ultrawide
     const uiScale = clamp(Math.min(w / 1600, h / 900), 0.62, 1.38)
-    const resultsScale = clamp(Math.min(w / 1420, h / 820), 0.58, 1.45)
+    const resultsScale = clamp(Math.min(w / 1440, h / 880), 0.76, 1.22)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     camera.aspect = w / h

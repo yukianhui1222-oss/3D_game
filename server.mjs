@@ -259,11 +259,13 @@ wss.on('connection', (ws) => {
       const used = new Set(room.players.map((p) => p.slot))
       let slot = 0
       while (used.has(slot)) slot++
+      const rawName = String(msg.name || '').trim()
+      const safeName = !rawName || /^Driver(\s*\d*)?$/i.test(rawName) ? `Player ${slot + 1}` : rawName
       const player = {
         id: ws.playerId,
         ws,
         slot,
-        name: String(msg.name || `Driver ${slot + 1}`).slice(0, 16),
+        name: safeName.slice(0, 16),
         carId: Number(msg.carId) || 6,
         paint: Number(msg.paint) || 0,
         ready: true,
@@ -295,11 +297,13 @@ wss.on('connection', (ws) => {
     if (msg.type === 'create') {
       removePlayer(ws)
       const code = makeCode()
+      const rawName = String(msg.name || '').trim()
+      const safeName = !rawName || /^Driver(\s*\d*)?$/i.test(rawName) ? 'Player 1' : rawName
       const player = {
         id: ws.playerId,
         ws,
         slot: 0,
-        name: String(msg.name || 'Driver 1').slice(0, 16),
+        name: safeName.slice(0, 16),
         carId: Number(msg.carId) || 2,
         paint: Number(msg.paint) || 0,
         ready: true,
@@ -333,12 +337,15 @@ wss.on('connection', (ws) => {
       removePlayer(ws)
       const used = new Set(room.players.map((p) => p.slot))
       let slot = 0
+      while (used.has(slot)) slot++
 
+      const rawName = String(msg.name || '').trim()
+      const safeName = !rawName || /^Driver(\s*\d*)?$/i.test(rawName) ? `Player ${slot + 1}` : rawName
       const player = {
         id: ws.playerId,
         ws,
         slot,
-        name: String(msg.name || `Driver ${slot + 1}`).slice(0, 16),
+        name: safeName.slice(0, 16),
         carId: Number(msg.carId) || 2,
         paint: Number(msg.paint) || 0,
         ready: false,

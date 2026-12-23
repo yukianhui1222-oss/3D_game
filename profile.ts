@@ -34,10 +34,17 @@ export async function signIn(email: string, password: string) {
 }
 
 export async function signUp(email: string, password: string, username: string) {
+  const emailRedirectTo =
+    typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
+      ? location.origin + location.pathname
+      : undefined
   return supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: {
+      data: { username },
+      ...(emailRedirectTo ? { emailRedirectTo } : {}),
+    },
   })
 }
 
