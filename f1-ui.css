@@ -1036,6 +1036,65 @@ dialog button:focus-visible,
 }
 
 /* Pause Menu & Race Results (#overlay) */
+#overlay.hasBoard > section {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  padding: clamp(14px, 2.2vh, 28px) clamp(18px, 2.4vw, 32px) !important;
+  box-sizing: border-box !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  gap: clamp(6px, 1vh, 12px) !important;
+}
+#overlay.hasBoard #tag,
+#overlay.hasBoard #chequered,
+#overlay.hasBoard h2#title,
+#overlay.hasBoard #finishTime,
+#overlay.hasBoard #finishTeam,
+#overlay.hasBoard #finishMetrics,
+#overlay.hasBoard #again,
+#overlay.hasBoard #reset,
+#overlay.hasBoard #home,
+#overlay.hasBoard #backTour {
+  flex-shrink: 0;
+}
+#overlay.hasBoard #finishBoard {
+  flex: 1 1 auto !important;
+  min-height: 140px !important;
+  overflow-y: auto !important;
+}
+@media (max-height: 820px) {
+  #overlay.hasBoard h2#title {
+    font-size: clamp(32px, 5.2vh, 48px) !important;
+    line-height: 0.95 !important;
+    margin: 0 !important;
+  }
+  #overlay.hasBoard #totalTime {
+    font-size: clamp(22px, 3.2vh, 30px) !important;
+  }
+  #overlay.hasBoard #finishMetrics {
+    gap: 6px !important;
+  }
+  #overlay.hasBoard .fmCard {
+    padding: 6px 10px !important;
+  }
+  #overlay.hasBoard .fmCard strong {
+    font-size: clamp(14px, 2vh, 18px) !important;
+  }
+  #overlay.hasBoard #finishRows > div,
+  #overlay.hasBoard #finishBoard .fbHead {
+    padding-block: clamp(3px, 0.55vh, 7px) !important;
+    font-size: clamp(12px, 1.65vh, 14px) !important;
+  }
+  #overlay.hasBoard #again,
+  #overlay.hasBoard #reset,
+  #overlay.hasBoard #home {
+    min-height: 38px !important;
+    height: 38px !important;
+    padding-block: 0 !important;
+  }
+}
 #overlay > section {
   border-radius: var(--f1-radius-lg) !important;
   border: 1px solid var(--f1-line-strong) !important;
