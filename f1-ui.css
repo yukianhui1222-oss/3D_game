@@ -622,6 +622,35 @@ dialog button:focus-visible,
   border-color: var(--f1-red) !important;
   background: var(--f1-red-soft) !important;
 }
+#picker[open] #tracks button small {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+}
+#picker[open] #tracks button b {
+  font-size: 13.5px !important;
+  line-height: 1.25 !important;
+}
+@media (max-width: 1500px) {
+  #picker[open] #tracks {
+    grid-template-columns: 1fr !important;
+  }
+  #picker[open] #tracks button,
+  #picker[open] #tracks button:first-child {
+    min-height: 62px !important;
+    padding: 10px 14px !important;
+    gap: 14px !important;
+  }
+  #picker[open] #tracks button b {
+    font-size: 15px !important;
+  }
+  #picker[open] #tracks button small {
+    font-size: 12px !important;
+  }
+}
 
 /* Settings (#controls) */
 #controls .driveOptions label {
