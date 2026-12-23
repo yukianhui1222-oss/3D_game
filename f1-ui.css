@@ -1049,11 +1049,15 @@ dialog button:focus-visible,
     transform: none !important;
     height: auto !important;
     max-height: none !important;
-    overflow-y: visible !important;
+    overflow: visible !important;
+    scrollbar-width: none !important;
     padding: 12px 26px !important;
     gap: 8px !important;
     box-sizing: border-box !important;
     align-content: center !important;
+  }
+  #overlay.hasBoard > section::-webkit-scrollbar {
+    display: none !important;
   }
   #overlay.hasBoard #finishRows > div,
   #overlay.hasBoard #finishBoard .fbHead {

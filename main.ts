@@ -4178,7 +4178,7 @@ async function init() {
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across small laptops, 1080p, 1440p & ultrawide
     const uiScale = clamp(Math.min(w / 1520, h / 780), 0.66, 1.38)
-    const resultsScale = clamp(Math.min(w / 1400, h / 810), 0.62, 1.25)
+    const resultsScale = clamp(Math.min(w / 1400, h / 900), 0.62, 1.25)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     fitFinishOverlay()
