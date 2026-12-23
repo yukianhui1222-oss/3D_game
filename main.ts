@@ -4209,6 +4209,19 @@ async function init() {
     }
   }
   addEventListener('resize', resize)
+  visualViewport?.addEventListener('resize', resize)
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(document.documentElement)
+  const watchDpr = () => {
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        resize()
+        watchDpr()
+      },
+      { once: true },
+    )
+  }
+  watchDpr()
   resize()
 
   // ── 360° F1 Circular Showroom Stage (11 cars nose-outward, lazy-built) ────
