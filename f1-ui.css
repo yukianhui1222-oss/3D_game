@@ -1186,15 +1186,40 @@ dialog button:focus-visible,
   background: rgba(0, 229, 255, 0.12) !important;
 }
 
-/* ── Continuous proportional scaling across small laptops, 1080p, 1440p & 4K ── */
+/* ── Continuous proportional scaling across mobile, laptops, 1080p, 1440p, ultrawide & 4K ── */
 header,
 #garage,
-#help {
+#help,
+#hud #stats,
+#hud #f1Tower,
+#hud #f1Hud,
+#hud #f1Dash,
+#hud #speed,
+#hud #map,
+#hud #rearMirror,
+#hud #fiaBanner,
+#picker,
+#profileDialog,
+#onlineDialog,
+#rankedDialog {
   zoom: var(--ui-scale, 1) !important;
+}
+#picker,
+#profileDialog,
+#onlineDialog,
+#rankedDialog {
+  max-width: calc((100vw - 24px) / var(--ui-scale, 1)) !important;
+  max-height: calc((100dvh - 24px) / var(--ui-scale, 1)) !important;
 }
 #menu {
   zoom: var(--ui-scale, 1) !important;
-  max-width: 460px !important;
+  max-width: min(460px, calc((100vw - 24px) / var(--ui-scale, 1))) !important;
+}
+@media (max-width: 640px) {
+  #hud #f1Tower,
+  #hud #rearMirror {
+    display: none !important;
+  }
 }
 @media (min-width: 2100px) {
   #hud #f1Tower {
@@ -1225,7 +1250,7 @@ body.inWorkshop #help {
   bottom: 0 !important;
   right: auto !important;
   margin: 0 !important;
-  width: clamp(460px, 32vw, 560px) !important;
+  width: min(clamp(460px, 32vw, 560px), calc(100vw / var(--ui-scale, 1))) !important;
   height: calc(100dvh / var(--ui-scale, 1)) !important;
   max-height: calc(100dvh / var(--ui-scale, 1)) !important;
   box-sizing: border-box !important;

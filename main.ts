@@ -4209,15 +4209,15 @@ async function init() {
     const natW = Math.max(sec.offsetWidth, sec.scrollWidth)
     if (!natH || !natW) return
     const fit = Math.min((innerHeight * 0.92) / natH, (innerWidth * 0.92) / natW)
-    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.5, 1.05).toFixed(3))
+    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.45, 1.05).toFixed(3))
   }
   function resize() {
     const w = innerWidth,
       h = innerHeight,
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
-    // Continuous proportional UI scale across small laptops, 1080p, 1440p & ultrawide
-    const uiScale = clamp(Math.min(w / 1520, h / 780), 0.66, 1.38)
-    const resultsScale = clamp(Math.min(w / 1400, h / 1010), 0.62, 1.25)
+    // Continuous proportional UI scale across mobile, compact laptops, 1080p, 1440p, ultrawide & 4K
+    const uiScale = clamp(Math.min(w / 1520, h / 780), 0.56, 1.55)
+    const resultsScale = clamp(Math.min(w / 1400, h / 1010), 0.58, 1.42)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     fitFinishOverlay()
