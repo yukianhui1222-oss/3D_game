@@ -1037,23 +1037,33 @@ dialog button:focus-visible,
 
 /* Pause Menu & Race Results (#overlay) — continuous proportional scaling */
 #overlay.hasBoard > section {
-  zoom: var(--ui-scale, 1) !important;
-  max-height: calc(100dvh / var(--ui-scale, 1)) !important;
+  zoom: var(--results-scale, 1) !important;
+  height: calc(100dvh / var(--results-scale, 1)) !important;
+  max-height: calc(100dvh / var(--results-scale, 1)) !important;
   padding: 20px 28px !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
-  align-content: center !important;
+  align-content: space-between !important;
   scrollbar-width: none !important;
 }
 #overlay.hasBoard > section::-webkit-scrollbar {
   display: none !important;
 }
 #overlay.hasBoard #finishBoard {
-  max-height: 460px !important;
-  overflow-y: auto !important;
-  scrollbar-width: thin !important;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+@media (max-height: 820px) {
+  #overlay.hasBoard > section {
+    align-content: flex-start !important;
+  }
+  #overlay.hasBoard #finishBoard {
+    max-height: 36dvh !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent !important;
+  }
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar,
 #tour.workshop .srList::-webkit-scrollbar {

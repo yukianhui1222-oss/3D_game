@@ -4073,7 +4073,9 @@ async function init() {
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across small laptops, 1080p, 1440p & ultrawide
     const uiScale = clamp(Math.min(w / 1600, h / 900), 0.62, 1.38)
+    const resultsScale = clamp(Math.min(w / 1420, h / 800), 0.62, 1.5)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
+    document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     if (w !== lastResizeW || h !== lastResizeH || dpr !== lastResizeDpr) {
