@@ -1037,32 +1037,21 @@ dialog button:focus-visible,
 
 /* Pause Menu & Race Results (#overlay) */
 #overlay.hasBoard > section {
-  display: flex !important;
-  flex-direction: column !important;
-  height: 100dvh !important;
   max-height: 100dvh !important;
-  padding: clamp(14px, 2.2vh, 28px) clamp(18px, 2.4vw, 32px) !important;
+  padding: clamp(14px, 2vh, 26px) clamp(20px, 2.4vw, 34px) !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
-  gap: clamp(6px, 1vh, 12px) !important;
+  align-content: flex-start !important;
+  scrollbar-width: none !important;
 }
-#overlay.hasBoard #tag,
-#overlay.hasBoard #chequered,
-#overlay.hasBoard h2#title,
-#overlay.hasBoard #finishTime,
-#overlay.hasBoard #finishTeam,
-#overlay.hasBoard #finishMetrics,
-#overlay.hasBoard #again,
-#overlay.hasBoard #reset,
-#overlay.hasBoard #home,
-#overlay.hasBoard #backTour {
-  flex-shrink: 0;
+#overlay.hasBoard > section::-webkit-scrollbar {
+  display: none !important;
 }
 #overlay.hasBoard #finishBoard {
-  flex: 1 1 auto !important;
-  min-height: 140px !important;
+  max-height: clamp(180px, 38dvh, 420px) !important;
   overflow-y: auto !important;
+  scrollbar-width: thin;
 }
 @media (max-height: 820px) {
   #overlay.hasBoard h2#title {
