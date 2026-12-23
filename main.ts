@@ -4164,17 +4164,27 @@ async function init() {
     if (!ov.classList.contains('hasBoard') || ov.hidden) return
     const sec = ov.querySelector(':scope > section') as HTMLElement | null
     if (!sec) return
+    const measureSpan = () => {
+      void sec.offsetHeight
+      const kids = Array.from(sec.children).filter(
+        (el): el is HTMLElement => el instanceof HTMLElement && !el.hidden && el.offsetHeight > 0,
+      )
+      if (!kids.length) return 0
+      const top = Math.min(...kids.map((el) => el.getBoundingClientRect().top))
+      const bot = Math.max(...kids.map((el) => el.getBoundingClientRect().bottom))
+      return bot - top + 24
+    }
     document.documentElement.style.setProperty('--results-scale', '1')
-    void sec.offsetHeight
-    const kids = Array.from(sec.children).filter(
-      (el): el is HTMLElement => el instanceof HTMLElement && !el.hidden && el.offsetHeight > 0,
-    )
-    if (!kids.length) return
-    const top = Math.min(...kids.map((el) => el.getBoundingClientRect().top))
-    const bot = Math.max(...kids.map((el) => el.getBoundingClientRect().bottom))
-    const natH = bot - top + 28
-    const fit = (innerHeight * 0.94) / Math.max(natH, 1)
-    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.55, 1.15).toFixed(3))
+    const natH = measureSpan()
+    if (!natH) return
+    const target = innerHeight * 0.92
+    let s = clamp(target / natH, 0.5, 1.15)
+    document.documentElement.style.setProperty('--results-scale', s.toFixed(3))
+    const actualH = measureSpan()
+    if (actualH > target) {
+      s = clamp(s * (target / actualH), 0.48, 1.15)
+      document.documentElement.style.setProperty('--results-scale', s.toFixed(3))
+    }
   }
   function resize() {
     const w = innerWidth,
