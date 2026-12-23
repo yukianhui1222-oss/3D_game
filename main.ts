@@ -263,8 +263,8 @@ async function init() {
   $('game').append(renderer.domElement)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.09, 850)
-  let choice = clamp((get('gpTrack') | 0) - 1, -1, circuits.length - 1)
-  if (choice < 0) choice = circuits.findIndex((c) => c.id === 'monza')
+  const monzaIdx = Math.max(0, circuits.findIndex((c) => c.id === 'monza'))
+  let choice = monzaIdx
   let course = circuits[choice]
   let world = buildWorld(scene, course)
   const crews = createCrews(scene)
