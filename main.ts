@@ -3175,7 +3175,7 @@ async function init() {
         turn: input,
         throttle,
         brake,
-        handbrake: !assisted && key('drift'),
+        handbrake: !assisted && !isFormulaId(fleet[selected].id) && key('drift'),
         nitro: boosted,
       },
       assisted && road ? {...road, offset:0} : road,
@@ -3869,8 +3869,7 @@ async function init() {
       if (snap.drs === 'open' && !drsOpenLast && elapsed > 10 && snap.pitState === 'none')
         radioSpeak('drs', lang, sound, audio, 35000)
       drsOpenLast = snap.drs === 'open'
-      show('f1Draft', hasDraft)
-      if (hasDraft) text('f1Draft', (lang === 'zh' ? '尾流 ' : 'DRAFT ') + Math.round(snap.draft * 100) + '%')
+      show('f1Draft', false)
       pitHUD(raceControl.pits,snap.phase === 'race',lang === 'zh',autoLimit,manualLimit,keys.primary('limiter'))
     }
     // Corner / chicane lookahead warning on circuits so big turns & S-bends never surprise the driver.
@@ -4015,7 +4014,7 @@ async function init() {
     )
     text('bonus', elapsed < feedbackUntil ? feedback : warning)
     $('flash').style.opacity = String(Math.max(0, (impactUntil - elapsed) / 0.28))
-    show('combo', chain.points > 0)
+    show('combo', !isFormulaId(fleet[selected].id) && chain.points > 0)
     if (chain.points > 0) {
       comboLabel.textContent = 'DRIFT    ' + Math.round(chain.points) + '    ×' + chain.multiplier
       comboBar.style.transform = 'scaleX(' + chain.grace / 1.35 + ')'

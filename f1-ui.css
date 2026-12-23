@@ -999,6 +999,12 @@ dialog button:focus-visible,
   font-weight: 800 !important;
   letter-spacing: 0.1em !important;
 }
+#f1Draft,
+#combo,
+#touch button[data-action='drift'],
+#help span:nth-child(2) {
+  display: none !important;
+}
 #f1Draft {
   border-radius: 5px !important;
   letter-spacing: 0.1em !important;
