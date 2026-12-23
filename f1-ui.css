@@ -1038,21 +1038,41 @@ dialog button:focus-visible,
 /* Pause Menu & Race Results (#overlay) */
 #overlay.hasBoard > section {
   max-height: 100dvh !important;
-  padding: clamp(14px, 2vh, 26px) clamp(20px, 2.4vw, 34px) !important;
+  padding: clamp(14px, 2.4vh, 28px) clamp(20px, 2.4vw, 36px) !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
-  align-content: flex-start !important;
+  align-content: center !important;
   scrollbar-width: none !important;
 }
 #overlay.hasBoard > section::-webkit-scrollbar {
   display: none !important;
 }
 #overlay.hasBoard #finishBoard {
-  max-height: clamp(180px, 38dvh, 420px) !important;
+  max-height: clamp(200px, 46dvh, 520px) !important;
   overflow-y: auto !important;
   scrollbar-width: thin !important;
   scrollbar-color: rgba(255, 255, 255, 0.18) transparent !important;
+}
+@media (min-width: 1400px) and (min-height: 860px) {
+  #overlay.hasBoard > section {
+    zoom: 1.15 !important;
+    max-height: calc(100dvh / 1.15) !important;
+  }
+}
+@media (min-width: 2100px) and (min-height: 1050px) {
+  #overlay.hasBoard > section {
+    zoom: 1.28 !important;
+    max-height: calc(100dvh / 1.28) !important;
+  }
+}
+@media (max-height: 820px) {
+  #overlay.hasBoard > section {
+    align-content: flex-start !important;
+  }
+  #overlay.hasBoard #finishBoard {
+    max-height: clamp(160px, 37dvh, 340px) !important;
+  }
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar,
 #tour.workshop .srList::-webkit-scrollbar {
@@ -1155,8 +1175,8 @@ dialog button:focus-visible,
   background: rgba(0, 229, 255, 0.12) !important;
 }
 
-/* ── Game-UI-UX restraint: bold proportional scale on 1080p, 1440p & ultrawide ── */
-@media (min-width: 1400px) {
+/* ── Game-UI-UX restraint: bold proportional scale ONLY when height also permits ── */
+@media (min-width: 1400px) and (min-height: 820px) {
   #menu {
     zoom: 1.24 !important;
     max-width: 480px;
@@ -1171,7 +1191,7 @@ dialog button:focus-visible,
     zoom: 1.14 !important;
   }
 }
-@media (min-width: 2100px) {
+@media (min-width: 2100px) and (min-height: 1050px) {
   #menu {
     zoom: 1.38 !important;
   }
@@ -1191,7 +1211,7 @@ dialog button:focus-visible,
     min-width: 310px;
   }
 }
-@media (min-width: 2900px) {
+@media (min-width: 2900px) and (min-height: 1200px) {
   header {
     inset: 24px 3.2vw auto !important;
     zoom: 1.44 !important;
