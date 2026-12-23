@@ -1203,12 +1203,18 @@ header,
 #hud #fiaBanner {
   zoom: var(--ui-scale, 1) !important;
 }
-#picker,
 #profileDialog,
 #onlineDialog,
 #rankedDialog {
   max-width: calc(100vw - 24px) !important;
   max-height: calc(100dvh - 24px) !important;
+}
+#picker[open] {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
 }
 #menu {
   zoom: var(--ui-scale, 1) !important;
