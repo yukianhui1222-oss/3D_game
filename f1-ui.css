@@ -1041,16 +1041,17 @@ dialog button:focus-visible,
   backdrop-filter: blur(12px);
 }
 
-/* Pause Menu & Race Results (#overlay) — continuous proportional scaling */
+/* Pause Menu & Race Results (#overlay) — beats .results #overlay.hasBoard section in style.css */
+.results #overlay.hasBoard > section,
 #overlay.hasBoard > section {
   zoom: var(--results-scale, 1) !important;
-  height: calc(100dvh / var(--results-scale, 1)) !important;
+  height: auto !important;
   max-height: calc(100dvh / var(--results-scale, 1)) !important;
   padding: 20px 28px !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
-  align-content: space-between !important;
+  align-content: center !important;
   scrollbar-width: none !important;
 }
 #overlay.hasBoard > section::-webkit-scrollbar {
