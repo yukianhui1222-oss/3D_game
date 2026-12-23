@@ -1066,7 +1066,8 @@ dialog button:focus-visible,
     zoom: 1 !important;
     transform: scale(var(--results-scale, 1)) !important;
     transform-origin: left center !important;
-    height: auto !important;
+    height: max-content !important;
+    min-height: 0 !important;
     max-height: none !important;
     padding: 10px 22px !important;
     gap: 6px !important;

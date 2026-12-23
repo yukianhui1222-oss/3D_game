@@ -4166,8 +4166,8 @@ async function init() {
     if (!sec) return
     document.documentElement.style.setProperty('--results-scale', '1')
     void sec.offsetHeight
-    const natH = sec.offsetHeight
-    const natW = sec.offsetWidth
+    const natH = Math.max(sec.offsetHeight, sec.scrollHeight)
+    const natW = Math.max(sec.offsetWidth, sec.scrollWidth)
     if (!natH || !natW) return
     const fit = Math.min((innerHeight * 0.92) / natH, (innerWidth * 0.92) / natW)
     document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.5, 1.05).toFixed(3))
