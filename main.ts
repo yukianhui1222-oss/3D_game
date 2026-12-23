@@ -2061,6 +2061,10 @@ async function init() {
     box.reset(fleet[selected].id, cfg.boost)
     if ('wing' in hero) hero.wing(false)
     fx.clear()
+    for (const puff of burnoutPuffs) {
+      puff.sp.visible = false
+      puff.life = 0
+    }
     hero.steerFront(0)
     boost = false
     for (const e of hero.exhaust) e.visible = false
@@ -2944,7 +2948,7 @@ async function init() {
       pose(rv.model.group, r.yaw, road?.angle ?? r.yaw, road?.grade ?? 0)
       rv.model.steerFront?.(r.steer)
       rv.model.red.color.setHex(r.brake ? 0xff8787 : 0xff144a)
-      for (const e of rv.model.exhaust) e.visible = r.boost
+      for (const e of rv.model.exhaust) e.visible = r.boost && !isFormulaId(rv.carId as Parameters<typeof isFormulaId>[0])
       for (const wheel of rv.model.wheels)
         wheel.rotation.x -= (r.speed * dt) / (rv.carId === 2 ? 0.352 : 0.37)
       syncCarLamps(rv.model.group, sky.lamps)

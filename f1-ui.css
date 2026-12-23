@@ -1204,8 +1204,9 @@ header,
   zoom: var(--ui-scale, 1) !important;
 }
 #profileDialog,
-#onlineDialog,
-#rankedDialog {
+#online,
+#forecast,
+#controls {
   max-width: calc(100vw - 24px) !important;
   max-height: calc(100dvh - 24px) !important;
 }
