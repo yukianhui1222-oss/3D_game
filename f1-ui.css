@@ -1041,18 +1041,43 @@ dialog button:focus-visible,
   backdrop-filter: blur(12px);
 }
 
-/* Pause Menu & Race Results (#overlay) — exact transform scaling so it never clips or scrolls */
-.results #overlay.hasBoard > section,
-#overlay.hasBoard > section {
-  zoom: 1 !important;
-  transform: scale(var(--results-scale, 1)) !important;
-  transform-origin: left center !important;
-  height: auto !important;
-  max-height: none !important;
-  padding: 16px 28px !important;
-  box-sizing: border-box !important;
-  overflow: visible !important;
-  align-content: center !important;
+/* Pause Menu & Race Results (#overlay) — strictly separated rules for Big Screen (>=820px) vs Laptop/Small (<820px) */
+@media (min-height: 820px) {
+  .results #overlay.hasBoard > section,
+  #overlay.hasBoard > section {
+    zoom: var(--results-scale, 1) !important;
+    transform: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    padding: 12px 26px !important;
+    gap: 8px !important;
+    box-sizing: border-box !important;
+    align-content: center !important;
+  }
+  #overlay.hasBoard #finishRows > div,
+  #overlay.hasBoard #finishBoard .fbHead {
+    padding-block: 4px !important;
+  }
+}
+@media (max-height: 819px) {
+  .results #overlay.hasBoard > section,
+  #overlay.hasBoard > section {
+    zoom: 1 !important;
+    transform: scale(var(--results-scale, 1)) !important;
+    transform-origin: left center !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 10px 22px !important;
+    gap: 6px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    align-content: center !important;
+  }
+  #overlay.hasBoard #finishRows > div,
+  #overlay.hasBoard #finishBoard .fbHead {
+    padding-block: 4px !important;
+  }
 }
 #overlay.hasBoard #finishBoard {
   max-height: none !important;

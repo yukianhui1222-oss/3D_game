@@ -4159,6 +4159,7 @@ async function init() {
     lastResizeH = 0,
     lastResizeDpr = 0
   function fitFinishOverlay() {
+    if (innerHeight >= 820) return
     const ov = $('overlay')
     if (!ov.classList.contains('hasBoard') || ov.hidden) return
     const sec = ov.querySelector(':scope > section') as HTMLElement | null
@@ -4169,7 +4170,7 @@ async function init() {
     const natW = sec.offsetWidth
     if (!natH || !natW) return
     const fit = Math.min((innerHeight * 0.92) / natH, (innerWidth * 0.92) / natW)
-    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.5, 1.28).toFixed(3))
+    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.5, 1.05).toFixed(3))
   }
   function resize() {
     const w = innerWidth,
@@ -4177,7 +4178,7 @@ async function init() {
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across small laptops, 1080p, 1440p & ultrawide
     const uiScale = clamp(Math.min(w / 1520, h / 780), 0.66, 1.38)
-    const resultsScale = clamp(Math.min(w / 1400, h / 810), 0.62, 1.30)
+    const resultsScale = clamp(Math.min(w / 1400, h / 810), 0.62, 1.25)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     fitFinishOverlay()
