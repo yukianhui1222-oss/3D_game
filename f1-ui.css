@@ -124,7 +124,7 @@ dialog button:focus-visible,
 #menu h1 {
   margin: 0 0 8px !important;
   font-family: 'Orbitron', sans-serif !important;
-  font-size: clamp(66px, 5.8vw, 112px) !important;
+  font-size: clamp(38px, min(5.4vw, 8.2vh), 106px) !important;
   font-weight: 900 !important;
   font-style: italic !important;
   line-height: 0.9 !important;
@@ -1521,6 +1521,43 @@ body.srCollapsed #tour.workshop #srToggleList {
 }
 #srToggleList[hidden] {
   display: none !important;
+}
+
+/* Short / small laptop viewport protection — keep menu clear of header & footer */
+@media (max-height: 820px) {
+  #menu {
+    top: max(76px, 11.5vh) !important;
+    transform: none !important;
+    gap: 6px !important;
+  }
+  #menu h1 {
+    margin-bottom: 2px !important;
+  }
+  #selectTrack {
+    padding-block: 7px !important;
+  }
+  #menu .f1Opts {
+    padding-block: 6px !important;
+  }
+  #queueModeBar button {
+    height: 32px !important;
+  }
+  #start {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+}
+@media (max-height: 680px) {
+  header {
+    zoom: 0.9 !important;
+  }
+  #menu {
+    zoom: 0.86 !important;
+    top: 72px !important;
+  }
+  #garage {
+    zoom: 0.88 !important;
+  }
 }
 
 /* Respect accessibility motion preferences */
