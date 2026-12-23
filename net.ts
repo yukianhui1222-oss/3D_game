@@ -92,9 +92,11 @@ function defaultUrl() {
     const saved = localStorage.getItem('nr.wsUrl')
     if (saved) return saved
   } catch {}
-  const host = location.hostname || '127.0.0.1'
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${proto}//${host}:5185`
+  const host = location.hostname || ''
+  if (location.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost')) {
+    return `ws://${host}:5185`
+  }
+  return 'wss://neon-rush-multiplayer-2jjo.onrender.com'
 }
 
 export function createNet(hooks: NetHooks) {
