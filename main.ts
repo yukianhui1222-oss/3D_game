@@ -4159,15 +4159,15 @@ async function init() {
     lastResizeH = 0,
     lastResizeDpr = 0
   function fitFinishOverlay() {
+    if (innerHeight >= 800) return
     const ov = $('overlay')
     if (!ov.classList.contains('hasBoard') || ov.hidden) return
     const sec = ov.querySelector(':scope > section') as HTMLElement | null
     if (!sec) return
     document.documentElement.style.setProperty('--results-scale', '1')
     const natH = sec.scrollHeight
-    const natW = sec.scrollWidth
-    const fit = Math.min((innerHeight * 0.95) / Math.max(natH, 1), (innerWidth * 0.96) / Math.max(natW, 1))
-    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.52, 1.25).toFixed(3))
+    const fit = (innerHeight * 0.94) / Math.max(natH, 1)
+    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.52, 1.05).toFixed(3))
   }
   function resize() {
     const w = innerWidth,

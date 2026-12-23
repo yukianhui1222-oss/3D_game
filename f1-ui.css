@@ -1061,13 +1061,25 @@ dialog button:focus-visible,
   max-height: none !important;
   overflow: visible !important;
 }
-@media (min-height: 480px) {
+@media (min-height: 800px) {
   .results #overlay.hasBoard > section,
   #overlay.hasBoard > section {
     max-height: none !important;
     overflow-y: visible !important;
-    padding: 12px 26px !important;
-    gap: 8px !important;
+    padding: 14px 26px !important;
+  }
+  #overlay.hasBoard #finishRows > div,
+  #overlay.hasBoard #finishBoard .fbHead {
+    padding-block: 5px !important;
+  }
+}
+@media (max-height: 799px) {
+  .results #overlay.hasBoard > section,
+  #overlay.hasBoard > section {
+    max-height: none !important;
+    overflow-y: visible !important;
+    padding: 10px 22px !important;
+    gap: 6px !important;
   }
   #overlay.hasBoard #finishRows > div,
   #overlay.hasBoard #finishBoard .fbHead {
