@@ -4159,16 +4159,22 @@ async function init() {
     lastResizeH = 0,
     lastResizeDpr = 0
   function fitFinishOverlay() {
+    if (innerHeight >= 960) return
     const ov = $('overlay')
     if (!ov.classList.contains('hasBoard') || ov.hidden) return
     const sec = ov.querySelector(':scope > section') as HTMLElement | null
     if (!sec) return
     document.documentElement.style.setProperty('--results-scale', '1')
     void sec.offsetHeight
-    const natH = sec.scrollHeight
-    const maxScale = innerHeight >= 980 ? 1.25 : 1.15
+    const kids = Array.from(sec.children).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && !el.hidden && el.offsetHeight > 0,
+    )
+    if (!kids.length) return
+    const top = Math.min(...kids.map((el) => el.getBoundingClientRect().top))
+    const bot = Math.max(...kids.map((el) => el.getBoundingClientRect().bottom))
+    const natH = bot - top + 28
     const fit = (innerHeight * 0.94) / Math.max(natH, 1)
-    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.52, maxScale).toFixed(3))
+    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.55, 1.15).toFixed(3))
   }
   function resize() {
     const w = innerWidth,
@@ -4176,7 +4182,7 @@ async function init() {
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across small laptops, 1080p, 1440p & ultrawide
     const uiScale = clamp(Math.min(w / 1520, h / 780), 0.66, 1.38)
-    const resultsScale = clamp(Math.min(w / 1400, h / 810), 0.62, 1.25)
+    const resultsScale = clamp(Math.min(w / 1400, h / 810), 0.62, 1.30)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     fitFinishOverlay()
