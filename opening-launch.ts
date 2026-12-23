@@ -41,8 +41,8 @@ export function launchPose(seconds: number, i: number) {
   }
 }
 
-// Push in on the near row, follow it through clutch bite, then cut on motion
-// to a low camera on the same side. Pan with the tail instead of empty asphalt.
+// Push in on the near row, follow it through clutch bite, then smoothly sweep
+// ahead to a low trackside camera and pan with the tail instead of empty asphalt.
 export function launchCamera(camera: PerspectiveCamera, course: Circuit, seconds: number, count: number) {
   const close = ease(seconds, -burnoutDur, -.06)
   const follow = travel(seconds)
@@ -50,19 +50,30 @@ export function launchCamera(camera: PerspectiveCamera, course: Circuit, seconds
   const last = passTime(count - 1)
   const narrow = 1 - ease(camera.aspect, .55, 1.55)
   const pan = ease(seconds, last - .27 + .11 * narrow, last + .27 - .11 * narrow)
-  const trackside = seconds >= .94
-  const cameraD = trackside ? passCamera : lerp(11, gridD(focus) + 5.6, close) + follow * .68
-  const side = trackside ? 6.9 : lerp(7.1, 8.3, close)
-  const eye = course.point(cameraD, side)
-  eye.y += trackside ? .73 + .32 * pan : lerp(1.62, 1.05, close)
+  const blend = ease(seconds, .68, 1.36)
+
+  const followD = lerp(11, gridD(focus) + 5.6, close) + follow * .68
+  const followSide = lerp(7.1, 8.3, close)
+  const followY = lerp(1.62, 1.05, close)
+  const followTarget = course.point(
+    lerp(-3 * (1 - narrow), gridD(focus), close) + follow,
+    lerp(0, gridLane(focus), close),
+  )
+  const followFov = lerp(41, 38, close) + 5 * ease(seconds, 0, .94)
+
   const angle = lerp(.40, Math.PI - .23, pan) + .18 * (1 - ease(seconds, .94, 1.65))
-  const target = trackside
-    ? course.point(passCamera - 10 * Math.cos(angle), side - 10 * Math.sin(angle))
-    : course.point(lerp(-3 * (1 - narrow), gridD(focus), close) + follow, lerp(0, gridLane(focus), close))
+  const trackD = passCamera
+  const trackSide = 6.9
+  const trackY = .73 + .32 * pan
+  const trackTarget = course.point(passCamera - 10 * Math.cos(angle), trackSide - 10 * Math.sin(angle))
+  const trackFov = 48 + 6 * pan
+
+  const eye = course.point(lerp(followD, trackD, blend), lerp(followSide, trackSide, blend))
+  eye.y += lerp(followY, trackY, blend)
+  const target = followTarget.lerp(trackTarget, blend)
   target.y += .55
   camera.position.copy(eye)
-  camera.fov = (trackside ? 48 + 6 * pan : lerp(41, 38, close) + 5 * ease(seconds, 0, .94)) +
-    25 * narrow
+  camera.fov = lerp(followFov, trackFov, blend) + 25 * narrow
   camera.lookAt(target)
   camera.updateProjectionMatrix()
 }
