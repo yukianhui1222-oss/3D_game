@@ -80,7 +80,7 @@ import { RaceEngineer, engineerLine } from './engineer.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
 import { supercar } from './supercars.ts'
 import { formula } from './formula.ts'
-import { car, paints } from './car.ts'
+import { car, glow, paints } from './car.ts'
 import { drawAtlas } from './atlas.ts'
 import { Relay, DriftChain, crosses, extension, route } from './challenges.ts'
 import { makeGates, makeTrails, chime } from './effects.ts'
@@ -2797,6 +2797,23 @@ async function init() {
     }
     last = performance.now()
   })
+  function syncCarLamps(group: T.Group, lamps: number) {
+    let bulbs = group.userData.headBulbs as [T.Sprite, T.Sprite] | undefined
+    if (!bulbs) {
+      if (lamps <= 0.08) return
+      bulbs = [glow('#e1f5ff', 1.25, 0.62), glow('#e1f5ff', 1.25, 0.62)]
+      bulbs[0].position.set(-0.24, 0.34, -2.55)
+      bulbs[1].position.set(0.24, 0.34, -2.55)
+      group.add(bulbs[0], bulbs[1])
+      group.userData.headBulbs = bulbs
+    }
+    const on = lamps > 0.08
+    const opacity = Math.min(0.82, lamps * 0.62)
+    for (const b of bulbs) {
+      b.visible = on
+      b.material.opacity = opacity
+    }
+  }
   function tickBot(i: number) {
     const bot = bots[i]
     if (!bot.model.group.visible) return
@@ -2840,6 +2857,13 @@ async function init() {
     if (police) {
       bot.model.red.color.setHex(Math.sin(elapsed * 14) > 0 ? 0xff1240 : 0x65001e)
       bot.model.cyan.color.setHex(Math.sin(elapsed * 14) < 0 ? 0x44ffff : 0x0b2299)
+    } else {
+      syncCarLamps(bot.model.group, sky.lamps)
+      if ('rearLight' in bot.model && typeof bot.model.rearLight === 'function') {
+        const lowVis = sky.wet > 0.2 || sky.lamps > 0.08
+        const strobe = Math.floor((elapsed + i * 0.17) * 8) % 2 === 0
+        bot.model.rearLight(lowVis && strobe, lowVis ? 1.15 : 0.95)
+      }
     }
   }
   const rank = () => {
@@ -2888,6 +2912,12 @@ async function init() {
       const heading = course.yaw(car.d)
       pose(model.group,heading+car.yawKick,heading,course.laneGrade(car.d,car.side))
       for (const wheel of model.wheels) wheel.rotation.x -= car.pace*dt/.37
+      syncCarLamps(model.group, sky.lamps)
+      if ('rearLight' in model && typeof model.rearLight === 'function') {
+        const lowVis = sky.wet > 0.2 || sky.lamps > 0.08
+        const strobe = Math.floor((elapsed + i * 0.17) * 8) % 2 === 0
+        model.rearLight(lowVis && strobe, lowVis ? 1.15 : 0.95)
+      }
     })
     for (const rp of onlinePlayers) {
       if (rp.id === net.selfId()) continue
@@ -2913,6 +2943,12 @@ async function init() {
       for (const e of rv.model.exhaust) e.visible = r.boost
       for (const wheel of rv.model.wheels)
         wheel.rotation.x -= (r.speed * dt) / (rv.carId === 2 ? 0.352 : 0.37)
+      syncCarLamps(rv.model.group, sky.lamps)
+      if ('rearLight' in rv.model && typeof rv.model.rearLight === 'function') {
+        const lowVis = sky.wet > 0.2 || sky.lamps > 0.08
+        const strobe = Math.floor(elapsed * 8) % 2 === 0
+        rv.model.rearLight(r.brake || (lowVis && strobe), r.brake ? 1.4 : lowVis ? 1.15 : 0.95)
+      }
     }
     netSendAt += dt
     if (!net.waiting() && (netSendAt >= 0.033 || progress.finished)) {
@@ -3330,10 +3366,12 @@ async function init() {
         const heading = course.yaw(eb.d)
         pose(vis.group, heading + eb.yawKick + clamp(eb.sideVel * 0.025, -0.14, 0.14), heading, course.laneGrade(eb.d, eb.side))
         for (const wheel of vis.wheels) wheel.rotation.x -= (eb.pace * fixed) / 0.37
+        syncCarLamps(vis.group, sky.lamps)
         if ('rearLight' in vis && typeof vis.rearLight === 'function') {
+          const lowVis = sky.wet > 0.2 || sky.lamps > 0.08
           const strobe = Math.floor((elapsed + k * 0.13) * 8) % 2 === 0
-          const showStrobe = (sky.wet > 0.2 || eb.pace < desired - 2) && strobe
-          vis.rearLight(showStrobe, sky.wet > 0.2 ? 1.2 : 0.95)
+          const showStrobe = (lowVis || eb.pace < desired - 2) && strobe
+          vis.rearLight(showStrobe, lowVis ? 1.2 : 0.95)
         }
       })
       // AI-to-AI solid collision is intentionally disabled so packs race cleanly;
@@ -3571,10 +3609,11 @@ async function init() {
     fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed)
     // Authentic F1 ~4 Hz flashing rear strobe under braking, ERS harvest/lift, or rain
     const strobeOn = Math.floor(elapsed * (brake ? 11 : 8)) % 2 === 0
-    const wantStrobe = brake || sky.wet > 0.2 || (!throttle && speed > 18) || fuel < cfg.capacity * 0.98
+    const lowVis = sky.wet > 0.2 || sky.lamps > 0.08
+    const wantStrobe = brake || lowVis || (!throttle && speed > 18) || fuel < cfg.capacity * 0.98
     hero.red.color.setHex(brake ? (strobeOn ? 0xff4d6d : 0x5c0018) : wantStrobe && strobeOn ? 0xff144a : 0x2a000b)
     if ('rearLight' in hero && typeof hero.rearLight === 'function') {
-      hero.rearLight(wantStrobe && strobeOn, brake ? 1.45 : sky.wet > 0.2 ? 1.15 : 0.85)
+      hero.rearLight(wantStrobe && (brake || strobeOn), brake ? 1.45 : lowVis ? 1.15 : 0.85)
     }
     for (const e of hero.exhaust) e.visible = boost
     hero.wheels.forEach((wheel, i) => {
