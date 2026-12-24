@@ -383,10 +383,11 @@
     <aside id="garage">
       <div id="vehicle" role="group" aria-label="Garage">
         <button id="previousCar" disabled aria-label="Previous car">‹</button>
-        <button id="nextCar" disabled title="Next car · Drag the car to rotate">
+        <div id="carInfo" title="Drag the car to rotate">
           <span id="carNumber">GARAGE</span><strong id="carName" aria-live="polite">Loading…</strong>
-          <span id="carRole"></span><span aria-hidden="true" class="carArrow">›</span>
-        </button>
+          <span id="carRole"></span>
+        </div>
+        <button id="nextCar" disabled aria-label="Next car" title="Next car">›</button>
       </div>
       <div id="paints" aria-label="Paint"></div>
       <button id="tune">STREET</button><button id="weather" aria-haspopup="dialog">DUSK</button>

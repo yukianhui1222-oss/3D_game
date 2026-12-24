@@ -345,7 +345,42 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   let autoHalfW = sr ? sr[2] * scale : 0.125
   let gripLocal: T.Vector3 | undefined
   const realSwNode = raw.getObjectByName(nodes.steer || 'STEER_WHEEL')
+  const isUnder = (root: T.Object3D, o: T.Object3D) => {
+    for (let p: T.Object3D | null = o; p; p = p.parent) {
+      if (p === root) return true
+    }
+    return false
+  }
+  const detachedFromSw = new Set<T.Object3D>()
   if (realSwNode) {
+    // Keep cockpit buckles/pull-loops, numbers & rim trims fixed to the chassis when
+    // Blender sliced surrounding cockpit meshes into STEER_WHEEL (e.g. MCL40 `generics2`).
+    const chassisMats = new Set<string>()
+    raw.traverse((o) => {
+      if (isUnder(realSwNode, o) || !(o instanceof T.Mesh)) return
+      const mat = o.material as T.MeshStandardMaterial | undefined
+      if (mat?.name) chassisMats.add(mat.name)
+    })
+    const steerMatRe = /sw|steer|lcd|led|indicator|kers|revs|whitelight|carbon3|chrome/i
+    const swParent = realSwNode.parent || raw
+    swParent.updateMatrixWorld(true)
+    const toDetach: T.Mesh[] = []
+    realSwNode.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const mat = o.material as T.MeshStandardMaterial | undefined
+      const mn = mat?.name || ''
+      if (
+        !steerMatRe.test(mn) &&
+        (chassisMats.has(mn) || /^(?:mclaren_|generics|sauber_(?:detail|number|decals))/i.test(mn))
+      ) {
+        toDetach.push(o)
+      }
+    })
+    for (const part of toDetach) {
+      swParent.attach(part)
+      detachedFromSw.add(part)
+    }
+
     const swBox = new T.Box3().setFromObject(realSwNode)
     if (!swBox.isEmpty()) {
       const swCenter = swBox.getCenter(new T.Vector3())
@@ -393,21 +428,16 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       // steering-wheel sub-meshes (LCD, carbon shell, shift LEDs) exported inside the chassis node.
       const swExpanded = swBox.clone().expandByScalar(0.025)
       const extraSwParts: T.Object3D[] = []
-      const isUnderSw = (o: T.Object3D) => {
-        for (let p: T.Object3D | null = o; p; p = p.parent) {
-          if (p === realSwPivot || p === realSwNode) return true
-        }
-        return false
-      }
+      const isUnderSw = (o: T.Object3D) => isUnder(realSwPivot!, o) || isUnder(realSwNode, o)
       raw.traverse((obj) => {
-        if (isUnderSw(obj)) return
+        if (isUnderSw(obj) || detachedFromSw.has(obj)) return
         if (obj.name && /steer/i.test(obj.name) && obj !== raw) {
           extraSwParts.push(obj)
           return
         }
         if (!(obj instanceof T.Mesh)) return
         const mat = obj.material as T.MeshStandardMaterial | undefined
-        if (mat && /glass|visor|mirror|chassis|body|paint|halo/i.test(mat.name || '')) return
+        if (mat && /glass|visor|mirror|chassis|body|paint|halo|cockpit|cinture|belt|harness|strap|buckle|generics|detail|number/i.test(mat.name || '')) return
         const mBox = new T.Box3().setFromObject(obj)
         if (!mBox.isEmpty() && swExpanded.containsBox(mBox)) {
           extraSwParts.push(obj)

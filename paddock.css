@@ -216,8 +216,9 @@ main#menu .modes small, #menu #record {
   min-height: 0;
 }
 #garage #vehicle button { height: calc(var(--row) * 1.12) }
-#garage #previousCar { flex: 0 0 10%; padding: 0; justify-content: center }
-#garage #nextCar { min-width: 0; flex: 1; padding: 0 3%; gap: 2.5% }
+#garage #previousCar,
+#garage #nextCar { flex: 0 0 10%; padding: 0; justify-content: center }
+#garage #carInfo { min-width: 0; flex: 1; padding: 0 3%; gap: 2.5%; display: flex; align-items: center }
 #garage #carName {
   flex: 1;
   white-space: nowrap;
@@ -225,7 +226,7 @@ main#menu .modes small, #menu #record {
   text-overflow: ellipsis;
   font-size: clamp(16px, 1.55vw, 26px);
 }
-#garage :is(#carNumber, #previousCar, .carArrow) { color: color-mix(in srgb, var(--team) 55%, white) }
+#garage :is(#carNumber, #previousCar, #nextCar, .carArrow) { color: color-mix(in srgb, var(--team) 55%, white) }
 #garage #carNumber { letter-spacing: 0 }
 #garage :is(#tune, #weather, #openShop) {
   min-width: 0;
