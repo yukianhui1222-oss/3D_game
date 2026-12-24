@@ -173,6 +173,13 @@ export class Gearbox {
     while (g > 1 && v < this.limit * this.ratios[g - 2] * (this.formula ? 0.84 : 0.78)) g--
     return g
   }
+  gearForSpeed(forward: number): number {
+    const v = Math.max(0, forward)
+    for (let g = 1; g <= 8; g++) {
+      if (v <= this.limit * this.ratios[g - 1] * 0.92) return g
+    }
+    return 8
+  }
   get torque() {
     const load = this.rpm / this.engine.red
     const low = this.gear === 1 ? 1 : 0.44 + 0.56 * clamp((load - 0.15) / 0.45, 0, 1)

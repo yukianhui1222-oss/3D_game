@@ -3984,21 +3984,31 @@ async function init() {
       towerAt = 0
     }
     const rev = box.rpm / box.engine.red
+    let cornerGear = 0
+    if (!inCity() && mode === 0 && state === 'drive' && clock >= 0 && !raceControl.pits.active && speed > 22) {
+      const look = clamp(speed * 2.6, 80, 190)
+      const baseYaw = course.yaw(progress.distance)
+      let leftPeak = 0,
+        rightPeak = 0
+      for (let off = 20; off <= look; off += 14) {
+        const raw = course.yaw(progress.distance + off) - baseYaw
+        const delta = Math.atan2(Math.sin(raw), Math.cos(raw))
+        if (delta < -leftPeak) leftPeak = -delta
+        if (delta > rightPeak) rightPeak = delta
+      }
+      const peak = Math.max(leftPeak, rightPeak)
+      if (peak > 1.35) cornerGear = box.gearForSpeed(24)
+      else if (leftPeak > 0.34 && rightPeak > 0.34) cornerGear = box.gearForSpeed(32)
+      else if (peak > 0.68) cornerGear = box.gearForSpeed(38)
+    }
     let targetGear = box.recommendedGear(speed)
-    if (box.manual && !box.reverse && rev > 0.89 && box.gear < 8 && targetGear === box.gear) {
+    if (cornerGear > 0 && cornerGear < box.gear) {
+      targetGear = Math.min(targetGear, cornerGear)
+    } else if (box.manual && !box.reverse && rev > 0.89 && box.gear < 8 && targetGear === box.gear) {
       targetGear = box.gear + 1
     }
     const shiftDir = box.manual && !box.reverse ? Math.sign(targetGear - box.gear) : 0
-    const shiftText =
-      shiftDir > 0
-        ? lang === 'zh'
-          ? '↑ ' + targetGear + ' 档'
-          : '↑ G' + targetGear
-        : shiftDir < 0
-        ? lang === 'zh'
-          ? '↓ ' + targetGear + ' 档'
-          : '↓ G' + targetGear
-        : ''
+    const shiftText = shiftDir > 0 ? '↑ ' + targetGear : shiftDir < 0 ? '↓ ' + targetGear : ''
     if (isF1Dash) {
       const batt = clamp(fuel / cfg.capacity, 0, 1)
       const f1Rev = clamp((box.rpm - box.engine.idle) / (box.engine.red - box.engine.idle), 0, 1)

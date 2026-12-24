@@ -1262,31 +1262,40 @@ dialog button:focus-visible,
   color: var(--f1-cyan);
   background: rgba(51, 245, 255, 0.12);
 }
+#f1Dash .f1GearRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 #f1Dash #f1ShiftHint:not([hidden]) {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-block;
-  font-family: 'Rajdhani', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--display);
+  font-style: italic;
   font-size: 24px;
   font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  padding: 4px 16px;
-  border-radius: 7px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  min-width: 54px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
   white-space: nowrap;
   pointer-events: none;
 }
 #f1Dash #f1ShiftHint.up {
-  color: #07131a;
+  color: #04131a;
   background: var(--f1-cyan);
-  box-shadow: 0 0 18px rgba(51, 245, 255, 0.7);
+  border: 1px solid #aefaff;
+  box-shadow: 0 0 16px rgba(51, 245, 255, 0.72);
 }
 #f1Dash #f1ShiftHint.down {
-  color: #190d00;
-  background: var(--f1-gold);
-  box-shadow: 0 0 18px rgba(255, 198, 51, 0.7);
+  color: #1c0900;
+  background: #ffb32c;
+  border: 1px solid #ffe08a;
+  box-shadow: 0 0 16px rgba(255, 179, 44, 0.72);
 }
 #speed #shiftHint {
   font-size: 1.15em;
