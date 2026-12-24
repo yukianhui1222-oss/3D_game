@@ -25,7 +25,13 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Racing Bulls VCARB 01': { helmet: 0xf4f6fa, suit: 0x0f3b8c, stripe: 0x2b7fff, visor: 0x1e90ff },
 }
 
-function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steerHalfW = 0.125) {
+function buildF1Driver(
+  name: string,
+  env: T.Texture,
+  steerPos?: T.Vector3,
+  steerHalfW = 0.125,
+  gripLocal?: T.Vector3,
+) {
   const pal = driverPalettes[name] ?? { helmet: 0x222831, suit: 0x181c24, stripe: 0x33f5ff, visor: 0x33f5ff }
   const root = new T.Group()
   root.name = 'F1_DRIVER'
@@ -82,15 +88,19 @@ function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steer
   } else {
     wheelPivot.position.set(0, 0.48, -0.52)
   }
-  wheelPivot.rotation.x = -0.25
+  wheelPivot.rotation.x = gripLocal ? 0 : -0.25
 
   // Left/right gloved hands gripping the original car's real steering wheel rim
   const gripTargets: T.Object3D[] = []
   const arms: { mesh: T.Mesh; shoulder: T.Vector3 }[] = []
   for (const s of [-1, 1]) {
-    const hand = new T.Mesh(new T.SphereGeometry(0.036, 10, 8), stripeMat)
-    hand.scale.set(0.95, 0.85, 1.15)
-    hand.position.set(s * steerHalfW, 0, 0.018)
+    const hand = new T.Mesh(new T.SphereGeometry(0.032, 10, 8), stripeMat)
+    hand.scale.set(0.88, 0.85, 1.02)
+    hand.position.set(
+      s * (gripLocal ? gripLocal.x : steerHalfW),
+      gripLocal ? gripLocal.y : 0,
+      gripLocal ? gripLocal.z : 0.018,
+    )
     wheelPivot.add(hand)
     gripTargets.push(hand)
 
@@ -333,6 +343,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   // Re-pivot the real original steering wheel node onto its true column center
   let realSwPivot: T.Group | null = null
   let autoHalfW = sr ? sr[2] * scale : 0.125
+  let gripLocal: T.Vector3 | undefined
   const realSwNode = raw.getObjectByName(nodes.steer || 'STEER_WHEEL')
   if (realSwNode) {
     const swBox = new T.Box3().setFromObject(realSwNode)
@@ -346,6 +357,37 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       group.add(realSwPivot)
       realSwPivot.updateMatrixWorld(true)
       realSwPivot.attach(realSwNode)
+
+      // Measure true handlebar grip centroid from STEER_WHEEL outer grip vertices so
+      // hands lock directly onto the handles instead of floating ahead of a deep LCD housing.
+      let gxSum = 0, gySum = 0, gzSum = 0, gCount = 0
+      const vTmp = new T.Vector3()
+      const minAx = swSize.x * 0.34
+      const minY = swBox.min.y + swSize.y * 0.14
+      const maxY = swBox.max.y - swSize.y * 0.24
+      realSwNode.updateMatrixWorld(true)
+      realSwNode.traverse((o) => {
+        if (!(o instanceof T.Mesh)) return
+        const pos = o.geometry.attributes.position
+        if (!pos) return
+        for (let i = 0; i < pos.count; i++) {
+          vTmp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)
+          const ax = Math.abs(vTmp.x - swCenter.x)
+          if (ax >= minAx && vTmp.y >= minY && vTmp.y <= maxY) {
+            gxSum += ax
+            gySum += vTmp.y
+            gzSum += vTmp.z
+            gCount++
+          }
+        }
+      })
+      if (gCount >= 16) {
+        gripLocal = new T.Vector3(
+          T.MathUtils.clamp(gxSum / gCount, 0.095, 0.132),
+          gySum / gCount - swCenter.y,
+          gzSum / gCount - swCenter.z + 0.006,
+        )
+      }
 
       // Attach any sibling steering-wheel detail nodes (e.g. VCARB_STEER_DETAIL) and any
       // steering-wheel sub-meshes (LCD, carbon shell, shift LEDs) exported inside the chassis node.
@@ -374,22 +416,14 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       for (const part of extraSwParts) {
         if (!isUnderSw(part)) realSwPivot.attach(part)
       }
-      if (name === 'McLaren MCL40') {
-        realSwPivot.position.y += 0.014
-        realSwPivot.position.z += 0.026
-      }
     }
   }
   const steerPos = realSwPivot
-    ? new T.Vector3(
-        realSwPivot.position.x,
-        realSwPivot.position.y,
-        realSwPivot.position.z - (name === 'McLaren MCL40' ? 0.018 : 0),
-      )
+    ? new T.Vector3(realSwPivot.position.x, realSwPivot.position.y, realSwPivot.position.z)
     : sr
       ? new T.Vector3(0, -sr[1] * scale - groundY - 0.055, -sr[0] * scale - center.z)
       : undefined
-  const driver = nodes.noDriver ? null : buildF1Driver(name, env, steerPos, autoHalfW)
+  const driver = nodes.noDriver ? null : buildF1Driver(name, env, steerPos, autoHalfW, gripLocal)
   const rearGlow = glow('#ff0738', 0.58, 0.34)
   rearGlow.name = 'F1_REAR_GLOW'
   rearGlow.position.set(0, 0.42, 2.55)
