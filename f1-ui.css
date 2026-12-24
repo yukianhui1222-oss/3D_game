@@ -859,8 +859,6 @@ dialog button:focus-visible,
   overflow-y: auto;
   padding-right: 6px;
   gap: 6px 10px !important;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }
 #controls #bindings::-webkit-scrollbar {
   width: 6px;
@@ -1461,6 +1459,9 @@ body:not(.f1Mode) #hudTrack {
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar,
 #tour.workshop .srList::-webkit-scrollbar,
+#tourContent::-webkit-scrollbar,
+#stageLbRows::-webkit-scrollbar,
+#controls #bindings::-webkit-scrollbar,
 #profileDialog::-webkit-scrollbar,
 #online::-webkit-scrollbar,
 #forecast::-webkit-scrollbar,
@@ -1471,6 +1472,9 @@ body:not(.f1Mode) #hudTrack {
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar-track,
 #tour.workshop .srList::-webkit-scrollbar-track,
+#tourContent::-webkit-scrollbar-track,
+#stageLbRows::-webkit-scrollbar-track,
+#controls #bindings::-webkit-scrollbar-track,
 #profileDialog::-webkit-scrollbar-track,
 #online::-webkit-scrollbar-track,
 #forecast::-webkit-scrollbar-track,
@@ -1481,6 +1485,9 @@ body:not(.f1Mode) #hudTrack {
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar-thumb,
 #tour.workshop .srList::-webkit-scrollbar-thumb,
+#tourContent::-webkit-scrollbar-thumb,
+#stageLbRows::-webkit-scrollbar-thumb,
+#controls #bindings::-webkit-scrollbar-thumb,
 #profileDialog::-webkit-scrollbar-thumb,
 #online::-webkit-scrollbar-thumb,
 #forecast::-webkit-scrollbar-thumb,
@@ -1492,6 +1499,9 @@ body:not(.f1Mode) #hudTrack {
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar-thumb:hover,
 #tour.workshop .srList::-webkit-scrollbar-thumb:hover,
+#tourContent::-webkit-scrollbar-thumb:hover,
+#stageLbRows::-webkit-scrollbar-thumb:hover,
+#controls #bindings::-webkit-scrollbar-thumb:hover,
 #profileDialog::-webkit-scrollbar-thumb:hover,
 #online::-webkit-scrollbar-thumb:hover,
 #forecast::-webkit-scrollbar-thumb:hover,
@@ -1504,7 +1514,10 @@ body:not(.f1Mode) #hudTrack {
 #online,
 #forecast,
 #controls,
+#controls #bindings,
 #tour,
+#tourContent,
+#stageLbRows,
 #picker[open] #tracks {
   scrollbar-width: auto !important;
   scrollbar-color: auto !important;
@@ -2022,7 +2035,6 @@ body.srCollapsed #tour.workshop #srToggleList {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  scrollbar-width: thin;
 }
 .slbRow {
   display: grid;
