@@ -2170,12 +2170,14 @@ async function init() {
       raceControl.begin(course, setup, sky.wet, !event && !onlineRace, preview, teamIndex(fleet[selected].id))
     } else raceControl.clear()
     if (onlineRace) {
-      const gridD = -4 * onlineSlot
+      const gridD = -5 - 8 * onlineSlot
       progress.distance = raceControl.pits.lastD = gridD
       const gridSide = onlineSlot % 2 ? -3.8 : 3.8
       const gp = course.point(gridD, gridSide)
+      angle = course.yaw(gridD)
       body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
       hero.group.position.copy(gp)
+      pose(hero.group, angle, angle, course.laneGrade(gridD, gridSide))
       for (const bot of bots) {
         bot.model.group.visible = false
         bot.b.setEnabled(false)
@@ -2190,7 +2192,7 @@ async function init() {
         if (!rv) continue
         rv.model.group.visible = true
         rv.b.setEnabled(true)
-        rv.d = -4 * rp.slot
+        rv.d = -5 - 8 * rp.slot
         const side = rp.slot % 2 ? -3.8 : 3.8
         const p = course.point(rv.d, side)
         rv.model.group.position.copy(p)
@@ -2210,7 +2212,7 @@ async function init() {
           const slot = baseSlot + i
           bot.model = (isF1Grid ? f1Models[i] : sportModels[i]) as typeof bot.model
           bot.model.group.visible = true
-          bot.d = -8 - 6 * slot
+          bot.d = -5 - 8 * slot
           bot.side = slot % 2 ? -3.8 : 3.8
           bot.pace = 0
           bot.b.setEnabled(false)
@@ -2227,7 +2229,7 @@ async function init() {
           eb.model.group.visible = eb.active
           if (!eb.active) return
           const slot = baseSlot + 4 + k
-          eb.d = -8 - 6 * slot
+          eb.d = -5 - 8 * slot
           eb.side = slot % 2 ? -3.8 : 3.8
           eb.targetSide = eb.side
           eb.pace = 0
@@ -2269,11 +2271,16 @@ async function init() {
       }
       const gridSideFor = (relSlot: number) =>
         (Math.abs(relSlot) % 2 ? -3.8 : 3.8)
-      // Player sits cleanly inside Grid Box 0 (d=0, side=+3.8) so progress counter starts at 0.
+      // Player and AI sit inside their true painted grid boxes (d = -5 - 8 * slot, side = slot % 2 ? -3.8 : 3.8).
       if (mode === 0 && !inCity()) {
-        const gp = course.point(0, 3.8)
+        const playerD = -5 - 8 * playerGridPos
+        const playerSide = playerGridPos % 2 ? -3.8 : 3.8
+        progress.distance = raceControl.pits.lastD = playerD
+        const gp = course.point(playerD, playerSide)
+        angle = course.yaw(playerD)
         body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
         hero.group.position.copy(gp)
+        pose(hero.group, angle, angle, course.laneGrade(playerD, playerSide))
       }
       bots.forEach((bot, i) => {
         if (i < 4) {
@@ -2287,21 +2294,26 @@ async function init() {
         b.setEnabled(mode === 2 && i >= 4)
         if (mode === 0 && onlineRace && i < 4 && i < wantAI) {
           const slot = onlinePlayers.length + i
-          bot.d = -8 - 6 * slot
+          bot.d = -5 - 8 * slot
           bot.side = slot % 2 ? -3.8 : 3.8
         } else if (mode === 0 && i < 4 && i < wantAI && !hasQualiGrid) {
-          const relSlot = playerGridPos - (aiSlots[i] ?? i + 1)
-          bot.d = relSlot * 8
-          bot.side = gridSideFor(relSlot)
+          const slot = aiSlots[i] ?? i + 1
+          bot.d = -5 - 8 * slot
+          bot.side = slot % 2 ? -3.8 : 3.8
         } else {
           const slot = i + 1
-          bot.d = i < 4 ? slot * 8 : -22 - (i - 4) * 11
+          bot.d = i < 4 ? -5 - 8 * slot : -22 - (i - 4) * 11
           bot.side = i < 4 ? (slot % 2 ? -3.8 : 3.8) : i % 2 ? -3.8 : 3.8
         }
         bot.pace = bot.finish = 0
         bot.sideVel = 0
         bot.yawKick = 0
-        if (i < 4 && hasQualiGrid) raceControl.placeRival(bot, i)
+        if (i < 4 && hasQualiGrid) {
+          raceControl.placeRival(bot, i)
+          const slot = Math.max(0, Math.round(-bot.d / 8 + playerGridPos))
+          bot.d = -5 - 8 * slot
+          bot.side = slot % 2 ? -3.8 : 3.8
+        }
         const p = course.point(bot.d, bot.side)
         model.group.position.copy(p)
         const heading = course.yaw(bot.d)
@@ -2317,10 +2329,13 @@ async function init() {
         eb.model.group.visible = false
         if (!active) return
         const vis = isF1Grid ? eb.model : extraSportModels[k]
-        const slot = onlinePlayers.length + k + 4
-        const relSlot = hasQualiGrid ? k + 5 : playerGridPos - (aiSlots[k + 4] ?? k + 5)
-        eb.d = onlineRace ? -8 - 6 * slot : relSlot * 8
-        eb.side = onlineRace ? (slot % 2 ? -3.8 : 3.8) : gridSideFor(relSlot)
+        const slot = onlineRace
+          ? onlinePlayers.length + k + 4
+          : hasQualiGrid
+            ? k + 5
+            : aiSlots[k + 4] ?? k + 5
+        eb.d = -5 - 8 * slot
+        eb.side = slot % 2 ? -3.8 : 3.8
         eb.pace = 0
         eb.finish = 0
         eb.sideVel = 0

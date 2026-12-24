@@ -12,7 +12,7 @@ export function backfill(course:Circuit, laps:number, firstSlot:number, count:nu
     const slot = firstSlot+i
     const side = slot%2 ? -3.8 : 3.8
     const driver = new PitDriver(course.id,course.length,laps,i%11,i)
-    return {driver, d:-8-6*slot, side, pace:0, sideVel:0, yawKick:0, finish:0}
+    return {driver, d:-5-8*slot, side, pace:0, sideVel:0, yawKick:0, finish:0}
   })
   const traffic = (): Traffic[] => cars.map(({driver,d,side,pace})=>({
     d,side,pace,team:driver.run.team,held:driver.run.locked,merging:driver.routing,

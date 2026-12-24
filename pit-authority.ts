@@ -18,7 +18,7 @@ export class PitAuthority {
   constructor(course:Circuit,laps:number,id:number,slot:number,start:number) {
     this.course = course
     this.run = new PitRun(course.id,course.length,laps,teamIndex(id))
-    const d = -slot*4, side = slot%2 ? -3.8 : 3.8
+    const d = -5 - slot * 8, side = slot % 2 ? -3.8 : 3.8
     this.run.lastD = d
     this.run.lastSide = side
     const p = course.point(d,side)
