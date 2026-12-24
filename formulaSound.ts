@@ -1,5 +1,6 @@
 import type { Gearbox } from './gearbox.ts'
 import { clamp } from './race.ts'
+import { audioOutput } from './audio-bus.ts'
 
 // Six slightly unequal combustion pulses per two crank rotations. The pulse
 // width and the two exhaust banks give the V6 its engine orders, not a pitch
@@ -24,7 +25,7 @@ export function formulaSound(ctx: BaseAudioContext, air: AudioNode, noise: Audio
   const bus = ctx.createGain(),
     engine = ctx.createGain()
   bus.gain.value = 0
-  bus.connect(ctx.destination)
+  bus.connect(audioOutput(ctx))
   const lowpass = ctx.createBiquadFilter()
   lowpass.type = 'lowpass'
   lowpass.Q.value = 0.4

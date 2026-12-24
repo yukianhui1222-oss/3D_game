@@ -1,6 +1,7 @@
 import type { Lang } from './i18n.ts'
+import { audioOutput, getVolume } from './audio-bus.ts'
 
-const lines: Record<Lang, Record<string, string>> = {
+const lines: Partial<Record<Lang, Record<string, string>>> = {
   en: {
     start: 'Good luck. Keep it clean on lap one.',
     launch: 'Good launch. Settle into your rhythm.',
@@ -72,7 +73,7 @@ function beep(ctx: AudioContext | null | undefined, freqs: number[]) {
     gain.gain.setValueAtTime(0.0001, now + i * 0.052)
     gain.gain.exponentialRampToValueAtTime(0.028, now + i * 0.052 + 0.01)
     gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.052 + 0.048)
-    osc.connect(gain).connect(ctx.destination)
+    osc.connect(gain).connect(audioOutput(ctx))
     osc.start(now + i * 0.052)
     osc.stop(now + i * 0.052 + 0.052)
   })
@@ -90,7 +91,7 @@ export function radioSpeak(
   const now = performance.now()
   const prev = lastSpoken.get(key)
   if (prev !== undefined && now - prev < cooldownMs) return false
-  const text = message ?? lines[lang][key]
+  const text = message ?? (lines[lang] ?? lines.en)?.[key]
   if (!text) return false
   const priority = key.startsWith('pit') || key === 'win' || key === 'finish'
   try {
@@ -107,7 +108,7 @@ export function radioSpeak(
     }
     u.rate = lang === 'zh' ? 1.06 : 1.04
     u.pitch = 0.96
-    u.volume = 0.88
+    u.volume = 0.88 * getVolume()
     synth.speak(u)
     lastSpoken.set(key, now)
     quietUntil = now + 4800

@@ -700,6 +700,93 @@ dialog button:focus-visible,
 }
 
 /* Settings (#controls) */
+#controls .settingsPrefs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#controls .settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--f1-line);
+  background: var(--f1-elevated);
+}
+#controls .settingRow > span,
+#controls .settingRow > label {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--f1-text);
+  white-space: nowrap;
+}
+#controls .settingSound {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+#controls #sound {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px !important;
+  border: 1px solid var(--f1-line-strong) !important;
+  background: rgba(12, 15, 22, 0.86) !important;
+  color: var(--f1-text) !important;
+}
+#controls #sound svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#controls #volumeSlider {
+  width: clamp(80px, 12vw, 150px);
+  accent-color: var(--f1-cyan);
+  cursor: pointer;
+}
+#controls #volumePct {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 38px;
+  text-align: right;
+  color: var(--f1-cyan);
+  font-variant-numeric: tabular-nums;
+}
+#controls #langSelect {
+  appearance: none;
+  border-radius: 7px;
+  border: 1px solid var(--f1-line-strong);
+  background: rgba(12, 15, 22, 0.92);
+  color: var(--f1-text);
+  font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  #controls .settingsPrefs {
+    grid-template-columns: 1fr;
+  }
+}
 #controls .driveOptions label {
   border-radius: 8px !important;
   border: 1px solid var(--f1-line) !important;

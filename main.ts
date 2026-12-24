@@ -75,6 +75,7 @@ import {
   type LoadedF1,
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
+import { getVolume, setAudioMuted, setVolume } from './audio-bus.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { RaceEngineer, engineerLine } from './engineer.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -136,7 +137,7 @@ const menuTracks = ['./menu-bgm.mp3', './menu-bgm-2.mp3']
 let menuTrackIdx = Math.random() < 0.5 ? 0 : 1
 const menuBgm = new Audio(menuTracks[menuTrackIdx])
 menuBgm.loop = false
-menuBgm.volume = 0.45
+menuBgm.volume = 0.45 * getVolume()
 menuBgm.preload = 'auto'
 let menuBgmAvailable = true
 let menuBgmArmed = false
@@ -192,6 +193,8 @@ function prepareMusic(ctx: AudioContext) {
 const pitAudio = createPitAudio()
 function syncAudio() {
   $('sound').setAttribute('aria-pressed', String(sound))
+  setAudioMuted(!sound)
+  menuBgm.volume = sound ? 0.45 * getVolume() : 0
   syncMenuBgm()
   if (!sound || document.hidden) {
     clearRadio()
@@ -234,6 +237,26 @@ for (const event of ['pointerdown', 'pointerup', 'keydown']) {
 $('sound').onclick = () => {
   sound = !sound
   set('muted', Number(!sound))
+  syncAudio()
+}
+const volumeSlider = $('volumeSlider') as HTMLInputElement
+const syncVolumeUi = () => {
+  const pct = Math.round(getVolume() * 100)
+  volumeSlider.value = String(pct)
+  text('volumePct', pct + '%')
+}
+syncVolumeUi()
+volumeSlider.oninput = () => {
+  const next = Number(volumeSlider.value) / 100
+  setVolume(next)
+  if (next > 0 && !sound) {
+    sound = true
+    set('muted', 0)
+  } else if (next === 0 && sound) {
+    sound = false
+    set('muted', 1)
+  }
+  syncVolumeUi()
   syncAudio()
 }
 document.addEventListener('visibilitychange', syncAudio)
@@ -1376,11 +1399,14 @@ async function init() {
     }
   })()
   applyLang(lang)
-  $('langToggle').onclick = () => {
-    lang = lang === 'en' ? 'zh' : 'en'
+  const langSelect = $('langSelect') as HTMLSelectElement
+  langSelect.value = lang
+  langSelect.onchange = () => {
+    lang = langSelect.value as Lang
     saveLang(lang)
     applyLang(lang)
     weatherLabel()
+    syncHudTrack()
     if (state === 'menu') menu()
   }
   const autoBrakeEl = $('autoBrake') as HTMLInputElement

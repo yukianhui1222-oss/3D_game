@@ -1,3 +1,4 @@
+import { audioOutput } from './audio-bus.ts'
 import { corners, servicePose, timing, type ServiceClock } from './pit-sequence.ts'
 
 type Effect = 'jack'|'undo'|'pull'|'seat'|'lock'|'vent'|'drop'
@@ -101,7 +102,7 @@ export function createPitAudio(){
       source.playbackRate.value=cue.rate
       gain.gain.value=cue.level
       stereo.pan.value=cue.pan
-      source.connect(gain).connect(stereo).connect(ctx.destination)
+      source.connect(gain).connect(stereo).connect(audioOutput(ctx))
       active.add(source)
       source.onended=()=>active.delete(source)
       source.start()

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { audioOutput } from './audio-bus.ts'
 import type { TrailPoints } from './garage.ts'
 import { glow } from './car.ts'
 import { route } from './challenges.ts'
@@ -150,7 +151,7 @@ export function chime(audio: AudioContext, notes: number[]) {
     volume.gain.setValueAtTime(0.001, t)
     volume.gain.exponentialRampToValueAtTime(0.066, t + 0.008)
     volume.gain.exponentialRampToValueAtTime(0.001, t + 0.21)
-    tone.connect(volume).connect(audio.destination)
+    tone.connect(volume).connect(audioOutput(audio))
     tone.start(t)
     tone.stop(t + 0.22)
   })

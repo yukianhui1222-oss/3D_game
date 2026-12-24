@@ -1,5 +1,6 @@
 // A sixteen-bar synth track at 120 BPM. Render once and loop on the audio
 // clock so a slow frame or loading a different track can't break the beat.
+import { audioOutput } from './audio-bus.ts'
 export const sampleRate = 24000
 export function soundtrack() {
   const beat = sampleRate / 2
@@ -57,7 +58,7 @@ export function playMusic(ctx: AudioContext, data: Float32Array) {
   gain.gain.value = 0
   source.buffer = buffer
   source.loop = true
-  source.connect(gain).connect(ctx.destination)
+  source.connect(gain).connect(audioOutput(ctx))
   source.start()
   let level = 0
   return (next: number) => {

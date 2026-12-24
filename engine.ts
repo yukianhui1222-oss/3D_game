@@ -1,12 +1,13 @@
 import type { Weather } from './weather.ts'
 import { engines, type Gearbox } from './gearbox.ts'
 import { formulaSound } from './formulaSound.ts'
+import { audioOutput } from './audio-bus.ts'
 
 export function powerSound(ctx: AudioContext) {
   const output = ctx.createGain(),
     filter = ctx.createBiquadFilter()
   output.gain.value = 0
-  output.connect(ctx.destination)
+  output.connect(audioOutput(ctx))
   filter.type = 'lowpass'
   filter.Q.value = 0.45
   filter.connect(output)
@@ -46,7 +47,7 @@ export function powerSound(ctx: AudioContext) {
   air.start()
   const ambience = ctx.createGain()
   ambience.gain.value = 0
-  ambience.connect(ctx.destination)
+  ambience.connect(audioOutput(ctx))
   function channel(type: BiquadFilterType, hz: number) {
     const f = ctx.createBiquadFilter(),
       level = ctx.createGain()
