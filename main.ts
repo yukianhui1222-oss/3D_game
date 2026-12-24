@@ -1994,17 +1994,20 @@ async function init() {
     }
     if (menuTransBusy) return
     menuTransBusy = true
+    const trackLabel = inCity() ? 'BAY CITY' : course.name.toUpperCase()
+    const carLabel = fleet[selected].name.toUpperCase()
+    text('mtMeta', `${trackLabel}  ·  ${carLabel}`)
     menuTransEl.classList.remove('active')
     void menuTransEl.offsetWidth
     menuTransEl.classList.add('active')
-    // Swap scene & UI cleanly while the diagonal curtain covers the screen.
+    // Swap scene & UI cleanly while the diagonal broadcast curtain covers the screen.
     setTimeout(() => {
       applyMenu()
-    }, 360)
+    }, 580)
     setTimeout(() => {
       menuTransEl.classList.remove('active')
       menuTransBusy = false
-    }, 960)
+    }, 1580)
   }
   paints.forEach((color, i) => {
     const btn = document.createElement('button')
