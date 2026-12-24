@@ -2085,7 +2085,7 @@ body.srCollapsed #tour.workshop #srToggleList {
   flex-direction: column !important;
   padding: 0 !important;
   overflow: hidden !important;
-  max-height: 92dvh !important;
+  box-sizing: border-box !important;
 }
 #tour:not(.workshop) #tourHead {
   position: relative !important;
