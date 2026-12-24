@@ -160,11 +160,11 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.rect(0, yBase, W, halfH)
     ctx.clip()
 
-    // Base Williams Racing Royal Blue metallic gradient across the whole bodywork
+    // Base Williams Racing Deep Metallic Royal Blue gradient (matching FormulaDream reference!)
     const blueGrad = ctx.createLinearGradient(0, py(1.15), 0, py(0.15))
-    blueGrad.addColorStop(0, '#1455db')
-    blueGrad.addColorStop(0.45, '#0b3db5')
-    blueGrad.addColorStop(1, '#072472')
+    blueGrad.addColorStop(0, '#1648b8')
+    blueGrad.addColorStop(0.45, '#0c318f')
+    blueGrad.addColorStop(1, '#061c5c')
     ctx.fillStyle = blueGrad
     ctx.fillRect(0, yBase, W, halfH)
 
@@ -181,17 +181,17 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.lineTo(px(-0.32), py(0.48))
     ctx.lineTo(px(-0.32), py(0.0))
     ctx.closePath()
-    ctx.fillStyle = '#13161e'
+    ctx.fillStyle = '#12151c'
     ctx.fill()
 
-    // Signature neon purple-to-magenta chine pinstripe along the nose flank (Images 1, 2, 5)
+    // Signature Williams red-magenta-white nose chine pinstripe (FormulaDream + Launch Renders)
     ctx.save()
     const stripeGrad = ctx.createLinearGradient(px(-2.65), 0, px(-0.38), 0)
-    stripeGrad.addColorStop(0, '#e879f9')
-    stripeGrad.addColorStop(0.5, '#c026d3')
+    stripeGrad.addColorStop(0, '#f472b6')
+    stripeGrad.addColorStop(0.45, '#d946ef')
     stripeGrad.addColorStop(1, '#9333ea')
     ctx.strokeStyle = stripeGrad
-    ctx.lineWidth = 7
+    ctx.lineWidth = 6
     ctx.beginPath()
     ctx.moveTo(px(-2.68), py(0.22))
     ctx.lineTo(px(-1.65), py(0.425))
@@ -199,79 +199,75 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.stroke()
     ctx.restore()
 
-    // --- SIDEPOD: Crisp Pearl White Lower-Rear Diagonal Wedge (Images 2, 3, 4) ---
+    // --- SIDEPOD: Satin Pearl-Silver Diagonal Lower Wedge (matching FormulaDream side profile!) ---
     ctx.beginPath()
     ctx.moveTo(px(-0.08), py(0.16))
-    ctx.lineTo(px(0.55), py(0.46))
-    ctx.lineTo(px(1.25), py(0.55))
+    ctx.lineTo(px(0.55), py(0.45))
+    ctx.lineTo(px(1.26), py(0.54))
     ctx.lineTo(px(1.48), py(0.38))
     ctx.lineTo(px(1.42), py(0.14))
     ctx.closePath()
-    const whiteGrad = ctx.createLinearGradient(0, py(0.55), 0, py(0.15))
-    whiteGrad.addColorStop(0, '#f5f8fc')
-    whiteGrad.addColorStop(1, '#d9e2ef')
+    const whiteGrad = ctx.createLinearGradient(0, py(0.54), 0, py(0.15))
+    whiteGrad.addColorStop(0, '#e6edf6')
+    whiteGrad.addColorStop(0.65, '#cad6e5')
+    whiteGrad.addColorStop(1, '#9fb0c6')
     ctx.fillStyle = whiteGrad
     ctx.fill()
 
-    // --- SIDEPOD: Vibrant Barclays Sky-Cyan Diagonal Upper Swoosh (Images 1, 2, 3, 4) ---
+    // --- SIDEPOD: Sleek Metallic Barclays Blue Diagonal Upper Swoosh ---
     ctx.beginPath()
     ctx.moveTo(px(-0.52), py(0.54))
-    ctx.lineTo(px(0.60), py(0.60))
-    ctx.lineTo(px(1.22), py(0.55))
-    ctx.lineTo(px(0.52), py(0.42))
+    ctx.lineTo(px(0.60), py(0.59))
+    ctx.lineTo(px(1.24), py(0.54))
+    ctx.lineTo(px(0.52), py(0.41))
     ctx.lineTo(px(-0.14), py(0.22))
     ctx.lineTo(px(-0.52), py(0.32))
     ctx.closePath()
     const cyanGrad = ctx.createLinearGradient(px(-0.52), py(0.58), px(1.15), py(0.26))
-    cyanGrad.addColorStop(0, '#1ab7f5')
-    cyanGrad.addColorStop(0.55, '#0c91d9')
-    cyanGrad.addColorStop(1, '#086bb8')
+    cyanGrad.addColorStop(0, '#1ba3e8')
+    cyanGrad.addColorStop(0.55, '#1179c4')
+    cyanGrad.addColorStop(1, '#094f96')
     ctx.fillStyle = cyanGrad
     ctx.fill()
 
     // Thin dark-carbon accent border framing the upper cyan sidepod swoosh
-    ctx.strokeStyle = '#0a1428'
+    ctx.strokeStyle = '#091122'
     ctx.lineWidth = 4
     ctx.beginPath()
     ctx.moveTo(px(-0.52), py(0.55))
-    ctx.lineTo(px(0.60), py(0.61))
-    ctx.lineTo(px(1.24), py(0.56))
+    ctx.lineTo(px(0.60), py(0.60))
+    ctx.lineTo(px(1.24), py(0.55))
     ctx.stroke()
 
-    // --- ICONIC DURACELL COPPER-GOLD RIBBED AIRBOX & MATTE BLACK BODY (Images 1-4) ---
-    // Black battery barrel behind the copper top
+    // --- ICONIC DURACELL WARM COPPER-BRONZE RIBBED AIRBOX & GLOSS BLACK BARREL ---
     const dBackX0 = Math.min(px(0.44), px(0.96))
     const dBackW = Math.abs(px(0.96) - px(0.44))
-    ctx.fillStyle = '#11141a'
+    ctx.fillStyle = '#0f1218'
     ctx.fillRect(dBackX0, py(1.09), dBackW, py(0.79) - py(1.09))
 
-    // Metallic fluted copper-gold front battery cap
     const dCapX0 = Math.min(px(0.14), px(0.45))
     const dCapW = Math.abs(px(0.45) - px(0.14))
     const dTopY = py(1.09)
     const dH = py(0.79) - dTopY
     const copGrad = ctx.createLinearGradient(0, dTopY, 0, dTopY + dH)
-    copGrad.addColorStop(0, '#f8cb66')
-    copGrad.addColorStop(0.35, '#d98a22')
-    copGrad.addColorStop(0.75, '#b66912')
-    copGrad.addColorStop(1, '#7a4408')
+    copGrad.addColorStop(0, '#e8a24c')
+    copGrad.addColorStop(0.35, '#c67326')
+    copGrad.addColorStop(0.75, '#9b4f14')
+    copGrad.addColorStop(1, '#683208')
     ctx.fillStyle = copGrad
     ctx.fillRect(dCapX0, dTopY, dCapW, dH)
-    // Vertical metallic fluting ribs across the copper cap (exact match to Image 2!)
     for (let rx = dCapX0 + 3; rx < dCapX0 + dCapW - 2; rx += 7) {
-      ctx.fillStyle = 'rgba(255, 240, 190, 0.34)'
+      ctx.fillStyle = 'rgba(255, 226, 175, 0.30)'
       ctx.fillRect(rx, dTopY, 2, dH)
-      ctx.fillStyle = 'rgba(40, 18, 0, 0.38)'
+      ctx.fillStyle = 'rgba(35, 14, 0, 0.38)'
       ctx.fillRect(rx + 3, dTopY, 2, dH)
     }
 
-    // --- REAR WING OUTER ENDPLATE: Royal Blue Top + Silver/White Diagonal Bottom (Images 2-4) ---
+    // --- REAR WING OUTER ENDPLATE: Deep Royal Blue Top + Silver Diagonal Bottom ---
     const rwX0 = Math.min(px(1.98), px(2.74))
     const rwW = Math.abs(px(2.74) - px(1.98))
-    // Royal blue upper endplate
-    ctx.fillStyle = '#1249cc'
+    ctx.fillStyle = '#0e369c'
     ctx.fillRect(rwX0, py(1.12), rwW, py(0.72) - py(1.12))
-    // Diagonal pearl-silver lower endplate (Estrella Galicia zone)
     ctx.beginPath()
     ctx.moveTo(px(1.98), py(0.74))
     ctx.lineTo(px(2.74), py(0.84))
@@ -279,8 +275,8 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.lineTo(px(1.98), py(0.44))
     ctx.closePath()
     const silGrad = ctx.createLinearGradient(0, py(0.84), 0, py(0.44))
-    silGrad.addColorStop(0, '#e5ebf4')
-    silGrad.addColorStop(1, '#b8c4d6')
+    silGrad.addColorStop(0, '#dce4f0')
+    silGrad.addColorStop(1, '#a6b5c8')
     ctx.fillStyle = silGrad
     ctx.fill()
 
@@ -345,12 +341,14 @@ function makeFW48SideTexture(): T.CanvasTexture {
     drawGulfBadge(ctx, px(1.24), py(0.49), 25)
     drawGulfBadge(ctx, px(-1.26), py(0.44), 19)
 
-    // 8. Stephens & brillio on cockpit/nose side (Image 2)
+    // 8. Stephens, brillio & NVe on cockpit/nose side (FormulaDream Side Profile!)
     ctx.fillStyle = '#ffffff'
     ctx.font = '700 24px Georgia, serif'
     ctx.fillText('Stephens', px(-0.66), py(0.435))
     ctx.font = '900 21px "Trebuchet MS", sans-serif'
     ctx.fillText('brillio', px(-0.62), py(0.55))
+    ctx.font = 'italic 900 22px "Trebuchet MS", sans-serif'
+    ctx.fillText('NVe', px(-1.74), py(0.35))
 
     // 9. Wilkinson Sword tiny crest on shark fin tail
     ctx.fillStyle = '#e2e8f0'
@@ -442,29 +440,29 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.lineWidth = 10
   ctx.stroke()
 
-  // Front Wing Inner Footplates: Crisp White with black 'kraken' (Image 5!)
+  // Front Wing Inner Footplates: Crisp White with Kraken purple-indigo text (FormulaDream Top-Down!)
   for (const s of [-1, 1] as const) {
     ctx.fillStyle = '#eff4fb'
     ctx.beginPath()
     ctx.moveTo(tx(s * 0.14), tz(-2.66))
-    ctx.lineTo(tx(s * 0.70), tz(-2.52))
-    ctx.lineTo(tx(s * 0.70), tz(-2.36))
+    ctx.lineTo(tx(s * 0.72), tz(-2.52))
+    ctx.lineTo(tx(s * 0.72), tz(-2.36))
     ctx.lineTo(tx(s * 0.14), tz(-2.48))
     ctx.closePath()
     ctx.fill()
 
-    // Black kraken text on white front wing mainplane lip
+    // Purple-indigo kraken text on white front wing mainplane lip
     ctx.save()
     ctx.translate(tx(s * 0.44), tz(-2.50))
     ctx.rotate(s * -0.18)
-    ctx.fillStyle = '#0f172a'
+    ctx.fillStyle = '#5841d8'
     ctx.font = '900 28px "Trebuchet MS", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText('kraken', 0, 0)
     ctx.restore()
 
-    // Bold white ATLASSIAN + Peak on dark carbon front wing upper flaps (Image 5!)
+    // Bold white ATLASSIAN + Peak on dark carbon front wing upper flaps
     ctx.save()
     ctx.translate(tx(s * 0.44), tz(-2.32))
     ctx.rotate(s * -0.14)
@@ -477,9 +475,12 @@ function makeFW48TopTexture(): T.CanvasTexture {
     drawAtlassianPeak(ctx, tx(s * 0.36), tz(-2.16), 44, s < 0)
   }
 
-  // Authentic Top-of-Nose Sponsor Stack (top = cockpit -> bottom = nose tip, Image 5!)
+  // Authentic Top-of-Nose Sponsor Stack matching FormulaDream Top-Down + Launch Renders!
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+
+  // Large White Atlassian Peak ahead of Halo (FormulaDream Top-Down!)
+  drawAtlassianPeak(ctx, tx(0), tz(-0.68), 58, false)
 
   // BARCLAYS
   ctx.fillStyle = '#ffffff'
@@ -494,54 +495,74 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.strokeText('55', tx(0), tz(-1.12))
   ctx.fillText('55', tx(0), tz(-1.12))
 
-  // BNY
+  // >BNY
   ctx.fillStyle = '#ffffff'
   ctx.font = '900 28px "Arial Black", sans-serif'
-  ctx.fillText('BNY', tx(0), tz(-1.32))
+  ctx.fillText('>BNY', tx(0), tz(-1.32))
 
   // Gulf Oval Emblem
-  drawGulfBadge(ctx, tx(0), tz(-1.58), 42)
+  drawGulfBadge(ctx, tx(0), tz(-1.55), 40)
 
-  // betway SCORES
+  // KOMATSU + betway
   ctx.fillStyle = '#ffffff'
-  ctx.font = '900 24px "Arial Black", sans-serif'
-  ctx.fillText('betway', tx(0), tz(-1.84))
-  ctx.font = '800 18px "Arial", sans-serif'
-  ctx.fillText('SCORES', tx(0), tz(-1.92))
+  ctx.font = '900 20px "Arial Black", sans-serif'
+  ctx.fillText('KOMATSU', tx(0), tz(-1.75))
+  ctx.font = '900 22px "Arial Black", sans-serif'
+  ctx.fillText('betway', tx(0), tz(-1.89))
 
   // brillio
   ctx.fillStyle = '#ffffff'
-  ctx.font = '900 32px "Trebuchet MS", sans-serif'
-  ctx.fillText('brillio', tx(0), tz(-2.10))
+  ctx.font = '900 30px "Trebuchet MS", sans-serif'
+  ctx.fillText('brillio', tx(0), tz(-2.07))
 
-  // VAST
+  // VAST + KEEPER
   ctx.fillStyle = '#ffffff'
-  ctx.font = '800 22px "Arial Black", sans-serif'
-  ctx.fillText('VAST', tx(0), tz(-2.26))
+  ctx.font = '800 20px "Arial Black", sans-serif'
+  ctx.fillText('VAST', tx(0), tz(-2.22))
+  ctx.fillStyle = '#facc15'
+  ctx.font = '900 15px "Arial Black", sans-serif'
+  ctx.fillText('KEEPER', tx(0), tz(-2.31))
 
   // PIRELLI bar
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(tx(0.085), tz(-2.40) - 11, tx(-0.085) - tx(0.085), 22)
+  ctx.fillRect(tx(0.085), tz(-2.42) - 10, tx(-0.085) - tx(0.085), 20)
   ctx.fillStyle = '#0b3db5'
-  ctx.font = 'italic 900 17px "Arial Black", sans-serif'
-  ctx.fillText('PIRELLI', tx(0), tz(-2.40))
+  ctx.font = 'italic 900 16px "Arial Black", sans-serif'
+  ctx.fillText('PIRELLI', tx(0), tz(-2.42))
 
   // Signature Williams 'W' monogram at the nose tip
   ctx.fillStyle = '#ffffff'
   ctx.font = 'italic 900 34px "Arial Black", sans-serif'
-  ctx.fillText('W', tx(0), tz(-2.56))
+  ctx.fillText('W', tx(0), tz(-2.57))
 
-  // Sidepod sky-cyan top shoulder blends smoothly when seen from above
+  // Uniform Glossy Williams Metallic Blue across ALL sidepod tops & engine cover top (FormulaDream Top-Down!)
+  const topBlueGrad = ctx.createLinearGradient(0, tz(1.90), 0, tz(-0.55))
+  topBlueGrad.addColorStop(0, '#0a2d88')
+  topBlueGrad.addColorStop(0.5, '#1342b0')
+  topBlueGrad.addColorStop(1, '#194ec4')
+  ctx.fillStyle = topBlueGrad
+  ctx.fillRect(tx(0.88), tz(1.92), tx(-0.88) - tx(0.88), tz(-0.52) - tz(1.92))
+
+  // Twin Symmetrical White Atlassian Mountain Peaks on left & right rear engine-cover shoulders (FormulaDream Top-Down!)
+  drawAtlassianPeak(ctx, tx(0.24), tz(1.12), 56, false)
+  drawAtlassianPeak(ctx, tx(-0.24), tz(1.12), 56, true)
+
+  // Glossy Black Duracell Airbox Spine + Warm Copper-Gold Front Cap (top view)
+  ctx.fillStyle = '#0f1218'
+  ctx.fillRect(tx(0.16), tz(0.95), tx(-0.16) - tx(0.16), tz(0.42) - tz(0.95))
+  ctx.fillStyle = '#c87428'
+  ctx.fillRect(tx(0.16), tz(0.44), tx(-0.16) - tx(0.16), tz(0.18) - tz(0.44))
+
+  // Crisp White Claude logos on left & right front suspension upper arms (FormulaDream Top-Down!)
   for (const s of [-1, 1] as const) {
-    ctx.fillStyle = '#0c43bf'
-    ctx.fillRect(Math.min(tx(s * 0.30), tx(s * 0.88)), tz(1.45), Math.abs(tx(s * 0.88) - tx(s * 0.30)), tz(-0.55) - tz(1.45))
-    ctx.fillStyle = '#12a4e2'
-    ctx.fillRect(Math.min(tx(s * 0.44), tx(s * 0.84)), tz(0.65), Math.abs(tx(s * 0.84) - tx(s * 0.44)), tz(-0.48) - tz(0.65))
+    ctx.save()
+    ctx.translate(tx(s * 0.45), tz(-1.42))
+    ctx.rotate(s * Math.PI / 2)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = '700 22px Georgia, serif'
+    ctx.fillText('Claude', 0, 0)
+    ctx.restore()
   }
-
-  // Duracell copper cap seen from top-down view
-  ctx.fillStyle = '#df9428'
-  ctx.fillRect(tx(0.20), tz(0.46), tx(-0.20) - tx(0.20), tz(0.16) - tz(0.46))
 
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
@@ -571,15 +592,15 @@ function makeFW48RearWingTexture(): T.CanvasTexture {
   ctx.font = '900 108px "Arial Black", sans-serif'
   ctx.fillText('ATLASSIAN', W * 0.5, 134)
 
-  // Bottom half: Rear face of DRS Flap — Glossy Barclays Cyan-Blue + BARCLAYS (Image 4!)
+  // Bottom half: Rear face of DRS Flap — Deep Metallic Williams Royal Blue + Silver-White BARCLAYS (FormulaDream Rear View!)
   const bg = ctx.createLinearGradient(0, 256, 0, 512)
-  bg.addColorStop(0, '#1ab7f5')
-  bg.addColorStop(0.55, '#0b7fc8')
-  bg.addColorStop(1, '#083a96')
+  bg.addColorStop(0, '#1645b0')
+  bg.addColorStop(0.55, '#0c2c82')
+  bg.addColorStop(1, '#071b54')
   ctx.fillStyle = bg
   ctx.fillRect(0, 256, W, 256)
   drawBarclaysEagle(ctx, W * 0.16, 368, 48)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = '#dce6f4'
   ctx.font = 'italic 900 92px "Trebuchet MS", "Arial Black", sans-serif'
   ctx.fillText('BARCLAYS', W * 0.56, 372)
 
@@ -788,7 +809,7 @@ function applyFW48LiveryShader(
   },
   isCarbonMesh: boolean,
 ) {
-  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v1' : 'fw48-paint-v1')
+  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v3' : 'fw48-paint-v3')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCarMat = { value: carMat }
     shader.uniforms.uSideMap = { value: maps.side }
@@ -845,14 +866,14 @@ function applyFW48LiveryShader(
         bool onRearWingFoil = vCarPos.z > 2.02 && vCarPos.y > 0.74 && abs(vCarPos.x) < 0.525 && abs(cn.z) > 0.22;
         bool onRearInnerEP = vCarPos.z > 1.96 && vCarPos.y > 0.44 && abs(vCarPos.x) > 0.46 && (vCarPos.x * cn.x < -0.15);
         bool onFrontWingTop = vCarPos.z < -1.96 && vCarPos.y < 0.36 && abs(vCarPos.x) < 0.76 && cn.y > 0.42;
-        bool onNoseTop = vCarPos.z < -0.35 && vCarPos.z > -2.74 && abs(vCarPos.x) < 0.34 && cn.y > 0.46;
-        bool onHalo = vCarPos.z > -0.62 && vCarPos.z < 0.16 && vCarPos.y > 0.67 && vCarPos.y < 0.90 && abs(vCarPos.x) < 0.38;
-        bool onRearCrashCenter = vCarPos.z > 1.88 && abs(vCarPos.x) < 0.18 && vCarPos.y < 0.66;
-        bool onEngineCover = vCarPos.z > 0.16 && vCarPos.z < 1.96 && vCarPos.y > 0.52 && abs(vCarPos.x) < 0.48;
+        bool onUpperBodyTop = vCarPos.z < 1.92 && vCarPos.z > -2.74 && vCarPos.y > 0.22 && cn.y > 0.52;
+        bool onHalo = vCarPos.z > -0.70 && vCarPos.z < 0.24 && vCarPos.y > 0.68 && vCarPos.y < 0.94 && abs(vCarPos.x) < 0.38;
+        bool onRearCrashCenter = vCarPos.z > 1.84 && abs(vCarPos.x) < 0.22 && vCarPos.y < 0.66;
+        bool onEngineCover = vCarPos.z > 0.16 && vCarPos.z < 1.94 && vCarPos.y > 0.52 && abs(vCarPos.x) < 0.48;
 
         vec3 liveryCol = sideCol;
         if (onHalo) {
-          liveryCol = vec3(0.016, 0.019, 0.026);
+          liveryCol = vec3(0.015, 0.017, 0.024);
         } else if (onRearCrashCenter) {
           liveryCol = vec3(0.014, 0.016, 0.022);
         } else if (onRearWingFoil) {
@@ -867,8 +888,8 @@ function applyFW48LiveryShader(
           float epU = clamp((vCarPos.z - 2.04) / 0.62, 0.0, 1.0);
           float epV = clamp((vCarPos.y - 0.48) / 0.52, 0.0, 1.0);
           liveryCol = texture2D(uNuveenMap, vec2(isRight ? epU : 1.0 - epU, epV)).rgb;
-        } else if (onFrontWingTop || onNoseTop) {
-          float blend = smoothstep(0.42, 0.68, cn.y);
+        } else if (onFrontWingTop || onUpperBodyTop) {
+          float blend = smoothstep(0.46, 0.74, cn.y);
           liveryCol = mix(sideCol, topCol, blend);
         }
 
@@ -995,13 +1016,14 @@ export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
       return
     }
 
-    // T-Cam Williams cyan-black accent (replaces Audi red driver color)
+    // Authentic FIA Neon-Yellow T-Cam top cap (matching FormulaDream Williams FW48!)
     if (mn.includes('driver_color')) {
       const cm = mat.clone()
       cm.map = null
-      cm.color.setHex(0x14ace8)
-      cm.roughness = 0.26
-      cm.metalness = 0.3
+      cm.color.setHex(0xe8ff1a)
+      cm.emissive?.setHex(0x3a4400)
+      cm.roughness = 0.24
+      cm.metalness = 0.15
       cm.needsUpdate = true
       obj.material = cm
       return
