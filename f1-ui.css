@@ -2080,6 +2080,28 @@ body.srCollapsed #tour.workshop #srToggleList {
 }
 
 /* ── 2026 FIA F1 World Championship Tab inside #tour ─────────────────────── */
+#tour:not(.workshop)[open] {
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  max-height: 92dvh !important;
+}
+#tour:not(.workshop) #tourHead {
+  position: relative !important;
+  top: 0 !important;
+  flex-shrink: 0 !important;
+  z-index: 5 !important;
+}
+#tour:not(.workshop) #tourContent {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 18px 22px 22px !important;
+}
+#tour:not(.workshop) #tourStatus {
+  flex-shrink: 0 !important;
+}
 .champHero {
   display: flex;
   flex-wrap: wrap;
@@ -2182,13 +2204,13 @@ body.srCollapsed #tour.workshop #srToggleList {
   margin-bottom: 12px;
 }
 .champSubTabs button {
-  padding: 8px 16px;
+  padding: 9px 18px;
   border-radius: 7px;
   border: 1px solid var(--f1-line);
   background: rgba(255, 255, 255, 0.04);
-  color: rgba(226, 232, 240, 0.82);
+  color: rgba(226, 232, 240, 0.85);
   font-family: 'Rajdhani', sans-serif;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2210,28 +2232,34 @@ body.srCollapsed #tour.workshop #srToggleList {
 .ctHead,
 .ctRow {
   display: grid;
-  grid-template-columns: 48px minmax(110px, 1.1fr) minmax(110px, 1.2fr) 64px 64px 74px;
+  grid-template-columns: 56px minmax(120px, 1.1fr) minmax(120px, 1.2fr) 76px 76px 86px;
   align-items: center;
-  padding: 8px 14px;
-  gap: 8px;
+  padding: 10px 18px;
+  gap: 10px;
 }
 .ctHead {
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: rgba(148, 163, 184, 0.9);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+  color: rgba(148, 163, 184, 0.94);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+.ctHead span:nth-child(4),
+.ctHead span:nth-child(5) {
+  text-align: center;
+}
+.ctHead span:nth-child(6) {
+  text-align: right;
 }
 .ctBody {
-  max-height: 46vh;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  max-height: none;
+  overflow: visible;
 }
 .ctRow {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .ctRow.you {
   background: rgba(0, 229, 255, 0.12);
@@ -2242,64 +2270,62 @@ body.srCollapsed #tour.workshop #srToggleList {
 }
 .ctPos {
   font-family: 'Orbitron', sans-serif;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
-  color: rgba(226, 232, 240, 0.8);
+  color: rgba(226, 232, 240, 0.84);
 }
 .ctDriver {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   color: #ffffff;
 }
 .ctBar {
   width: 4px;
-  height: 16px;
+  height: 18px;
   border-radius: 2px;
   flex-shrink: 0;
 }
 .ctYou {
   font-style: normal;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 4px;
   background: var(--f1-cyan);
   color: #04131a;
   text-shadow: none !important;
 }
 .ctTeam {
-  color: rgba(203, 213, 225, 0.78);
+  color: rgba(203, 213, 225, 0.84);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .ctNum {
   text-align: center;
-  color: rgba(226, 232, 240, 0.82);
+  color: rgba(226, 232, 240, 0.88);
 }
 .ctPts {
   text-align: right;
   font-family: 'Orbitron', sans-serif;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 900;
   color: #ffffff;
 }
 .champCalendar {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 10px;
-  max-height: 50vh;
-  overflow-y: auto;
-  padding-right: 4px;
-  scrollbar-width: thin;
+  max-height: none;
+  overflow: visible;
 }
 .calCard {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 11px 13px;
+  gap: 5px;
+  padding: 13px 15px;
   border-radius: 9px;
   border: 1px solid var(--f1-line);
   border-top: 2px solid var(--acc, var(--f1-red));
@@ -2326,12 +2352,12 @@ body.srCollapsed #tour.workshop #srToggleList {
   justify-content: space-between;
   align-items: center;
   font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
 .calTop span {
-  color: rgba(148, 163, 184, 0.9);
+  color: rgba(148, 163, 184, 0.92);
 }
 .calTop em {
   font-style: normal;
@@ -2343,15 +2369,15 @@ body.srCollapsed #tour.workshop #srToggleList {
 }
 .calCard strong {
   font-family: 'Rajdhani', sans-serif;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   color: #ffffff;
 }
 .calCard small {
   font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: rgba(203, 213, 225, 0.72);
+  color: rgba(203, 213, 225, 0.78);
 }
 
 /* Respect accessibility motion preferences */
