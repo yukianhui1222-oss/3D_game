@@ -757,6 +757,7 @@ dialog button:focus-visible,
 }
 #online #quickMatch,
 #online #lobbyStart {
+  margin-top: 14px !important;
   min-height: 60px !important;
   font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif !important;
   font-size: 22px !important;
