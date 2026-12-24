@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { glow, groundShadow } from './car.ts'
 import { rigVcarbWheels } from './vcarb-wheels.ts'
+import { buildFW48 } from './fw48.ts'
 
 export interface F1GlbNodes {
   steer: string
@@ -1123,18 +1124,7 @@ export function loadVF26(env: T.Texture) {
 }
 
 export function loadFW48(env: T.Texture) {
-  return loadReliveriedW17('Williams FW48', env, {
-    base: [5, 22, 64],       // Williams racing navy
-    panel: [0, 88, 226],     // Williams royal blue
-    stripe: [0, 198, 255],   // Williams electric cyan
-    haloHex: 0x00c6ff,
-    teamLabel: 'FW48',
-    driverName: 'ALBON',
-    driverNum: '23',
-    numStroke: '#00c6ff',
-    accentHex: '#00c6ff',
-    clearStars: true,
-  })
+  return buildFW48(env)
 }
 
 export function loadA525(env: T.Texture) {
