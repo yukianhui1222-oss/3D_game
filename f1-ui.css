@@ -1104,6 +1104,48 @@ dialog button:focus-visible,
   backdrop-filter: blur(10px);
 }
 
+/* Bottom-right Current Circuit Badge */
+#hudTrack {
+  position: absolute;
+  right: 4vw;
+  bottom: 4vh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--f1-line);
+  border-right: 3px solid var(--f1-red);
+  background: rgba(7, 9, 14, 0.72);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  text-align: right;
+  pointer-events: none;
+  z-index: 2;
+}
+#hudTrack small {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(205, 215, 232, 0.78);
+  line-height: 1.1;
+}
+#hudTrack strong {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  line-height: 1.15;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+body:not(.f1Mode) #hudTrack {
+  bottom: calc(5vh + 170px);
+}
+
 /* Rearview Mirror */
 #rearMirror {
   border-radius: 8px !important;
@@ -1309,6 +1351,7 @@ header,
 #hud #f1Dash,
 #hud #speed,
 #hud #map,
+#hud #hudTrack,
 #hud #rearMirror,
 #hud #fiaBanner {
   zoom: var(--ui-scale, 1) !important;
@@ -1333,7 +1376,8 @@ header,
 }
 @media (max-width: 640px) {
   #hud #f1Tower,
-  #hud #rearMirror {
+  #hud #rearMirror,
+  #hud #hudTrack {
     display: none !important;
   }
 }

@@ -1513,10 +1513,15 @@ async function init() {
       },
     )
   }
+  function syncHudTrack() {
+    text('hudTrackMeta', (lang === 'zh' ? '当前赛道' : 'CIRCUIT') + ' · ' + (course.length / 1000).toFixed(3) + ' KM')
+    text('hudTrackName', inCity() ? 'Bay City' : course.name)
+  }
   function loadCourse() {
     const next = circuits[inCity() ? 0 : choice]
     if (next === course) {
       syncShanghaiLandmarks()
+      syncHudTrack()
       return
     }
     physics.removeRigidBody(walls.barrier)
@@ -1527,6 +1532,7 @@ async function init() {
     world = buildWorld(scene, course)
     walls = createWalls()
     syncShanghaiLandmarks()
+    syncHudTrack()
     for (const car of [body, ...bots.map(bot => bot.b), ...Array.from(remoteModels.values(), rv => rv.b)])
       car.collider(0).setCollisionGroups(course.collisionGroups(0))
   }
@@ -2366,6 +2372,7 @@ async function init() {
     camera.fov = 61
     camera.updateProjectionMatrix()
     show('hud', true)
+    syncHudTrack()
     show('pause', true)
     drawHUD()
   }
