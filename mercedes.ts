@@ -88,9 +88,9 @@ function buildF1Driver(name: string, env: T.Texture, steerPos?: T.Vector3, steer
   const gripTargets: T.Object3D[] = []
   const arms: { mesh: T.Mesh; shoulder: T.Vector3 }[] = []
   for (const s of [-1, 1]) {
-    const hand = new T.Mesh(new T.SphereGeometry(0.036, 10, 8), stripeMat)
-    hand.scale.set(0.95, 0.85, 1.15)
-    hand.position.set(s * steerHalfW, 0, 0.018)
+    const hand = new T.Mesh(new T.SphereGeometry(0.033, 10, 8), stripeMat)
+    hand.scale.set(0.92, 0.85, 1.08)
+    hand.position.set(s * steerHalfW, -0.012, 0.004)
     wheelPivot.add(hand)
     gripTargets.push(hand)
 
