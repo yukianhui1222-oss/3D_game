@@ -2829,6 +2829,11 @@ async function init() {
     }
     else if (action === 'upshift') shift(1)
     else if (action === 'downshift') shift(-1)
+    else if (action === 'transmission') {
+      options(!box.manual, useLine)
+      set('manual', Number(box.manual))
+      message(box.manual ? (lang === 'zh' ? '手动挡' : 'MANUAL GEARBOX') : (lang === 'zh' ? '自动挡' : 'AUTO GEARBOX'))
+    }
     else if (action === 'racingLine' && !inCity()) {
       options(box.manual, !useLine)
       set('hideLine', Number(!useLine))
@@ -4018,7 +4023,8 @@ async function init() {
       text('f1GearBig', box.reverse ? 'R' : String(box.gear))
       text('f1SpeedBig', String(Math.round(speed * 3.6)))
       text('f1RpmBig', String(Math.round(box.rpm)))
-      const modeTag = box.manual ? 'MANUAL' : 'AUTO'
+      const transKey = keys.primary('transmission')
+      const modeTag = (box.manual ? 'MANUAL' : 'AUTO') + (transKey ? ' · ' + transKey : '')
       const tag = snap.drs === 'open' ? 'DRS · ' + modeTag : modeTag
       const tagEl = $('f1DashTag')
       text('f1DashTag', tag)

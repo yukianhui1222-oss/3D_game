@@ -12,6 +12,7 @@ export const labels = {
   downshift: 'Shift down',
   racingLine: 'Racing line',
   limiter: 'Pit speed limiter',
+  transmission: 'Auto / Manual',
 }
 export type Action = keyof typeof labels
 export const actions = Object.keys(labels) as Action[]
@@ -30,6 +31,7 @@ export const defaults: Bindings = {
   downshift: ['KeyQ', ''],
   racingLine: ['KeyL', ''],
   limiter: ['KeyB', ''],
+  transmission: ['KeyM', ''],
 }
 
 const names: Record<string, string> = {
@@ -71,7 +73,7 @@ export function readBindings(json: string | null): Bindings {
     const data = JSON.parse(json || 'null')
     if (data?.pause?.[0] !== 'Escape') return structuredClone(defaults)
     // Fill only new actions, preserving legacy custom keys even if E/Q/L are taken.
-    const added = ['upshift', 'downshift', 'racingLine', 'limiter'] as const
+    const added = ['upshift', 'downshift', 'racingLine', 'limiter', 'transmission'] as const
     const taken = new Set(Object.values(data).flat())
     for (const action of added) {
       if (Object.hasOwn(data, action)) continue
