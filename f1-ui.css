@@ -683,19 +683,19 @@ dialog button:focus-visible,
   }
   #picker[open] #tracks button,
   #picker[open] #tracks button:first-child {
-    min-height: clamp(78px, 5vw, 98px) !important;
-    padding: 12px 16px !important;
-    gap: 14px !important;
+    min-height: clamp(86px, 5.4vw, 112px) !important;
+    padding: 14px 18px !important;
+    gap: 16px !important;
   }
   #picker[open] #tracks button canvas.thumb {
-    width: clamp(60px, 3.8vw, 76px) !important;
-    height: clamp(50px, 3.2vw, 64px) !important;
+    width: clamp(68px, 4.2vw, 88px) !important;
+    height: clamp(56px, 3.5vw, 74px) !important;
   }
   #picker[open] #tracks button b {
-    font-size: clamp(16px, 1.05vw, 20px) !important;
+    font-size: clamp(21px, 1.45vw, 28px) !important;
   }
   #picker[open] #tracks button small {
-    font-size: clamp(12.5px, 0.8vw, 15px) !important;
+    font-size: clamp(14px, 0.95vw, 18px) !important;
   }
 }
 
