@@ -651,20 +651,26 @@ dialog button:focus-visible,
   line-height: 1.25 !important;
 }
 @media (max-width: 2040px) {
-  #picker[open] #tracks {
-    grid-template-columns: 1fr !important;
-  }
   #picker[open] #tracks button,
   #picker[open] #tracks button:first-child {
-    min-height: 62px !important;
-    padding: 10px 14px !important;
-    gap: 14px !important;
+    min-height: 64px !important;
+    padding: 8px 10px !important;
+    gap: 10px !important;
+  }
+  #picker[open] #tracks button canvas.thumb {
+    width: 44px !important;
+    height: 38px !important;
   }
   #picker[open] #tracks button b {
-    font-size: 15px !important;
+    font-size: 13px !important;
   }
   #picker[open] #tracks button small {
-    font-size: 12px !important;
+    font-size: 10.5px !important;
+  }
+}
+@media (max-width: 1180px) {
+  #picker[open] #tracks {
+    grid-template-columns: 1fr !important;
   }
 }
 @media (min-width: 2041px) {
