@@ -65,25 +65,12 @@ header .brand > strong {
 header .brand .slashes {
   background: linear-gradient(120deg, var(--f1-red) 0%, var(--f1-red) 62%, var(--f1-cyan) 100%) !important;
 }
-header .brand button,
-header .tools > button,
-#langToggle,
-#editKeys,
-#sound,
-#full,
-#pause {
+header .brand button {
   border-radius: 7px !important;
   border: 1px solid var(--f1-line) !important;
   background: rgba(12, 15, 22, 0.78) !important;
   color: var(--f1-text) !important;
   backdrop-filter: blur(12px);
-  transition:
-    border-color 0.16s var(--f1-ease),
-    background-color 0.16s var(--f1-ease),
-    color 0.16s var(--f1-ease),
-    transform 0.16s var(--f1-ease) !important;
-}
-header .brand button {
   font-family: 'Rajdhani', sans-serif !important;
   font-weight: 700 !important;
   font-size: 14px !important;
@@ -91,11 +78,42 @@ header .brand button {
   text-transform: uppercase;
   padding: 0 14px !important;
   height: 36px !important;
+  transition:
+    border-color 0.16s var(--f1-ease),
+    background-color 0.16s var(--f1-ease),
+    color 0.16s var(--f1-ease),
+    transform 0.16s var(--f1-ease) !important;
 }
-header .brand button:hover,
-header .tools > button:hover {
+header .tools > button,
+#langToggle,
+#editKeys,
+#sound,
+#full,
+#pause {
+  border-radius: 7px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--f1-text) !important;
+  backdrop-filter: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
+  transition:
+    background-color 0.16s var(--f1-ease),
+    color 0.16s var(--f1-ease),
+    transform 0.16s var(--f1-ease) !important;
+}
+header .tools > button svg {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+}
+header .brand button:hover {
   border-color: var(--f1-red) !important;
   background: rgba(225, 6, 0, 0.16) !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+}
+header .tools > button:hover {
+  border: none !important;
+  background: rgba(255, 255, 255, 0.1) !important;
   color: #fff !important;
   transform: translateY(-1px);
 }
@@ -144,20 +162,22 @@ dialog button:focus-visible,
 /* Mode selector strip */
 #menu .modes {
   border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
   border-left: 3px solid var(--f1-red) !important;
-  background: rgba(9, 12, 18, 0.76) !important;
-  backdrop-filter: blur(14px);
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
   padding: 6px 8px !important;
   clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
 }
 #menu .modes button {
   border-radius: 4px !important;
-  color: rgba(255, 255, 255, 0.85) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
   transition: background-color 0.15s var(--f1-ease), color 0.15s var(--f1-ease) !important;
 }
 #menu .modes button:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
   color: #fff !important;
 }
 #menu .modes #mode {
@@ -169,7 +189,7 @@ dialog button:focus-visible,
   text-transform: uppercase;
 }
 #menu .modes #sub {
-  color: var(--f1-muted) !important;
+  color: rgba(226, 232, 240, 0.88) !important;
   font-size: 12px !important;
   font-weight: 700 !important;
   letter-spacing: 0.16em !important;
@@ -193,20 +213,25 @@ dialog button:focus-visible,
 /* Circuit preview card */
 #selectTrack {
   border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
   border-left: 3px solid var(--f1-cyan) !important;
-  background: rgba(9, 12, 18, 0.78) !important;
-  backdrop-filter: blur(14px);
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
   clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
   transition:
     border-color 0.18s var(--f1-ease),
     background-color 0.18s var(--f1-ease),
     transform 0.18s var(--f1-ease) !important;
 }
+#selectTrack #previewTrack {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+}
 #selectTrack:hover {
-  border-color: rgba(255, 255, 255, 0.28) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
   border-left-color: var(--f1-red) !important;
-  background: rgba(16, 20, 30, 0.9) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   transform: translateX(3px);
 }
 #selectTrack > span {
@@ -226,7 +251,7 @@ dialog button:focus-visible,
   text-overflow: ellipsis !important;
 }
 #selectTrack #trackType {
-  color: var(--f1-muted) !important;
+  color: rgba(226, 232, 240, 0.88) !important;
   letter-spacing: 0.12em !important;
   white-space: nowrap !important;
 }
@@ -241,21 +266,29 @@ dialog button:focus-visible,
 /* Compact race options bar */
 #menu .f1Opts {
   border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-left: 3px solid rgba(255, 255, 255, 0.35) !important;
-  background: rgba(9, 12, 18, 0.74) !important;
-  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-left: 3px solid rgba(255, 255, 255, 0.45) !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
+}
+#menu .f1Opts > :not([hidden]) {
+  background: transparent !important;
+}
+#menu .f1Opts > label:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
 }
 #menu .f1Opts button {
   border-radius: 3px !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
   color: var(--f1-text) !important;
   transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease) !important;
 }
 #menu .f1Opts button:hover:not(:disabled) {
   border-color: var(--f1-red) !important;
-  background: rgba(225, 6, 0, 0.2) !important;
+  background: rgba(225, 6, 0, 0.24) !important;
 }
 
 /* VS AI / Ranked 22-Grid Mode Toggle */
@@ -396,14 +429,13 @@ dialog button:focus-visible,
 }
 #garage #vehicle {
   border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  border-left: 3px solid var(--f1-red) !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(9, 12, 18, 0.9) !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
   overflow: hidden !important;
   clip-path: none !important;
   backdrop-filter: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
 }
 #garage #vehicle::before,
 #garage #vehicle::after {
@@ -416,25 +448,25 @@ dialog button:focus-visible,
   opacity: 1 !important;
   visibility: visible !important;
   background: transparent !important;
-  border-radius: 0 !important;
+  border-radius: 4px !important;
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
   transition: background-color 0.16s var(--f1-ease), color 0.16s var(--f1-ease) !important;
 }
 #garage #vehicle #previousCar {
-  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
-  color: rgba(255, 255, 255, 0.78) !important;
+  border-right: none !important;
+  color: rgba(255, 255, 255, 0.88) !important;
 }
 #garage #vehicle button:hover:not(:disabled),
 #garage #vehicle #previousCar:hover:not(:disabled),
 #garage #vehicle #nextCar:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
   color: #ffffff !important;
 }
 #garage #vehicle:hover {
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  border-left-color: var(--f1-red) !important;
+  border: none !important;
 }
 #garage #carNumber {
   font-family: 'Rajdhani', sans-serif !important;
@@ -451,31 +483,31 @@ dialog button:focus-visible,
   color: #ffffff !important;
 }
 #garage #carRole {
-  background: rgba(255, 255, 255, 0.07) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #cbd5e1 !important;
+  background: transparent !important;
+  border: none !important;
+  color: rgba(226, 232, 240, 0.9) !important;
   border-radius: 3px !important;
   font-size: 11.5px !important;
   letter-spacing: 0.1em !important;
 }
 #garage #vehicle .carArrow {
-  color: rgba(255, 255, 255, 0.7) !important;
+  color: rgba(255, 255, 255, 0.88) !important;
 }
 #garage #tune,
 #garage #weather,
 #garage #openShop {
   border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.13) !important;
-  background: rgba(9, 12, 18, 0.82) !important;
-  color: #e2e8f0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #ffffff !important;
   font-family: 'Rajdhani', sans-serif !important;
   font-weight: 800 !important;
   letter-spacing: 0.1em !important;
   text-transform: uppercase;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
   transition:
-    border-color 0.16s var(--f1-ease),
     background-color 0.16s var(--f1-ease),
     color 0.16s var(--f1-ease),
     transform 0.16s var(--f1-ease) !important;
@@ -486,12 +518,13 @@ dialog button:focus-visible,
 }
 #garage #openShop svg {
   stroke: var(--f1-cyan) !important;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
 }
 #garage #tune:hover,
 #garage #weather:hover,
 #garage #openShop:hover {
-  border-color: var(--f1-red) !important;
-  background: rgba(225, 6, 0, 0.16) !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.1) !important;
   color: #ffffff !important;
   transform: translateY(-1px);
 }
