@@ -307,9 +307,9 @@ function makeVF26TopTexture(): T.CanvasTexture {
   ctx.beginPath()
   ctx.moveTo(tx(0.34), tz(-0.35))
   ctx.lineTo(tx(0.24), tz(-1.20))
-  ctx.lineTo(tx(0.145), tz(-2.20))
-  ctx.quadraticCurveTo(tx(0.115), tz(-2.68), tx(0), tz(-2.71))
-  ctx.quadraticCurveTo(tx(-0.115), tz(-2.68), tx(-0.145), tz(-2.20))
+  ctx.lineTo(tx(0.145), tz(-2.15))
+  ctx.quadraticCurveTo(tx(0.118), tz(-2.60), tx(0), tz(-2.645))
+  ctx.quadraticCurveTo(tx(-0.118), tz(-2.60), tx(-0.145), tz(-2.15))
   ctx.lineTo(tx(-0.24), tz(-1.20))
   ctx.lineTo(tx(-0.34), tz(-0.35))
   ctx.closePath()
@@ -385,8 +385,8 @@ function makeVF26TopTexture(): T.CanvasTexture {
   ctx.font = '800 14px "Arial", sans-serif'
   ctx.fillText('COMMSCOPE', tx(0), tz(-2.46))
 
-  // Red Haas H badge at nose tip
-  drawHaasEmblem(ctx, tx(0), tz(-2.58), 18)
+  // Red Haas H badge cleanly inside the nose tip
+  drawHaasEmblem(ctx, tx(0), tz(-2.52), 17)
 
   // Uniform Glacier White across ALL sidepod tops & engine cover top (FormulaDream Top-Down!)
   ctx.fillStyle = '#f2f5f9'
@@ -468,33 +468,33 @@ function makeVF26FrontWingTexture(): T.CanvasTexture {
   const fx = (x: number) => ((0.82 - x) / 1.64) * W
   const fz = (z: number, yBase: number) => yBase + (1 - (z + 2.75) / 0.80) * 256
 
-  // TOP HALF: Leading Carbon Mainplane + crisp white MIC Trading Edge (FormulaDream Front & Top!)
+  // TOP HALF: Leading Carbon Mainplane + crisp white MIC Trading Edge parallel to wing sweep!
   drawCarbonPattern(ctx, 0, 0, W, 256)
   for (const s of [-1, 1] as const) {
     ctx.save()
-    ctx.translate(fx(s * 0.48), fz(-2.50, 0))
-    ctx.rotate(s * -0.20)
+    ctx.translate(fx(s * 0.46), fz(-2.46, 0))
+    ctx.rotate(s * 0.30)
     ctx.fillStyle = '#ffffff'
-    ctx.font = '900 42px "Arial Black", sans-serif'
+    ctx.font = '900 40px "Arial Black", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText('MIC', 0, 0)
     ctx.restore()
   }
 
-  // BOTTOM HALF: White Upper Active-Aero Flaps with Giant Bold Black/Red GR! (FormulaDream!)
+  // BOTTOM HALF: White Upper Active-Aero Flaps with Giant Bold Black/Red GR parallel to sweep!
   drawCarbonPattern(ctx, 0, 256, W, 256)
   for (const s of [-1, 1] as const) {
     ctx.fillStyle = '#f4f6fa'
     ctx.beginPath()
-    ctx.moveTo(fx(s * 0.12), fz(-2.44, 256))
-    ctx.lineTo(fx(s * 0.68), fz(-2.34, 256))
-    ctx.lineTo(fx(s * 0.68), fz(-2.06, 256))
+    ctx.moveTo(fx(s * 0.12), fz(-2.42, 256))
+    ctx.lineTo(fx(s * 0.68), fz(-2.22, 256))
+    ctx.lineTo(fx(s * 0.68), fz(-2.02, 256))
     ctx.lineTo(fx(s * 0.12), fz(-2.14, 256))
     ctx.closePath()
     ctx.fill()
 
-    drawGRLogo(ctx, fx(s * 0.42), fz(-2.24, 256), 92, s * -0.14)
+    drawGRLogo(ctx, fx(s * 0.42), fz(-2.22, 256), 84, s * 0.28)
   }
 
   const tex = new T.CanvasTexture(canvas)
@@ -612,7 +612,7 @@ function applyVF26LiveryShader(
   },
   isCarbonMesh: boolean,
 ) {
-  mat.customProgramCacheKey = () => (isCarbonMesh ? 'vf26-carbon-v1' : 'vf26-paint-v1')
+  mat.customProgramCacheKey = () => (isCarbonMesh ? 'vf26-carbon-v2' : 'vf26-paint-v2')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCarMat = { value: carMat }
     shader.uniforms.uSideMap = { value: maps.side }
@@ -665,11 +665,11 @@ function applyVF26LiveryShader(
         vec2 topUV = vec2(clamp((0.96 - vCarPos.x) / 1.92, 0.0, 1.0), zNorm);
         vec3 topCol = texture2D(uTopMap, topUV).rgb;
 
-        // Exact 3D separation between Nose Cone and Front Wing / Endplates
-        float noseFloorY = 0.165 + max(0.0, (vCarPos.z + 2.58) * 0.19);
+        // Exact 3D separation between Nose Cone (z >= -2.65) and Front Wing / Endplates
+        float noseFloorY = 0.168 + max(0.0, (vCarPos.z + 2.60) * 0.21);
         bool inFrontWingZ = vCarPos.z < -1.96;
         bool onFwEndplate = inFrontWingZ && abs(vCarPos.x) > 0.68 && vCarPos.y < 0.44;
-        bool onFrontWingFoil = inFrontWingZ && !onFwEndplate && (abs(vCarPos.x) > 0.135 || vCarPos.y < noseFloorY);
+        bool onFrontWingFoil = inFrontWingZ && !onFwEndplate && (vCarPos.z < -2.65 || abs(vCarPos.x) > 0.132 || vCarPos.y < noseFloorY);
         bool onNoseCone = inFrontWingZ && !onFwEndplate && !onFrontWingFoil;
 
         bool onRearWingZone = vCarPos.z > 2.02 && vCarPos.y > 0.74 && abs(vCarPos.x) < 0.525;
@@ -701,10 +701,11 @@ function applyVF26LiveryShader(
             liveryCol = vec3(0.016, 0.018, 0.024);
           }
         } else if (onFrontWingFoil) {
-          if (cn.y > 0.42 && abs(cn.x) < 0.55) {
+          if (cn.y > 0.42 && abs(cn.x) < 0.50) {
             float fwU = clamp((0.82 - vCarPos.x) / 1.64, 0.0, 1.0);
             float fwZ = clamp((vCarPos.z + 2.75) / 0.80, 0.0, 1.0);
-            if (vCarPos.z < -2.39 && vCarPos.y < 0.22) {
+            float fwMainCutoffZ = -2.42 + abs(vCarPos.x) * 0.34;
+            if (vCarPos.z < fwMainCutoffZ && vCarPos.y < 0.225) {
               liveryCol = texture2D(uFrontWingMap, vec2(fwU, 0.5 + fwZ * 0.5)).rgb;
             } else {
               liveryCol = texture2D(uFrontWingMap, vec2(fwU, fwZ * 0.5)).rgb;

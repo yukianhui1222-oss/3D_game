@@ -430,15 +430,15 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.beginPath()
   ctx.moveTo(tx(0.34), tz(-0.35))
   ctx.lineTo(tx(0.24), tz(-1.20))
-  ctx.lineTo(tx(0.145), tz(-2.20))
-  ctx.quadraticCurveTo(tx(0.115), tz(-2.68), tx(0), tz(-2.71))
-  ctx.quadraticCurveTo(tx(-0.115), tz(-2.68), tx(-0.145), tz(-2.20))
+  ctx.lineTo(tx(0.145), tz(-2.15))
+  ctx.quadraticCurveTo(tx(0.118), tz(-2.60), tx(0), tz(-2.645))
+  ctx.quadraticCurveTo(tx(-0.118), tz(-2.60), tx(-0.145), tz(-2.15))
   ctx.lineTo(tx(-0.24), tz(-1.20))
   ctx.lineTo(tx(-0.34), tz(-0.35))
   ctx.closePath()
   ctx.fill()
 
-  // Signature razor-thin red + white Williams nose outline wrapping cleanly around the nose tip (Image 1!)
+  // Signature razor-thin red + white Williams nose outline wrapping tightly around the nose cone tip!
   ctx.strokeStyle = '#ffffff'
   ctx.lineWidth = 5
   ctx.stroke()
@@ -503,10 +503,10 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.font = 'italic 900 16px "Arial Black", sans-serif'
   ctx.fillText('PIRELLI', tx(0), tz(-2.42))
 
-  // Signature Williams 'W' monogram at the nose tip
+  // Signature Williams 'W' monogram cleanly above the nose tip red-white lip
   ctx.fillStyle = '#ffffff'
-  ctx.font = 'italic 900 34px "Arial Black", sans-serif'
-  ctx.fillText('W', tx(0), tz(-2.56))
+  ctx.font = 'italic 900 32px "Arial Black", sans-serif'
+  ctx.fillText('W', tx(0), tz(-2.51))
 
   // Uniform Glossy Williams Metallic Blue across ALL sidepod tops & engine cover top
   const topBlueGrad = ctx.createLinearGradient(0, tz(1.90), 0, tz(-0.55))
@@ -616,44 +616,37 @@ function makeFW48FrontWingTexture(): T.CanvasTexture {
   const fx = (x: number) => ((0.82 - x) / 1.64) * W
   const fz = (z: number, yBase: number) => yBase + (1 - (z + 2.75) / 0.80) * 256
 
-  // TOP HALF: Lower Mainplane (y < 0.168) — Crisp White Wing Mainplane + Purple 'kraken'
-  drawCarbonPattern(ctx, 0, 0, W, 256)
+  // TOP HALF: Full Swept White Lower Mainplane + Purple "m kraken" (exact match to Image 1!)
+  ctx.fillStyle = '#f2f5fa'
+  ctx.fillRect(0, 0, W, 256)
+  // Narrow dark carbon center under-nose channel
+  drawCarbonPattern(ctx, fx(0.105), 0, fx(-0.105) - fx(0.105), 256)
   for (const s of [-1, 1] as const) {
-    // Sleek swept white mainplane surface from nose pylon out to endplate
-    ctx.fillStyle = '#f1f5fb'
-    ctx.beginPath()
-    ctx.moveTo(fx(s * 0.10), fz(-2.68, 0))
-    ctx.lineTo(fx(s * 0.74), fz(-2.52, 0))
-    ctx.lineTo(fx(s * 0.74), fz(-2.22, 0))
-    ctx.lineTo(fx(s * 0.10), fz(-2.36, 0))
-    ctx.closePath()
-    ctx.fill()
-
-    // Purple 'kraken' aligned cleanly along the swept white mainplane (exact match to Image 1!)
+    // Purple 'm kraken' cleanly centered on the exposed white front wing mainplane!
     ctx.save()
-    ctx.translate(fx(s * 0.42), fz(-2.49, 0))
-    ctx.rotate(s * -0.22)
+    ctx.translate(fx(s * 0.43), fz(-2.55, 0))
+    ctx.rotate(s * 0.22)
     ctx.fillStyle = '#5b45d9'
     ctx.font = '900 44px "Trebuchet MS", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('kraken', 0, 0)
+    ctx.fillText('m kraken', 0, 0)
     ctx.restore()
   }
 
-  // BOTTOM HALF: Upper Carbon Flaps (y >= 0.168) — Pure Carbon + White 'ATLASSIAN' + White Peak
+  // BOTTOM HALF: Upper Carbon Flaps — Pure Carbon + Bold White "ATLASSIAN" + Peak parallel to wing sweep!
   drawCarbonPattern(ctx, 0, 256, W, 256)
   for (const s of [-1, 1] as const) {
     ctx.save()
-    ctx.translate(fx(s * 0.45), fz(-2.31, 256))
-    ctx.rotate(s * -0.18)
+    ctx.translate(fx(s * 0.44), fz(-2.26, 256))
+    ctx.rotate(s * 0.24)
     ctx.fillStyle = '#ffffff'
-    ctx.font = '900 38px "Arial Black", sans-serif'
+    ctx.font = '900 32px "Arial Black", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText('ATLASSIAN', 0, 0)
+    drawAtlassianPeak(ctx, 0, -38, 46, s < 0)
     ctx.restore()
-    drawAtlassianPeak(ctx, fx(s * 0.48), fz(-2.14, 256), 54, s < 0)
   }
 
   const tex = new T.CanvasTexture(canvas)
@@ -878,7 +871,7 @@ function applyFW48LiveryShader(
   },
   isCarbonMesh: boolean,
 ) {
-  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v5' : 'fw48-paint-v5')
+  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v7' : 'fw48-paint-v7')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCarMat = { value: carMat }
     shader.uniforms.uSideMap = { value: maps.side }
@@ -935,11 +928,11 @@ function applyFW48LiveryShader(
         vec2 topUV = vec2(clamp((0.96 - vCarPos.x) / 1.92, 0.0, 1.0), zNorm);
         vec3 topCol = texture2D(uTopMap, topUV).rgb;
 
-        // Exact 3D separation between Nose Cone (high) and Front Wing (low + outboard)!
-        float noseFloorY = 0.165 + max(0.0, (vCarPos.z + 2.58) * 0.19);
+        // Exact 3D separation between Nose Cone (high, z >= -2.65) and Front Wing (low/outboard/front lip)!
+        float noseFloorY = 0.168 + max(0.0, (vCarPos.z + 2.60) * 0.21);
         bool inFrontWingZ = vCarPos.z < -1.96;
         bool onFwEndplate = inFrontWingZ && abs(vCarPos.x) > 0.68 && vCarPos.y < 0.44;
-        bool onFrontWingFoil = inFrontWingZ && !onFwEndplate && (abs(vCarPos.x) > 0.135 || vCarPos.y < noseFloorY);
+        bool onFrontWingFoil = inFrontWingZ && !onFwEndplate && (vCarPos.z < -2.65 || abs(vCarPos.x) > 0.132 || vCarPos.y < noseFloorY);
         bool onNoseCone = inFrontWingZ && !onFwEndplate && !onFrontWingFoil;
 
         bool onRearWingZone = vCarPos.z > 2.02 && vCarPos.y > 0.74 && abs(vCarPos.x) < 0.525;
@@ -971,12 +964,13 @@ function applyFW48LiveryShader(
             liveryCol = vec3(0.016, 0.018, 0.024);
           }
         } else if (onFrontWingFoil) {
-          // Dedicated front wing shader: white lower mainplane (y < 0.162) + dark carbon upper flaps (y >= 0.162),
-          // keeping vertical pylons & flap actuator strakes (abs(cn.x) > 0.55) pure dark carbon!
-          if (cn.y > 0.42 && abs(cn.x) < 0.55) {
+          // Dedicated swept front wing shader: swept white lower mainplane + dark carbon upper flaps,
+          // keeping vertical pylons & flap actuator strakes (abs(cn.x) > 0.50) pure dark carbon!
+          if (cn.y > 0.42 && abs(cn.x) < 0.50) {
             float fwU = clamp((0.82 - vCarPos.x) / 1.64, 0.0, 1.0);
             float fwZ = clamp((vCarPos.z + 2.75) / 0.80, 0.0, 1.0);
-            if (vCarPos.z < -2.39 && vCarPos.y < 0.22) {
+            float fwMainCutoffZ = -2.42 + abs(vCarPos.x) * 0.34;
+            if (vCarPos.z < fwMainCutoffZ && vCarPos.y < 0.225) {
               liveryCol = texture2D(uFrontWingMap, vec2(fwU, 0.5 + fwZ * 0.5)).rgb;
             } else {
               liveryCol = texture2D(uFrontWingMap, vec2(fwU, fwZ * 0.5)).rgb;
