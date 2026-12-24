@@ -184,18 +184,21 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.fillStyle = '#12151c'
     ctx.fill()
 
-    // Signature Williams red-magenta-white nose chine pinstripe (FormulaDream + Launch Renders)
+    // Signature razor-thin Williams red + white nose chine pinstripe (exact match to close-up Image 1!)
     ctx.save()
-    const stripeGrad = ctx.createLinearGradient(px(-2.65), 0, px(-0.38), 0)
-    stripeGrad.addColorStop(0, '#f472b6')
-    stripeGrad.addColorStop(0.45, '#d946ef')
-    stripeGrad.addColorStop(1, '#9333ea')
-    ctx.strokeStyle = stripeGrad
-    ctx.lineWidth = 6
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 4.5
     ctx.beginPath()
-    ctx.moveTo(px(-2.68), py(0.22))
-    ctx.lineTo(px(-1.65), py(0.425))
-    ctx.lineTo(px(-0.42), py(0.555))
+    ctx.moveTo(px(-2.68), py(0.222))
+    ctx.lineTo(px(-1.65), py(0.427))
+    ctx.lineTo(px(-0.42), py(0.557))
+    ctx.stroke()
+    ctx.strokeStyle = '#dc2626'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(px(-2.68), py(0.218))
+    ctx.lineTo(px(-1.65), py(0.423))
+    ctx.lineTo(px(-0.42), py(0.553))
     ctx.stroke()
     ctx.restore()
 
@@ -350,14 +353,16 @@ function makeFW48SideTexture(): T.CanvasTexture {
     drawGulfBadge(ctx, px(1.24), py(0.49), 25)
     drawGulfBadge(ctx, px(-1.26), py(0.44), 19)
 
-    // 8. Stephens, brillio & NVe on cockpit/nose side (FormulaDream Side Profile!)
+    // 8. Stephens, brillio, WILKINSON & NVe on cockpit/nose side (exact match to close-up Image 1!)
     ctx.fillStyle = '#ffffff'
     ctx.font = '700 24px Georgia, serif'
     ctx.fillText('Stephens', px(-0.66), py(0.435))
     ctx.font = '900 21px "Trebuchet MS", sans-serif'
     ctx.fillText('brillio', px(-0.62), py(0.55))
-    ctx.font = 'italic 900 22px "Trebuchet MS", sans-serif'
-    ctx.fillText('NVe', px(-1.74), py(0.35))
+    ctx.font = 'italic 900 26px "Trebuchet MS", sans-serif'
+    ctx.fillText('NVe', px(-1.74), py(0.355))
+    ctx.font = 'italic 700 13px Georgia, serif'
+    ctx.fillText('WILKINSON', px(-2.12), py(0.265))
 
     // 9. Wilkinson Sword tiny crest on shark fin tail
     ctx.fillStyle = '#e2e8f0'
@@ -369,14 +374,7 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.font = '900 21px "Arial Black", sans-serif'
     ctx.fillText('KEEPER', px(-0.64), py(0.24))
 
-    // 11. Front Wing Endplate: betway / JACKPOT CITY (Images 1, 2)
-    ctx.fillStyle = '#ffffff'
-    ctx.font = '900 24px "Arial Black", sans-serif'
-    ctx.fillText('betway', px(-2.36), py(0.275))
-    ctx.font = '800 16px "Arial Black", sans-serif'
-    ctx.fillText('JACKPOT CITY', px(-2.34), py(0.175))
-
-    // 12. Rear Wing Outer Endplate: KOMATSU (white on blue) + Estrella Galicia 0,0 (on silver)
+    // 11. Rear Wing Outer Endplate: KOMATSU (white on blue) + Estrella Galicia 0,0 (on silver)
     ctx.save()
     ctx.translate(px(2.38), py(0.92))
     ctx.rotate(dir * -0.10)
@@ -440,55 +438,19 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.closePath()
   ctx.fill()
 
-  // Signature neon purple-magenta outline wrapping cleanly around the nose cone (Images 1, 2, 5!)
-  const pipeGrad = ctx.createLinearGradient(0, tz(-2.72), 0, tz(-0.50))
-  pipeGrad.addColorStop(0, '#f472b6')
-  pipeGrad.addColorStop(0.25, '#d946ef')
-  pipeGrad.addColorStop(1, '#9333ea')
-  ctx.strokeStyle = pipeGrad
-  ctx.lineWidth = 10
+  // Signature razor-thin red + white Williams nose outline wrapping cleanly around the nose tip (Image 1!)
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 5
+  ctx.stroke()
+  ctx.strokeStyle = '#dc2626'
+  ctx.lineWidth = 2.5
   ctx.stroke()
 
-  // Front Wing Inner Footplates: Crisp White with Kraken purple-indigo text (FormulaDream Top-Down!)
-  for (const s of [-1, 1] as const) {
-    ctx.fillStyle = '#eff4fb'
-    ctx.beginPath()
-    ctx.moveTo(tx(s * 0.14), tz(-2.66))
-    ctx.lineTo(tx(s * 0.72), tz(-2.52))
-    ctx.lineTo(tx(s * 0.72), tz(-2.36))
-    ctx.lineTo(tx(s * 0.14), tz(-2.48))
-    ctx.closePath()
-    ctx.fill()
-
-    // Purple-indigo kraken text on white front wing mainplane lip
-    ctx.save()
-    ctx.translate(tx(s * 0.44), tz(-2.50))
-    ctx.rotate(s * -0.18)
-    ctx.fillStyle = '#5841d8'
-    ctx.font = '900 28px "Trebuchet MS", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('kraken', 0, 0)
-    ctx.restore()
-
-    // Bold white ATLASSIAN + Peak on dark carbon front wing upper flaps
-    ctx.save()
-    ctx.translate(tx(s * 0.44), tz(-2.32))
-    ctx.rotate(s * -0.14)
-    ctx.fillStyle = '#ffffff'
-    ctx.font = '900 26px "Arial Black", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('ATLASSIAN', 0, 0)
-    ctx.restore()
-    drawAtlassianPeak(ctx, tx(s * 0.36), tz(-2.16), 44, s < 0)
-  }
-
-  // Authentic Top-of-Nose Sponsor Stack matching FormulaDream Top-Down + Launch Renders!
+  // Authentic Top-of-Nose Sponsor Stack (strictly on the nose cone — never leaks onto lower front wing!)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
-  // Large White Atlassian Peak ahead of Halo (FormulaDream Top-Down!)
+  // Large White Atlassian Peak ahead of Halo
   drawAtlassianPeak(ctx, tx(0), tz(-0.68), 58, false)
 
   // BARCLAYS
@@ -496,7 +458,7 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.font = '900 22px "Trebuchet MS", sans-serif'
   ctx.fillText('BARCLAYS', tx(0), tz(-0.92))
 
-  // Bold White Racing Number 55 (Carlos Sainz!)
+  // Bold White Racing Number 55
   ctx.fillStyle = '#ffffff'
   ctx.strokeStyle = '#061a4f'
   ctx.lineWidth = 6
@@ -522,27 +484,29 @@ function makeFW48TopTexture(): T.CanvasTexture {
   // brillio
   ctx.fillStyle = '#ffffff'
   ctx.font = '900 30px "Trebuchet MS", sans-serif'
-  ctx.fillText('brillio', tx(0), tz(-2.07))
+  ctx.fillText('brillio', tx(0), tz(-2.06))
 
-  // VAST + KEEPER
+  // VAST
   ctx.fillStyle = '#ffffff'
   ctx.font = '800 20px "Arial Black", sans-serif'
-  ctx.fillText('VAST', tx(0), tz(-2.22))
-  ctx.fillStyle = '#facc15'
-  ctx.font = '900 15px "Arial Black", sans-serif'
+  ctx.fillText('VAST', tx(0), tz(-2.20))
+
+  // Clean crisp WHITE KEEPER (exact match to close-up Image 1!)
+  ctx.fillStyle = '#f8fafc'
+  ctx.font = '800 17px "Arial", sans-serif'
   ctx.fillText('KEEPER', tx(0), tz(-2.31))
 
-  // PIRELLI bar
+  // PIRELLI crisp bar
   ctx.fillStyle = '#ffffff'
-  ctx.fillRect(tx(0.085), tz(-2.42) - 10, tx(-0.085) - tx(0.085), 20)
-  ctx.fillStyle = '#0b3db5'
+  ctx.fillRect(tx(0.082), tz(-2.42) - 10, tx(-0.082) - tx(0.082), 20)
+  ctx.fillStyle = '#123682'
   ctx.font = 'italic 900 16px "Arial Black", sans-serif'
   ctx.fillText('PIRELLI', tx(0), tz(-2.42))
 
   // Signature Williams 'W' monogram at the nose tip
   ctx.fillStyle = '#ffffff'
   ctx.font = 'italic 900 34px "Arial Black", sans-serif'
-  ctx.fillText('W', tx(0), tz(-2.57))
+  ctx.fillText('W', tx(0), tz(-2.56))
 
   // Uniform Glossy Williams Metallic Blue across ALL sidepod tops & engine cover top
   const topBlueGrad = ctx.createLinearGradient(0, tz(1.90), 0, tz(-0.55))
@@ -633,6 +597,104 @@ function makeNuveenTexture(): T.CanvasTexture {
   const tex = new T.CanvasTexture(c)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
+  return tex
+}
+
+// ----------------------------------------------------------------------------
+// 4B. DEDICATED FRONT WING MAP (1024 x 512) — ZERO NOSE GHOSTING!
+//     Top half (y: 0..256)    = Lower White Mainplane Strip + Purple 'kraken'
+//     Bottom half (y: 256..512) = Upper Dark Carbon Flaps + White 'ATLASSIAN' & Peak
+// ----------------------------------------------------------------------------
+function makeFW48FrontWingTexture(): T.CanvasTexture {
+  const W = 1024
+  const H = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+
+  const fx = (x: number) => ((0.82 - x) / 1.64) * W
+  const fz = (z: number, yBase: number) => yBase + (1 - (z + 2.75) / 0.80) * 256
+
+  // TOP HALF: Lower Mainplane (y < 0.168) — Crisp White Wing Mainplane + Purple 'kraken'
+  drawCarbonPattern(ctx, 0, 0, W, 256)
+  for (const s of [-1, 1] as const) {
+    // Sleek swept white mainplane surface from nose pylon out to endplate
+    ctx.fillStyle = '#f1f5fb'
+    ctx.beginPath()
+    ctx.moveTo(fx(s * 0.10), fz(-2.68, 0))
+    ctx.lineTo(fx(s * 0.74), fz(-2.52, 0))
+    ctx.lineTo(fx(s * 0.74), fz(-2.22, 0))
+    ctx.lineTo(fx(s * 0.10), fz(-2.36, 0))
+    ctx.closePath()
+    ctx.fill()
+
+    // Purple 'kraken' aligned cleanly along the swept white mainplane (exact match to Image 1!)
+    ctx.save()
+    ctx.translate(fx(s * 0.42), fz(-2.49, 0))
+    ctx.rotate(s * -0.22)
+    ctx.fillStyle = '#5b45d9'
+    ctx.font = '900 44px "Trebuchet MS", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('kraken', 0, 0)
+    ctx.restore()
+  }
+
+  // BOTTOM HALF: Upper Carbon Flaps (y >= 0.168) — Pure Carbon + White 'ATLASSIAN' + White Peak
+  drawCarbonPattern(ctx, 0, 256, W, 256)
+  for (const s of [-1, 1] as const) {
+    ctx.save()
+    ctx.translate(fx(s * 0.45), fz(-2.31, 256))
+    ctx.rotate(s * -0.18)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = '900 38px "Arial Black", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('ATLASSIAN', 0, 0)
+    ctx.restore()
+    drawAtlassianPeak(ctx, fx(s * 0.48), fz(-2.14, 256), 54, s < 0)
+  }
+
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 8
+  tex.needsUpdate = true
+  return tex
+}
+
+// ----------------------------------------------------------------------------
+// 4C. DEDICATED FRONT WING ENDPLATE MAP (512 x 512) — Pure Carbon + betway/JACKPOT CITY & airia!
+//     Top half (y: 0..256)    = Outer Face (betway + JACKPOT CITY)
+//     Bottom half (y: 256..512) = Inner Face (airia)
+// ----------------------------------------------------------------------------
+function makeFW48FwEndplateTexture(): T.CanvasTexture {
+  const W = 512
+  const H = 512
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')!
+  drawCarbonPattern(ctx, 0, 0, W, H)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  // Outer face (top half): crisp white betway + JACKPOT CITY (exact match to Image 1!)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '900 62px "Arial Black", sans-serif'
+  ctx.fillText('betway', W * 0.52, 92)
+  ctx.font = '900 40px "Arial Black", sans-serif'
+  ctx.fillText('JACKPOT CITY', W * 0.50, 178)
+
+  // Inner face (bottom half): crisp white airia
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '800 58px "Trebuchet MS", sans-serif'
+  ctx.fillText('airia', W * 0.50, 368)
+
+  const tex = new T.CanvasTexture(c)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 8
+  tex.needsUpdate = true
   return tex
 }
 
@@ -811,16 +873,20 @@ function applyFW48LiveryShader(
     top: T.CanvasTexture
     rear: T.CanvasTexture
     nuveen: T.CanvasTexture
+    frontWing: T.CanvasTexture
+    fwEndplate: T.CanvasTexture
   },
   isCarbonMesh: boolean,
 ) {
-  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v4' : 'fw48-paint-v4')
+  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v5' : 'fw48-paint-v5')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCarMat = { value: carMat }
     shader.uniforms.uSideMap = { value: maps.side }
     shader.uniforms.uTopMap = { value: maps.top }
     shader.uniforms.uRearMap = { value: maps.rear }
     shader.uniforms.uNuveenMap = { value: maps.nuveen }
+    shader.uniforms.uFrontWingMap = { value: maps.frontWing }
+    shader.uniforms.uFwEndplateMap = { value: maps.fwEndplate }
     shader.uniforms.uIsCarbon = { value: isCarbonMesh ? 1.0 : 0.0 }
 
     shader.vertexShader = shader.vertexShader
@@ -846,6 +912,8 @@ function applyFW48LiveryShader(
         uniform sampler2D uTopMap;
         uniform sampler2D uRearMap;
         uniform sampler2D uNuveenMap;
+        uniform sampler2D uFrontWingMap;
+        uniform sampler2D uFwEndplateMap;
         uniform float uIsCarbon;
         varying vec3 vCarPos;
         varying vec3 vCarNrm;`,
@@ -863,24 +931,26 @@ function applyFW48LiveryShader(
           : vec2(zNorm, 0.5 + yNorm * 0.5);
         vec3 sideCol = texture2D(uSideMap, sideUV).rgb;
 
-        // Top-down map (upright nose stack + front wing footplates & flaps)
+        // Top-down map (upright nose stack + engine cover top)
         vec2 topUV = vec2(clamp((0.96 - vCarPos.x) / 1.92, 0.0, 1.0), zNorm);
         vec3 topCol = texture2D(uTopMap, topUV).rgb;
 
-        // Determine surface zone
+        // Exact 3D separation between Nose Cone (high) and Front Wing (low + outboard)!
+        float noseFloorY = 0.165 + max(0.0, (vCarPos.z + 2.58) * 0.19);
+        bool inFrontWingZ = vCarPos.z < -1.96;
+        bool onFwEndplate = inFrontWingZ && abs(vCarPos.x) > 0.68 && vCarPos.y < 0.44;
+        bool onFrontWingFoil = inFrontWingZ && !onFwEndplate && (abs(vCarPos.x) > 0.135 || vCarPos.y < noseFloorY);
+        bool onNoseCone = inFrontWingZ && !onFwEndplate && !onFrontWingFoil;
+
         bool onRearWingZone = vCarPos.z > 2.02 && vCarPos.y > 0.74 && abs(vCarPos.x) < 0.525;
         bool onRearWingFoil = onRearWingZone && abs(cn.z) > 0.22;
         bool onRearInnerEP = vCarPos.z > 1.96 && vCarPos.y > 0.44 && abs(vCarPos.x) > 0.46 && (vCarPos.x * cn.x < -0.15);
-        bool onFrontWingTop = vCarPos.z < -1.96 && vCarPos.y < 0.36 && abs(vCarPos.x) < 0.76 && cn.y > 0.42;
-        // Top projection on nose/front-wing + strictly flat upper surfaces (prevents bleeding onto angled engine-cover logos!)
-        bool onNoseTop = vCarPos.z < -0.25 && vCarPos.z > -2.74 && abs(vCarPos.x) < 0.36 && cn.y > 0.46;
+        bool onNoseTop = (onNoseCone || (vCarPos.z >= -1.96 && vCarPos.z < -0.25 && abs(vCarPos.x) < 0.36)) && cn.y > 0.46;
         bool onFlatUpperTop = vCarPos.z >= -0.25 && vCarPos.z < 1.92 && vCarPos.y > 0.45 && cn.y > 0.74;
-        // Full carbon Halo hoop + front pillar (prevents any blue/copper leak onto Halo!)
         bool onHalo = vCarPos.z > -0.74 && vCarPos.z < 0.28 && vCarPos.y > 0.74 && vCarPos.y < 0.99 && abs(vCarPos.x) < 0.38
           && (vCarPos.z < 0.14 || abs(vCarPos.x) > 0.185);
         bool onTCamZone = vCarPos.y > 1.045 && vCarPos.z > 0.05 && vCarPos.z < 0.65 && abs(vCarPos.x) < 0.26;
         bool onRearCrashCenter = vCarPos.z > 1.84 && abs(vCarPos.x) < 0.22 && vCarPos.y < 0.66;
-        // Strictly central engine cover & dorsal shark fin (never bleeds onto carbon rear suspension arms!)
         bool onEngineCover = vCarPos.z > 0.16 && vCarPos.z < 1.92 && vCarPos.y > 0.60 && abs(vCarPos.x) < 0.36;
 
         vec3 liveryCol = sideCol;
@@ -888,6 +958,32 @@ function applyFW48LiveryShader(
           liveryCol = vec3(0.015, 0.017, 0.023);
         } else if (onRearCrashCenter) {
           liveryCol = vec3(0.014, 0.016, 0.022);
+        } else if (onFwEndplate) {
+          // Pure carbon front-wing endplates with crisp betway/JACKPOT CITY (outer) & airia (inner) — ZERO pink/blue bleed!
+          float fwEpU = clamp((vCarPos.z + 2.66) / 0.62, 0.0, 1.0);
+          float fwEpV = clamp((vCarPos.y - 0.09) / 0.30, 0.0, 1.0);
+          float outFace = vCarPos.x * cn.x;
+          if (outFace > 0.35 && abs(vCarPos.x) < 0.84) {
+            liveryCol = texture2D(uFwEndplateMap, vec2(isRight ? 1.0 - fwEpU : fwEpU, 0.5 + fwEpV * 0.5)).rgb;
+          } else if (outFace < -0.35) {
+            liveryCol = texture2D(uFwEndplateMap, vec2(isRight ? fwEpU : 1.0 - fwEpU, fwEpV * 0.5)).rgb;
+          } else {
+            liveryCol = vec3(0.016, 0.018, 0.024);
+          }
+        } else if (onFrontWingFoil) {
+          // Dedicated front wing shader: white lower mainplane (y < 0.162) + dark carbon upper flaps (y >= 0.162),
+          // keeping vertical pylons & flap actuator strakes (abs(cn.x) > 0.55) pure dark carbon!
+          if (cn.y > 0.42 && abs(cn.x) < 0.55) {
+            float fwU = clamp((0.82 - vCarPos.x) / 1.64, 0.0, 1.0);
+            float fwZ = clamp((vCarPos.z + 2.75) / 0.80, 0.0, 1.0);
+            if (vCarPos.z < -2.39 && vCarPos.y < 0.22) {
+              liveryCol = texture2D(uFrontWingMap, vec2(fwU, 0.5 + fwZ * 0.5)).rgb;
+            } else {
+              liveryCol = texture2D(uFrontWingMap, vec2(fwU, fwZ * 0.5)).rgb;
+            }
+          } else {
+            liveryCol = vec3(0.016, 0.018, 0.024);
+          }
         } else if (onRearWingZone) {
           if (onRearWingFoil) {
             if (cn.z < 0.0) {
@@ -904,7 +1000,7 @@ function applyFW48LiveryShader(
           float epU = clamp((vCarPos.z - 2.04) / 0.62, 0.0, 1.0);
           float epV = clamp((vCarPos.y - 0.48) / 0.52, 0.0, 1.0);
           liveryCol = texture2D(uNuveenMap, vec2(isRight ? epU : 1.0 - epU, epV)).rgb;
-        } else if (onFrontWingTop || onNoseTop) {
+        } else if (onNoseTop) {
           float blend = smoothstep(0.46, 0.72, cn.y);
           liveryCol = mix(sideCol, topCol, blend);
         } else if (onFlatUpperTop) {
@@ -913,17 +1009,13 @@ function applyFW48LiveryShader(
         }
 
         if (uIsCarbon > 0.5) {
-          // Keep authentic dark carbon weave on floor/halo/suspension/diffuser,
-          // while projecting Williams Royal Blue engine cover + shark fin + Duracell + Atlassian
-          // and carbon-zone sponsors (KEEPER on bargeboard, betway/JACKPOT CITY on FW endplates,
-          // kraken/ATLASSIAN on front wing, BARCLAYS/ATLASSIAN on rear wing)!
           #include <map_fragment>
           bool carbonLiveryZone =
             onEngineCover ||
             onRearWingZone ||
             onRearInnerEP ||
-            onFrontWingTop ||
-            (vCarPos.z < -2.02 && abs(vCarPos.x) > 0.72 && vCarPos.y < 0.42) ||
+            onFrontWingFoil ||
+            onFwEndplate ||
             (vCarPos.z > -0.96 && vCarPos.z < -0.34 && abs(vCarPos.x) > 0.62 && vCarPos.y > 0.08 && vCarPos.y < 0.44);
           if (carbonLiveryZone) {
             diffuseColor.rgb = liveryCol;
@@ -982,6 +1074,8 @@ export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
     top: makeFW48TopTexture(),
     rear: makeFW48RearWingTexture(),
     nuveen: makeNuveenTexture(),
+    frontWing: makeFW48FrontWingTexture(),
+    fwEndplate: makeFW48FwEndplateTexture(),
   }
 
   let jackpotWheelTex: T.CanvasTexture | null = null
