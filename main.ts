@@ -4512,7 +4512,7 @@ async function init() {
       h = innerHeight,
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across mobile, compact laptops, 1080p, 1440p, ultrawide, 4K & TVs
-    const uiScale = clamp(Math.min(w / 1520, h / 780), 0.56, 2.65)
+    const uiScale = clamp(Math.min(w / 1520, h / 860), 0.56, 2.65)
     const resultsScale = clamp(Math.min(w / 1400, h / 1060), 0.55, 2.4)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
     document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))

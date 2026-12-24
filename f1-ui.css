@@ -1584,6 +1584,7 @@ header,
 }
 #menu {
   zoom: var(--ui-scale, 1) !important;
+  top: 51.5% !important;
   max-width: min(460px, calc((100vw - 24px) / var(--ui-scale, 1))) !important;
 }
 @media (max-width: 640px) {
