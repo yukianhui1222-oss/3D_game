@@ -632,9 +632,9 @@ export function buildWorld(scene: T.Scene, course: Circuit) {
         (i + j) % 2 ? 0xeeeaff : 0x10101c,
       )
   if (!bay) {
-    // Painted 20-slot staggered F1 starting grid boxes (8 m spacing, alternating ±3.8 m).
+    // Painted 20-slot staggered F1 starting grid boxes (8 m spacing, alternating ±3.8 m) behind the start line.
     for (let slot = 0; slot < 20; slot++) {
-      const d = slot * 8
+      const d = -5 - slot * 8
       const side = slot % 2 ? -3.8 : 3.8
       const ang = yaw(d)
       const c = point(d, side)
