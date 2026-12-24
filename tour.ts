@@ -42,6 +42,12 @@ import {
   isPromoReady,
   tierEmblemSvg,
 } from './ranked.ts'
+import {
+  calendar2026,
+  computeStandings,
+  loadChampionship,
+  resetChampionship,
+} from './championship.ts'
 import { skies } from './weather.ts'
 import { palette, swatches, decals } from './styling.ts'
 import { drawAtlas } from './atlas.ts'
@@ -72,6 +78,8 @@ type Hooks = {
   tune: () => number
   click: () => void
   launchRanked?: () => void
+  launchChampionshipRound?: (trackId: string) => void
+  championshipIdentity?: () => { team: string; code: string }
 }
 export function tour(p: Career, hooks: Hooks) {
   const panel = $('tour') as HTMLDialogElement,
@@ -94,6 +102,7 @@ export function tour(p: Career, hooks: Hooks) {
   }
   let tab = 0,
     screen = 0,
+    champView = 0,
     focus = 0,
     part = 0,
     level = 1,
@@ -156,6 +165,7 @@ export function tour(p: Career, hooks: Hooks) {
     if (tab === 0) map()
     if (tab === 1) shop()
     if (tab === 2) driver()
+    if (tab === 3) championship()
     status()
     panel.scrollTop = scroll
     if (prev) body.querySelector<HTMLElement>('[data-do="' + prev + '"]')?.focus({ preventScroll: true })
@@ -342,6 +352,91 @@ export function tour(p: Career, hooks: Hooks) {
         )
         .join('')}</div>`
   }
+  function championship() {
+    const ident = hooks.championshipIdentity?.() ?? { team: getCar(p.driver).name, code: 'YOU' }
+    const state = loadChampionship(ident.team, ident.code)
+    const { drivers, constructors, completed, nextRound } = computeStandings(state)
+    const pDriverIdx = drivers.findIndex((d) => d.you)
+    const pDriver = drivers[pDriverIdx]
+    const pCtorIdx = constructors.findIndex((c) => c.hasPlayer)
+    const pCtor = constructors[pCtorIdx]
+    const nextIdx = nextRound ? calendar2026.indexOf(nextRound) : -1
+    const fmtLap = (s: number | null) => {
+      if (!s || !Number.isFinite(s)) return '—'
+      const m = Math.floor(s / 60)
+      const sec = (s % 60).toFixed(2).padStart(5, '0')
+      return `${m}:${sec}`
+    }
+    const tableHtml =
+      champView === 0
+        ? `<div class="champTable">
+            <div class="ctHead"><span>POS</span><span>DRIVER</span><span>TEAM</span><span>WINS</span><span>POD</span><span>PTS</span></div>
+            <div class="ctBody">${drivers
+              .map(
+                (d, i) => `<div class="ctRow${d.you ? ' you' : ''}${i === 0 ? ' leader' : ''}">
+                  <span class="ctPos">${i + 1}</span>
+                  <span class="ctDriver"><i class="ctBar" style="background:${d.color}"></i><b>${d.code}</b>${d.you ? '<em class="ctYou">YOU</em>' : ''}</span>
+                  <span class="ctTeam">${d.shortTeam}</span>
+                  <span class="ctNum">${d.wins}</span>
+                  <span class="ctNum">${d.podiums}</span>
+                  <span class="ctPts">${d.points}</span>
+                </div>`,
+              )
+              .join('')}</div>
+          </div>`
+        : champView === 1
+        ? `<div class="champTable ctor">
+            <div class="ctHead"><span>POS</span><span>CONSTRUCTOR</span><span>DRIVERS</span><span>WINS</span><span>POD</span><span>PTS</span></div>
+            <div class="ctBody">${constructors
+              .map(
+                (c, i) => `<div class="ctRow${c.hasPlayer ? ' you' : ''}${i === 0 ? ' leader' : ''}">
+                  <span class="ctPos">${i + 1}</span>
+                  <span class="ctDriver"><i class="ctBar" style="background:${c.color}"></i><b>${c.short}</b></span>
+                  <span class="ctTeam">${c.drivers[0]} · ${c.drivers[1]}</span>
+                  <span class="ctNum">${c.wins}</span>
+                  <span class="ctNum">${c.podiums}</span>
+                  <span class="ctPts">${c.points}</span>
+                </div>`,
+              )
+              .join('')}</div>
+          </div>`
+        : `<div class="champCalendar">${calendar2026
+            .map((r, i) => {
+              const res = state.rounds[r.trackId]
+              const isNext = nextRound?.trackId === r.trackId
+              return `<button class="calCard${res ? ' done' : ''}${isNext ? ' next' : ''}" data-do="champRace:${i}" style="--acc:${r.accent}">
+                <div class="calTop"><span>R${String(r.round).padStart(2, '0')}</span><em>${res ? 'P' + res.playerPos + ' · +' + res.playerPts + ' PTS' : isNext ? 'NEXT GP' : r.lengthKm + ' KM'}</em></div>
+                <strong>${r.name}</strong>
+                <small>${res ? 'Best lap ' + fmtLap(res.bestLap) : r.country}</small>
+              </button>`
+            })
+            .join('')}</div>`
+
+    body.innerHTML = `
+      <div class="champHero">
+        <div class="champHeroLeft">
+          <small>2026 FIA FORMULA 1 WORLD CHAMPIONSHIP · ${completed} / 24 ROUNDS</small>
+          <h3>${completed >= 24 ? (pDriverIdx === 0 ? '2026 WORLD CHAMPION' : 'SEASON COMPLETE') : nextRound ? 'ROUND ' + String(nextRound.round).padStart(2, '0') + ' · ' + nextRound.name.toUpperCase() : '2026 SEASON'}</h3>
+          <div class="champStats">
+            <div><small>WDC POS</small><strong>P${pDriverIdx + 1}</strong></div>
+            <div><small>DRIVER PTS</small><strong>${pDriver?.points ?? 0}</strong></div>
+            <div><small>WCC POS</small><strong>P${pCtorIdx + 1}</strong></div>
+            <div><small>TEAM PTS</small><strong>${pCtor?.points ?? 0}</strong></div>
+          </div>
+        </div>
+        <div class="champHeroRight">
+          ${nextIdx >= 0 ? `<button class="primary" data-do="champRace:${nextIdx}">RACE ROUND ${String(nextRound!.round).padStart(2, '0')} →</button>` : ''}
+          <button class="champResetBtn" data-do="champReset:0">Reset 2026 Season</button>
+        </div>
+      </div>
+      <div class="champSubTabs">
+        <button data-do="champTab:0" aria-pressed="${champView === 0}">Drivers' Championship (22)</button>
+        <button data-do="champTab:1" aria-pressed="${champView === 1}">Constructors' Championship (11)</button>
+        <button data-do="champTab:2" aria-pressed="${champView === 2}">24-Race Calendar</button>
+      </div>
+      ${tableHtml}
+    `
+  }
   panel.onclick = (event) => {
     const el = (event.target as Element).closest('button')
     if (!el || el.disabled) return
@@ -366,6 +461,26 @@ export function tour(p: Career, hooks: Hooks) {
         panel.close()
         if (hooks.launchRanked) hooks.launchRanked()
         return
+      case 'champTab':
+        champView = n
+        break
+      case 'champRace': {
+        const roundItem = calendar2026[n]
+        if (roundItem && hooks.launchChampionshipRound) {
+          launching = true
+          panel.close()
+          hooks.launchChampionshipRound(roundItem.trackId)
+          return
+        }
+        break
+      }
+      case 'champReset': {
+        const ident = hooks.championshipIdentity?.() ?? { team: getCar(p.driver).name, code: 'YOU' }
+        resetChampionship(ident.team, ident.code)
+        message = '2026 Championship reset'
+        hooks.click()
+        break
+      }
       case 'chapter':
         focus = n * 4
         break

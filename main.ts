@@ -89,6 +89,7 @@ import { makeGates, makeTrails, chime } from './effects.ts'
 import { buildWorld } from './world.ts'
 import { createNet, type RoomPlayer, type RoomState } from './net.ts'
 import {
+  fetchTrackTop10,
   getSessionUser,
   loadCloudProfile,
   onAuthChange,
@@ -96,8 +97,10 @@ import {
   signIn,
   signOut,
   signUp,
+  submitTrackLapRecord,
   type CloudProfile,
 } from './profile.ts'
+import { loadChampionship, recordChampionshipRound } from './championship.ts'
 import type { User } from '@supabase/supabase-js'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -661,6 +664,34 @@ async function init() {
       try { localStorage.setItem('nr.queueMode', 'match') } catch {}
       syncQueueModeUi()
       beginMenuMatch()
+    },
+    championshipIdentity: () => {
+      const raw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
+      return {
+        team: fleet[selected]?.name ?? 'Mercedes-AMG W17',
+        code: raw && raw !== 'DRI' ? raw : 'YOU',
+      }
+    },
+    launchChampionshipRound: (trackId: string) => {
+      const idx = circuits.findIndex((c) => c.id === trackId)
+      if (idx < 0) return
+      document.body.classList.remove('inWorkshop')
+      event = undefined
+      round = -1
+      onlineRace = false
+      mode = 0
+      choice = idx
+      set('gpTrack', choice + 1)
+      qualiCheck.checked = false
+      raceControl.requestQualifying(false)
+      if (aiCount < 10) {
+        aiCount = 19
+        set('aiCount', aiCount)
+        updateAiLabel()
+      }
+      loadCourse()
+      applyCar()
+      start(true)
     },
   })
   function openHub(page: number, focus = -1) {
@@ -1644,6 +1675,55 @@ async function init() {
   const stageProfCanvas = $('stageProfile') as HTMLCanvasElement
   const stageProfCtx = stageProfCanvas.getContext('2d')!
 
+  let stageLbReqId = 0
+  const escHtml = (s: string) =>
+    s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch)
+  const fmtMs = (ms: number) => {
+    const s = ms / 1000
+    const m = Math.floor(s / 60)
+    const sec = (s % 60).toFixed(2).padStart(5, '0')
+    return `${m}:${sec}`
+  }
+  function loadStageLeaderboard(trackId: string) {
+    const reqId = ++stageLbReqId
+    const rowsEl = $('stageLbRows')
+    text('stageLbTitle', lang === 'zh' ? '全服 TOP 10 最快圈速' : 'GLOBAL TOP 10 LAPS')
+    text('stageLbStatus', lang === 'zh' ? '加载中…' : 'LOADING…')
+    rowsEl.innerHTML = `<div class="slbEmpty">${lang === 'zh' ? '正在同步 Supabase 纪录…' : 'Loading Supabase records…'}</div>`
+    void fetchTrackTop10(trackId).then(({ data, error }) => {
+      if (reqId !== stageLbReqId) return
+      if (error) {
+        text('stageLbStatus', 'SETUP')
+        rowsEl.innerHTML = `<div class="slbEmpty">${
+          lang === 'zh'
+            ? '需先在 Supabase SQL Editor 运行 supabase-setup.sql 启用全服圈速榜'
+            : 'Run supabase-setup.sql in Supabase to enable Global Top 10'
+        }</div>`
+        return
+      }
+      text('stageLbStatus', data.length ? `${data.length} / 10` : 'OPEN')
+      if (!data.length) {
+        rowsEl.innerHTML = `<div class="slbEmpty">${
+          lang === 'zh'
+            ? '暂无全服纪录 · 登录后跑出有效单圈即可上榜！'
+            : 'No records yet · Sign in & set a valid lap!'
+        }</div>`
+        return
+      }
+      rowsEl.innerHTML = data
+        .map((r, i) => {
+          const isMe = !!currentUser && r.user_id === currentUser.id
+          const shortCar = (r.car_name || '').split(' ').slice(0, 2).join(' ')
+          return `<div class="slbRow${isMe ? ' you' : ''}${i < 3 ? ' p' + (i + 1) : ''}">
+            <span class="slbPos">${i + 1}</span>
+            <span class="slbName">${escHtml(r.driver_name)}</span>
+            <span class="slbCar">${escHtml(shortCar)}</span>
+            <span class="slbTime">${fmtMs(r.lap_time_ms)}</span>
+          </div>`
+        })
+        .join('')
+    })
+  }
   function showStageInfo(idx: number) {
     previewChoice = idx
     const c = circuits[idx]
@@ -1656,6 +1736,7 @@ async function init() {
     text('stageElev', '↕ ' + elev)
     $('stageLoc').style.color = c.colors[0]
     $('stageConfirm').style.background = `linear-gradient(90deg, ${c.colors[0]}, #54ffcb)`
+    loadStageLeaderboard(c.id)
   }
 
   function renderStage(now: number) {
@@ -2576,11 +2657,34 @@ async function init() {
               : `PROMO READY · TOP ${t.reqPos} & ${t.reqPeak} KM/H`
         }
       }
+      if (fSnap.bestLap && fSnap.bestLap > 5 && currentUser && !inCity()) {
+        void submitTrackLapRecord({
+          trackId: course.id,
+          userId: currentUser.id,
+          driverName: cloudName || driverName(),
+          carName: pName,
+          lapTimeSec: fSnap.bestLap,
+        })
+      }
+      let champResultPts: number | null = null
+      if (!onlineRace && !raceControl.qualifying && !inCity()) {
+        const curChamp = loadChampionship(pName, pCode)
+        const recorded = recordChampionshipRound(curChamp, {
+          trackId: course.id,
+          playerTeam: pName,
+          playerCode: pCode,
+          board: board.map((r) => ({ code: r.code, you: r.you })),
+          bestLap: fSnap.bestLap,
+        })
+        if (recorded) champResultPts = recorded.result.playerPts
+      }
       $('finishMetrics').innerHTML =
         `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
         `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
         (isRankedMatch
           ? `<div class="fmCard gold"><small>${lang === 'zh' ? `排位积分 · 总计 ${totalSeasonPts}` : `RANKED PTS · TOTAL ${totalSeasonPts}`}</small><strong>+${earnedPts}</strong></div>`
+          : champResultPts !== null
+          ? `<div class="fmCard gold"><small>${lang === 'zh' ? '2026 锦标赛积分' : '2026 WDC POINTS'}</small><strong>+${champResultPts}</strong></div>`
           : `<div class="fmCard"><small>${lang === 'zh' ? '人机练习（不计入排位）' : 'VS AI · UNRANKED'}</small><strong>—</strong></div>`) +
         (promoBanner
           ? `<div class="fmCard gold"><small>${lang === 'zh' ? '段位状态' : 'TIER STATUS'}</small><strong>${promoBanner}</strong></div>`

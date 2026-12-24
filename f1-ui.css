@@ -1974,6 +1974,366 @@ body.srCollapsed #tour.workshop #srToggleList {
   display: none !important;
 }
 
+/* ── Global Top 10 Track Leaderboard inside Track Picker (#stageLeaderboard) ── */
+#picker[open] .stageVisual {
+  position: relative;
+}
+#stageLeaderboard {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: clamp(230px, 23vw, 310px);
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 2px solid var(--f1-cyan);
+  background: rgba(7, 10, 18, 0.84);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  z-index: 4;
+}
+.slbHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.slbHead strong {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+}
+.slbHead span {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--f1-cyan);
+}
+#stageLbRows {
+  overflow-y: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: thin;
+}
+.slbRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.03);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.slbRow.you {
+  background: rgba(0, 229, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+}
+.slbPos {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.68);
+  font-weight: 800;
+}
+.slbRow.p1 .slbPos { color: #ffd700; }
+.slbRow.p2 .slbPos { color: #cbd5e1; }
+.slbRow.p3 .slbPos { color: #f59e0b; }
+.slbName {
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slbCar {
+  color: rgba(203, 213, 225, 0.65);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.slbTime {
+  color: var(--f1-cyan);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.slbEmpty {
+  padding: 12px 8px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(203, 213, 225, 0.78);
+  text-align: center;
+}
+@media (max-width: 980px) {
+  #stageLeaderboard {
+    display: none;
+  }
+}
+
+/* ── 2026 FIA F1 World Championship Tab inside #tour ─────────────────────── */
+.champHero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--f1-line);
+  border-left: 4px solid var(--f1-red);
+  background: linear-gradient(125deg, rgba(225, 6, 0, 0.14), rgba(10, 14, 24, 0.92) 55%);
+  margin-bottom: 14px;
+}
+.champHeroLeft > small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--f1-cyan);
+}
+.champHeroLeft h3 {
+  margin: 4px 0 12px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(18px, 1.8vw, 24px);
+  font-weight: 900;
+  color: #ffffff;
+}
+.champStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.champStats > div {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  min-width: 82px;
+}
+.champStats small {
+  display: block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(203, 213, 225, 0.72);
+}
+.champStats strong {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.champHeroRight {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 190px;
+}
+.champResetBtn {
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(226, 232, 240, 0.85);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.champResetBtn:hover {
+  border-color: var(--f1-red);
+  color: #ffffff;
+}
+.champSubTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.champSubTabs button {
+  padding: 8px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--f1-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(226, 232, 240, 0.82);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.champSubTabs button[aria-pressed='true'] {
+  border-color: var(--f1-cyan);
+  background: rgba(0, 229, 255, 0.14);
+  color: #ffffff;
+}
+.champTable {
+  border-radius: 10px;
+  border: 1px solid var(--f1-line);
+  background: rgba(8, 12, 20, 0.78);
+  overflow: hidden;
+  font-family: 'Rajdhani', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ctHead,
+.ctRow {
+  display: grid;
+  grid-template-columns: 48px minmax(110px, 1.1fr) minmax(110px, 1.2fr) 64px 64px 74px;
+  align-items: center;
+  padding: 8px 14px;
+  gap: 8px;
+}
+.ctHead {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: rgba(148, 163, 184, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+.ctBody {
+  max-height: 46vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ctRow {
+  font-size: 15px;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.ctRow.you {
+  background: rgba(0, 229, 255, 0.12);
+  border-left: 3px solid var(--f1-cyan);
+}
+.ctRow.leader .ctPos {
+  color: #ffd700;
+}
+.ctPos {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: rgba(226, 232, 240, 0.8);
+}
+.ctDriver {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+}
+.ctBar {
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.ctYou {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--f1-cyan);
+  color: #04131a;
+}
+.ctTeam {
+  color: rgba(203, 213, 225, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctNum {
+  text-align: center;
+  color: rgba(226, 232, 240, 0.82);
+}
+.ctPts {
+  text-align: right;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.champCalendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+.calCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--f1-line);
+  border-top: 2px solid var(--acc, var(--f1-red));
+  background: rgba(12, 16, 26, 0.85);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+.calCard:hover {
+  border-color: var(--f1-cyan);
+  background: rgba(20, 28, 44, 0.92);
+  transform: translateY(-1px);
+}
+.calCard.next {
+  border-color: var(--f1-red);
+  box-shadow: 0 0 16px rgba(225, 6, 0, 0.25);
+}
+.calCard.done {
+  background: rgba(0, 229, 255, 0.06);
+}
+.calTop {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.calTop span {
+  color: rgba(148, 163, 184, 0.9);
+}
+.calTop em {
+  font-style: normal;
+  color: var(--f1-cyan);
+}
+.calCard.next .calTop em {
+  color: #ff4d4d;
+}
+.calCard strong {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.calCard small {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(203, 213, 225, 0.72);
+}
+
 /* Respect accessibility motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,

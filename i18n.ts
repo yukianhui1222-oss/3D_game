@@ -5,6 +5,7 @@ export const supportedLangs: readonly Lang[] = ['en', 'zh', 'ja', 'es', 'fr', 'm
 const dict: Record<Lang, Record<string, string>> = {
   en: {
     openTour: 'Season',
+    tabWdc: '2026 WDC',
     openOnline: 'Online',
     openProfile: 'Profile',
     openShop: 'Showroom',
@@ -71,6 +72,7 @@ const dict: Record<Lang, Record<string, string>> = {
   },
   zh: {
     openTour: '赛季',
+    tabWdc: '2026 积分榜',
     openOnline: '联机',
     openProfile: '个人资料',
     openShop: '展厅',
@@ -137,6 +139,7 @@ const dict: Record<Lang, Record<string, string>> = {
   },
   ja: {
     openTour: 'シーズン',
+    tabWdc: '2026 選手権',
     openOnline: 'オンライン',
     openProfile: 'プロフィール',
     openShop: 'ショールーム',
@@ -203,6 +206,7 @@ const dict: Record<Lang, Record<string, string>> = {
   },
   es: {
     openTour: 'Temporada',
+    tabWdc: 'Mundial 2026',
     openOnline: 'En línea',
     openProfile: 'Perfil',
     openShop: 'Galería',
@@ -269,6 +273,7 @@ const dict: Record<Lang, Record<string, string>> = {
   },
   fr: {
     openTour: 'Saison',
+    tabWdc: 'Chpt 2026',
     openOnline: 'En ligne',
     openProfile: 'Profil',
     openShop: 'Showroom',
@@ -335,6 +340,7 @@ const dict: Record<Lang, Record<string, string>> = {
   },
   ms: {
     openTour: 'Musim',
+    tabWdc: 'Kejuaraan 2026',
     openOnline: 'Dalam Talian',
     openProfile: 'Profil',
     openShop: 'Bilik Pameran',
@@ -427,6 +433,7 @@ export function applyLang(lang: Lang) {
     if (el) el.textContent = t(lang, key)
   }
   set('openTour', 'openTour')
+  set('tabWdc', 'tabWdc')
   set('openOnline', 'openOnline')
   set('openProfile', 'openProfile')
   set('pickTrackLabel', 'pickTrackLabel')

@@ -165,7 +165,7 @@
     <dialog id="tour" aria-label="F1 Season and Setup">
       <div id="tourHead">
         <nav aria-label="Season">
-          <button data-tab="0">Season</button><button data-tab="1">Showroom</button><button data-tab="2">Ranked</button>
+          <button data-tab="0">Season</button><button data-tab="1">Showroom</button><button data-tab="2">Ranked</button><button data-tab="3" id="tabWdc">2026 WDC</button>
         </nav>
         <div id="wallet"></div><button id="closeTour" aria-label="Return to arcade">×</button>
       </div>
@@ -313,6 +313,13 @@
         <div class="stageVisual">
           <div class="stageGrid"></div>
           <canvas id="stageCanvas" width="760" height="360"></canvas>
+          <div id="stageLeaderboard" aria-live="polite">
+            <div class="slbHead">
+              <strong id="stageLbTitle">GLOBAL TOP 10</strong>
+              <span id="stageLbStatus">LIVE</span>
+            </div>
+            <div id="stageLbRows"></div>
+          </div>
         </div>
         <div class="stageInfo">
           <span id="stageLoc"></span>

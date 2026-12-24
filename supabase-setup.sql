@@ -39,3 +39,45 @@ create policy "profiles_update_own"
   to authenticated
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
+
+-- Global Fastest Lap Leaderboard per Circuit (Top 10)
+create table if not exists public.track_records (
+  id bigint generated always as identity primary key,
+  track_id text not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  driver_name text not null default 'Driver',
+  car_name text not null default 'Mercedes-AMG W17',
+  lap_time_ms integer not null check (lap_time_ms > 5000 and lap_time_ms < 3600000),
+  updated_at timestamptz not null default now(),
+  unique (track_id, user_id)
+);
+
+create index if not exists idx_track_records_track_time
+  on public.track_records (track_id, lap_time_ms asc);
+
+alter table public.track_records enable row level security;
+
+grant select on public.track_records to anon, authenticated;
+grant insert, update on public.track_records to authenticated;
+
+drop policy if exists "track_records_select_all" on public.track_records;
+create policy "track_records_select_all"
+  on public.track_records
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "track_records_insert_own" on public.track_records;
+create policy "track_records_insert_own"
+  on public.track_records
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "track_records_update_own" on public.track_records;
+create policy "track_records_update_own"
+  on public.track_records
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
