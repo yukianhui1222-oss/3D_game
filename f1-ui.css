@@ -2138,7 +2138,25 @@ body.srCollapsed #tour.workshop #srToggleList {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 190px;
+  min-width: 210px;
+}
+.champHeroRight .primary {
+  height: 46px !important;
+  padding: 0 22px !important;
+  border: none !important;
+  border-radius: 7px !important;
+  background: linear-gradient(110deg, #e10600 0%, #ff2b1f 100%) !important;
+  color: #ffffff !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+  box-shadow: 0 8px 24px rgba(225, 6, 0, 0.42) !important;
+  cursor: pointer;
+}
+.champHeroRight .primary:hover {
+  background: linear-gradient(110deg, #ff1b12 0%, #ff453a 100%) !important;
+  transform: translateY(-1px);
 }
 .champResetBtn {
   padding: 7px 12px;
@@ -2248,6 +2266,7 @@ body.srCollapsed #tour.workshop #srToggleList {
   border-radius: 4px;
   background: var(--f1-cyan);
   color: #04131a;
+  text-shadow: none !important;
 }
 .ctTeam {
   color: rgba(203, 213, 225, 0.78);
@@ -2317,6 +2336,7 @@ body.srCollapsed #tour.workshop #srToggleList {
 .calTop em {
   font-style: normal;
   color: var(--f1-cyan);
+  text-shadow: none !important;
 }
 .calCard.next .calTop em {
   color: #ff4d4d;
