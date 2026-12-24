@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { glow, groundShadow } from './car.ts'
 import { rigVcarbWheels } from './vcarb-wheels.ts'
 import { buildFW48 } from './fw48.ts'
+import { buildVF26 } from './vf26.ts'
 
 export interface F1GlbNodes {
   steer: string
@@ -1111,20 +1112,7 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
 }
 
 export function loadVF26(env: T.Texture) {
-  return loadReliveriedW17('Haas VF-26', env, {
-    base: [20, 21, 26],      // Haas matte carbon black
-    panel: [246, 247, 250],  // Haas crisp glacier white
-    stripe: [225, 6, 0],     // Haas racing red
-    haloHex: 0xf4f5f8,       // White halo matching real VF-26
-    teamLabel: 'HAAS',
-    driverName: 'BEARMAN',
-    driverNum: '87',
-    numStroke: '#e10600',
-    accentHex: '#e10600',
-    decalUrl: './haas-decals.png',
-    haloWhite: true,
-    clearStars: true,
-  })
+  return buildVF26(env)
 }
 
 export function loadFW48(env: T.Texture) {
