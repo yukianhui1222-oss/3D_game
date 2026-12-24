@@ -3868,7 +3868,7 @@ async function init() {
       speed > 56 &&
       (onKerb || Math.abs(n?.grade ?? 0) > 0.025 || (speed > 72 && Math.sin(elapsed * 19) > 0.45))
     pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, handling.roll, handling.pitch)
-    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed, brake, skidActive)
+    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed, brake, skidActive, hero.wheels)
     // Authentic F1 ~4 Hz flashing rear strobe under braking, ERS harvest/lift, or rain
     const strobeOn = Math.floor(elapsed * (brake ? 11 : 8)) % 2 === 0
     const lowVis = sky.wet > 0.2 || sky.lamps > 0.08

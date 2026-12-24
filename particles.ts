@@ -68,8 +68,10 @@ export function carEffects(scene: T.Scene) {
     blending: T.AdditiveBlending,
     side: T.DoubleSide,
   })
-  const discGeo = new T.RingGeometry(0.11, 0.24, 18)
+  const discGeo = new T.RingGeometry(0.08, 0.175, 18)
   discGeo.rotateY(Math.PI / 2)
+  const wheelWorld = new T.Vector3()
+  const wheelLocal = new T.Vector3()
   const brakeOffsets: [number, number][] = [
     [-1, -1],
     [1, -1],
@@ -110,8 +112,9 @@ export function carEffects(scene: T.Scene) {
     speed = 0,
     braking = false,
     skidActive = false,
+    wheels?: T.Object3D[],
   ) {
-    // Thermal brake disc glow under heavy braking at speed
+    // Thermal brake disc glow under heavy braking at speed (seated cleanly inside each wheel hub)
     if (braking && speed > 16) {
       brakeHeat = Math.min(1, brakeHeat + dt * (1.15 + speed * 0.024))
     } else {
@@ -119,17 +122,27 @@ export function carEffects(scene: T.Scene) {
     }
     brakeDiscs.visible = brakeHeat > 0.08
     if (brakeDiscs.visible) {
+      body.updateMatrixWorld(true)
       brakeDiscs.position.copy(body.position)
       brakeDiscs.quaternion.copy(body.quaternion)
       const h = (brakeHeat - 0.08) / 0.92
-      brakeDiscMat.color.setRGB(1, 0.16 + h * 0.46, h * 0.08)
-      brakeDiscMat.opacity = Math.min(0.92, h * 0.95)
-      const frontZ = -Math.abs(points.axle) * 1.15
-      const rearZ = Math.abs(points.axle)
-      const xOff = Math.max(0.55, points.track - 0.06)
+      brakeDiscMat.color.setRGB(1, 0.16 + h * 0.44, h * 0.06)
+      brakeDiscMat.opacity = Math.min(0.88, h * 0.9)
+      const frontZ = -Math.abs(points.axle) * 0.92
+      const rearZ = Math.abs(points.axle) * 0.92
+      const xOff = Math.max(0.52, points.track - 0.16)
       brakeDiscs.children.forEach((m, idx) => {
-        const [sx, sz] = brakeOffsets[idx]
-        m.position.set(sx * xOff, 0.36, sz < 0 ? frontZ : rearZ)
+        const w = wheels?.[idx]
+        if (w) {
+          w.getWorldPosition(wheelWorld)
+          wheelLocal.copy(wheelWorld)
+          body.worldToLocal(wheelLocal)
+          const inward = Math.sign(wheelLocal.x || (idx % 2 ? 1 : -1)) * 0.14
+          m.position.set(wheelLocal.x - inward, wheelLocal.y, wheelLocal.z)
+        } else {
+          const [sx, sz] = brakeOffsets[idx]
+          m.position.set(sx * xOff, 0.35, sz < 0 ? frontZ : rearZ)
+        }
       })
     }
 
