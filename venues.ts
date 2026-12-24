@@ -346,7 +346,7 @@ export function venue(course: Circuit, group: T.Group, box: Box, random: () => n
       const foot = centre.clone().addScaledVector(along, step)
       const pad = foot.clone().addScaledVector(axis, 10)
       if (near(pad.x, pad.z).distance < 27) continue
-      const base = point(d + step).y + (spa && d > 300 && d < 1200 ? 5 : 0)
+      const base = point(d + step).y + (spa && ((d > 300 && d < 1200) || d > 6400) ? 6 : 0)
       reserves.push({ p: pad, r: 17 })
       const at = (x: number, y: number, z = 0) =>
         foot
