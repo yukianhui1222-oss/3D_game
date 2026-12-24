@@ -1263,25 +1263,34 @@ dialog button:focus-visible,
   background: rgba(51, 245, 255, 0.12);
 }
 #f1Dash #f1ShiftHint:not([hidden]) {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
   display: inline-block;
   font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 1px 8px;
-  border-radius: 4px;
-  margin: 1px 0;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  padding: 4px 16px;
+  border-radius: 7px;
   white-space: nowrap;
+  pointer-events: none;
 }
 #f1Dash #f1ShiftHint.up {
   color: #07131a;
   background: var(--f1-cyan);
-  box-shadow: 0 0 12px rgba(51, 245, 255, 0.55);
+  box-shadow: 0 0 18px rgba(51, 245, 255, 0.7);
 }
 #f1Dash #f1ShiftHint.down {
   color: #190d00;
   background: var(--f1-gold);
-  box-shadow: 0 0 12px rgba(255, 198, 51, 0.55);
+  box-shadow: 0 0 18px rgba(255, 198, 51, 0.7);
+}
+#speed #shiftHint {
+  font-size: 1.15em;
+  font-weight: 900;
 }
 #speed {
   border-radius: 10px !important;

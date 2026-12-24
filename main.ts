@@ -3992,12 +3992,12 @@ async function init() {
     const shiftText =
       shiftDir > 0
         ? lang === 'zh'
-          ? '升至 ' + targetGear + ' 档 ↑'
-          : 'SHIFT ↑ G' + targetGear
+          ? '↑ ' + targetGear + ' 档'
+          : '↑ G' + targetGear
         : shiftDir < 0
         ? lang === 'zh'
-          ? '降至 ' + targetGear + ' 档 ↓'
-          : 'SHIFT ↓ G' + targetGear
+          ? '↓ ' + targetGear + ' 档'
+          : '↓ G' + targetGear
         : ''
     if (isF1Dash) {
       const batt = clamp(fuel / cfg.capacity, 0, 1)
