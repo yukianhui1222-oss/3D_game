@@ -1916,7 +1916,11 @@ body.srCollapsed #tour.workshop {
   border-color: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
-  pointer-events: none !important;
+  pointer-events: auto !important;
+  cursor: grab;
+}
+body.srCollapsed #tour.workshop:active {
+  cursor: grabbing;
 }
 body.srCollapsed #tour.workshop > :is(#tourHead, #tourContent, #tourStatus) {
   opacity: 0;

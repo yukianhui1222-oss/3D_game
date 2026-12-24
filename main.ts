@@ -1076,6 +1076,7 @@ async function init() {
     menuPitch = 0.24,
     menuZoom = 1,
     previewPitch = 0.24,
+    previewZoom = 1,
     dragX: number | undefined,
     dragY: number | undefined,
     shopDragX: number | undefined,
@@ -1089,8 +1090,15 @@ async function init() {
   }
   canvas.onpointermove = (e) => {
     if (state !== 'menu' || dragX === undefined || dragY === undefined || !e.isPrimary) return
-    orbit += ((e.clientX - dragX) * 2 * Math.PI) / Math.max(450, innerWidth * 0.62)
-    menuPitch = clamp(menuPitch + ((e.clientY - dragY) * Math.PI) / Math.max(420, innerHeight * 0.85), 0.06, 1.44)
+    const dx = ((e.clientX - dragX) * 2 * Math.PI) / Math.max(450, innerWidth * 0.62)
+    const dy = ((e.clientY - dragY) * Math.PI) / Math.max(420, innerHeight * 0.85)
+    if (hub.preview()) {
+      previewOrbit += dx
+      previewPitch = clamp(previewPitch + dy, 0.06, 1.38)
+    } else {
+      orbit += dx
+      menuPitch = clamp(menuPitch + dy, 0.06, 1.44)
+    }
     dragX = e.clientX
     dragY = e.clientY
   }
@@ -1102,7 +1110,11 @@ async function init() {
     'wheel',
     (e) => {
       if (state !== 'menu') return
-      menuZoom = clamp(menuZoom + Math.sign(e.deltaY) * 0.08, 0.58, 1.65)
+      if (hub.preview()) {
+        previewZoom = clamp(previewZoom + Math.sign(e.deltaY) * 0.08, 0.58, 1.65)
+      } else {
+        menuZoom = clamp(menuZoom + Math.sign(e.deltaY) * 0.08, 0.58, 1.65)
+      }
     },
     { passive: true },
   )
@@ -1121,15 +1133,26 @@ async function init() {
     previewPitch = clamp(
       previewPitch + ((e.clientY - shopDragY) * Math.PI) / Math.max(420, innerHeight * 0.85),
       0.06,
-      1.44,
+      1.38,
     )
     shopDragX = e.clientX
     shopDragY = e.clientY
   })
-  tourEl.addEventListener('lostpointercapture', () => {
+  tourEl.addEventListener(
+    'wheel',
+    (e) => {
+      if (state !== 'menu' || !hub.preview() || e.target !== tourEl) return
+      previewZoom = clamp(previewZoom + Math.sign(e.deltaY) * 0.08, 0.58, 1.65)
+    },
+    { passive: true },
+  )
+  const endShopDrag = () => {
     shopDragX = undefined
     shopDragY = undefined
-  })
+  }
+  tourEl.addEventListener('lostpointercapture', endShopDrag)
+  tourEl.addEventListener('pointerup', endShopDrag)
+  tourEl.addEventListener('pointercancel', endShopDrag)
   function selectCar(step: number) {
     if (state !== 'menu') return
     do selected = (selected + step + fleet.length) % fleet.length
@@ -4505,7 +4528,11 @@ async function init() {
         Math.cos(baseTheta - showroomFocusAngle),
       )
       showroomFocusAngle += targetErr * (1 - Math.exp(-dt * 5.2))
-      if (shopDragX === undefined && Math.abs(previewTarget - Math.round(previewTarget / (Math.PI / 2)) * (Math.PI / 2)) > 0.05) {
+      if (
+        shopDragX === undefined &&
+        dragX === undefined &&
+        Math.abs(previewTarget - Math.round(previewTarget / (Math.PI / 2)) * (Math.PI / 2)) > 0.05
+      ) {
         previewSpin += dt * 0.06
       }
       const goal = previewTarget - previewOrbit + previewSpin
@@ -4517,15 +4544,18 @@ async function init() {
       showroomLookPos.lerp(targetLook, 1 - Math.exp(-dt * 6.5))
       const portrait = innerWidth < 820 && (innerHeight > 520 || innerWidth < 620)
       const isRear = Math.cos(previewAngle) < -0.65
-      const dist = isRear ? 5.2 : portrait ? 7.8 : 6.7
+      const baseDist = isRear ? 5.2 : portrait ? 7.8 : 6.7
+      const dist = baseDist * previewZoom
+      const horiz = dist * Math.cos(previewPitch)
+      const camY = showroomY + Math.max(0.55, 0.68 + dist * Math.sin(previewPitch))
       const viewTheta = showroomFocusAngle + previewAngle
       camera.position.set(
-        showroomLookPos.x + Math.sin(viewTheta) * dist,
-        showroomY + (isRear ? 2.65 : portrait ? 2.55 : 1.95),
-        showroomLookPos.z + Math.cos(viewTheta) * dist,
+        showroomLookPos.x + Math.sin(viewTheta) * horiz,
+        camY,
+        showroomLookPos.z + Math.cos(viewTheta) * horiz,
       )
       camera.lookAt(showroomLookPos)
-      if (!portrait) {
+      if (!portrait && !document.body.classList.contains('srCollapsed')) {
         const panelW = tourEl.getBoundingClientRect().width || Math.min(innerWidth * 0.36, 540)
         camera.rotateY(Math.atan((0.36 * panelW) / innerHeight))
       }

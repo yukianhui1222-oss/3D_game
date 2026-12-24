@@ -46,7 +46,8 @@ function makeLedRibbonTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.RepeatWrapping
-  tex.repeat.set(4, 1)
+  tex.repeat.set(-4, 1)
+  tex.offset.set(1, 0)
   return tex
 }
 
