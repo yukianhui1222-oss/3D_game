@@ -346,6 +346,34 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       group.add(realSwPivot)
       realSwPivot.updateMatrixWorld(true)
       realSwPivot.attach(realSwNode)
+
+      // Attach any sibling steering-wheel detail nodes (e.g. VCARB_STEER_DETAIL) and any
+      // steering-wheel sub-meshes (LCD, carbon shell, shift LEDs) exported inside the chassis node.
+      const swExpanded = swBox.clone().expandByScalar(0.025)
+      const extraSwParts: T.Object3D[] = []
+      const isUnderSw = (o: T.Object3D) => {
+        for (let p: T.Object3D | null = o; p; p = p.parent) {
+          if (p === realSwPivot || p === realSwNode) return true
+        }
+        return false
+      }
+      raw.traverse((obj) => {
+        if (isUnderSw(obj)) return
+        if (obj.name && /steer/i.test(obj.name) && obj !== raw) {
+          extraSwParts.push(obj)
+          return
+        }
+        if (!(obj instanceof T.Mesh)) return
+        const mat = obj.material as T.MeshStandardMaterial | undefined
+        if (mat && /glass|visor|mirror|chassis|body|paint|halo/i.test(mat.name || '')) return
+        const mBox = new T.Box3().setFromObject(obj)
+        if (!mBox.isEmpty() && swExpanded.containsBox(mBox)) {
+          extraSwParts.push(obj)
+        }
+      })
+      for (const part of extraSwParts) {
+        if (!isUnderSw(part)) realSwPivot.attach(part)
+      }
     }
   }
   const steerPos = realSwPivot
