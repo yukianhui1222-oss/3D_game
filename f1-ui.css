@@ -701,8 +701,10 @@ dialog button:focus-visible,
 
 /* Settings (#controls) */
 #controls[open] {
-  width: min(600px, calc(100vw - 24px)) !important;
-  max-height: calc(100dvh - 24px) !important;
+  zoom: max(1, var(--ui-scale, 1)) !important;
+  width: min(600px, calc((100vw - 24px) / max(1, var(--ui-scale, 1)))) !important;
+  max-width: calc((100vw - 24px) / max(1, var(--ui-scale, 1))) !important;
+  max-height: calc((100dvh - 24px) / max(1, var(--ui-scale, 1))) !important;
   padding: clamp(14px, 2.2vh, 24px) clamp(16px, 2.4vw, 26px) !important;
   display: flex !important;
   flex-direction: column !important;
