@@ -710,6 +710,11 @@ dialog button:focus-visible,
   flex-direction: column !important;
   overflow: hidden !important;
 }
+#overlay:not(.hasBoard):not(.withMap) section {
+  zoom: max(1, var(--ui-scale, 1)) !important;
+  max-width: min(560px, calc((100vw - 24px) / max(1, var(--ui-scale, 1)))) !important;
+  max-height: calc((100dvh - 24px) / max(1, var(--ui-scale, 1))) !important;
+}
 #controls .pickerHeader {
   flex-shrink: 0;
   margin-bottom: 10px !important;
