@@ -647,7 +647,7 @@ dialog button:focus-visible,
   font-size: 13.5px !important;
   line-height: 1.25 !important;
 }
-@media (max-width: 1500px) {
+@media (max-width: 1679px) {
   #picker[open] #tracks {
     grid-template-columns: 1fr !important;
   }
