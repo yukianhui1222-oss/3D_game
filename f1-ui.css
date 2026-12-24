@@ -275,6 +275,9 @@ dialog button:focus-visible,
 }
 #menu .f1Opts > :not([hidden]) {
   background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 #menu .f1Opts > label:hover {
   background: rgba(255, 255, 255, 0.06) !important;
@@ -417,6 +420,8 @@ dialog button:focus-visible,
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   gap: 6px !important;
   grid-template-columns: 1fr 1fr !important;
 }
