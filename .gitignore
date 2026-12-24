@@ -6,6 +6,7 @@ textures/
 .vscode/
 .DS_Store
 *.mp3
+!public/menu-bgm*.mp3
 2025-*/
 2026-*/
 redbull-rb19-*/
