@@ -160,11 +160,11 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.rect(0, yBase, W, halfH)
     ctx.clip()
 
-    // Base Williams Racing Deep Metallic Royal Blue gradient (matching FormulaDream reference!)
+    // Base Williams Racing Deep Steel-Royal Metallic Blue (exact match to FormulaDream close-up!)
     const blueGrad = ctx.createLinearGradient(0, py(1.15), 0, py(0.15))
-    blueGrad.addColorStop(0, '#1648b8')
-    blueGrad.addColorStop(0.45, '#0c318f')
-    blueGrad.addColorStop(1, '#061c5c')
+    blueGrad.addColorStop(0, '#1d499e')
+    blueGrad.addColorStop(0.45, '#123682')
+    blueGrad.addColorStop(1, '#092158')
     ctx.fillStyle = blueGrad
     ctx.fillRect(0, yBase, W, halfH)
 
@@ -240,26 +240,27 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.stroke()
 
     // --- ICONIC DURACELL WARM COPPER-BRONZE RIBBED AIRBOX & GLOSS BLACK BARREL ---
-    const dBackX0 = Math.min(px(0.44), px(0.96))
-    const dBackW = Math.abs(px(0.96) - px(0.44))
+    // Strictly restricted to the raised airbox hood (y: 0.855..1.09) so copper NEVER bleeds onto headrest/Halo!
+    const dBackX0 = Math.min(px(0.42), px(0.98))
+    const dBackW = Math.abs(px(0.98) - px(0.42))
     ctx.fillStyle = '#0f1218'
-    ctx.fillRect(dBackX0, py(1.09), dBackW, py(0.79) - py(1.09))
+    ctx.fillRect(dBackX0, py(1.09), dBackW, py(0.845) - py(1.09))
 
-    const dCapX0 = Math.min(px(0.14), px(0.45))
-    const dCapW = Math.abs(px(0.45) - px(0.14))
+    const dCapX0 = Math.min(px(0.16), px(0.44))
+    const dCapW = Math.abs(px(0.44) - px(0.16))
     const dTopY = py(1.09)
-    const dH = py(0.79) - dTopY
+    const dH = py(0.855) - dTopY
     const copGrad = ctx.createLinearGradient(0, dTopY, 0, dTopY + dH)
-    copGrad.addColorStop(0, '#e8a24c')
-    copGrad.addColorStop(0.35, '#c67326')
-    copGrad.addColorStop(0.75, '#9b4f14')
-    copGrad.addColorStop(1, '#683208')
+    copGrad.addColorStop(0, '#df9342')
+    copGrad.addColorStop(0.35, '#bc6b24')
+    copGrad.addColorStop(0.75, '#8f4614')
+    copGrad.addColorStop(1, '#5e2c09')
     ctx.fillStyle = copGrad
     ctx.fillRect(dCapX0, dTopY, dCapW, dH)
-    for (let rx = dCapX0 + 3; rx < dCapX0 + dCapW - 2; rx += 7) {
-      ctx.fillStyle = 'rgba(255, 226, 175, 0.30)'
+    for (let rx = dCapX0 + 3; rx < dCapX0 + dCapW - 2; rx += 6) {
+      ctx.fillStyle = 'rgba(255, 224, 172, 0.28)'
       ctx.fillRect(rx, dTopY, 2, dH)
-      ctx.fillStyle = 'rgba(35, 14, 0, 0.38)'
+      ctx.fillStyle = 'rgba(32, 12, 0, 0.40)'
       ctx.fillRect(rx + 3, dTopY, 2, dH)
     }
 
@@ -290,33 +291,41 @@ function makeFW48SideTexture(): T.CanvasTexture {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
 
-    // 1. DURACELL on black airbox barrel
+    // 1. DURACELL cleanly centered on black airbox barrel
     ctx.fillStyle = '#ffffff'
-    ctx.font = '900 24px "Arial Black", sans-serif'
-    ctx.fillText('DURACELL', px(0.68), py(0.925))
+    ctx.font = '900 22px "Arial Black", sans-serif'
+    ctx.fillText('DURACELL', px(0.70), py(0.955))
 
-    // 2. Sweeping White Atlassian Peak on Engine Cover / Shark Fin
-    drawAtlassianPeak(ctx, px(1.06), py(0.845), 62, isRight)
+    // 2. Single clean White Atlassian Peak bridging engine cover spine & lower shark fin (exact match to Image 1!)
+    drawAtlassianPeak(ctx, px(1.14), py(0.865), 54, isRight)
 
-    // 3. ATLASSIAN along engine cover shoulder (Images 2, 3, 4)
+    // 3. Claude -> kraken -> ATLASSIAN aligned cleanly along the upper blue engine-cover shoulder belt!
     ctx.save()
-    ctx.translate(px(1.04), py(0.695))
-    ctx.rotate(dir * -0.07)
+    ctx.translate(px(1.12), py(0.728))
+    ctx.rotate(dir * -0.05)
     ctx.fillStyle = '#ffffff'
-    ctx.font = '900 44px "Arial Black", sans-serif'
+    ctx.font = '900 42px "Arial Black", sans-serif'
     ctx.fillText('ATLASSIAN', 0, 0)
     ctx.restore()
 
-    // 4. kraken & Claude along cockpit/sidepod shoulder (Images 2, 3)
+    ctx.save()
+    ctx.translate(px(0.62), py(0.708))
+    ctx.rotate(dir * -0.04)
     ctx.fillStyle = '#ffffff'
-    ctx.font = '800 22px "Trebuchet MS", sans-serif'
-    ctx.fillText('kraken', px(0.50), py(0.655))
-    ctx.fillStyle = '#ff9d6e'
-    ctx.font = '900 18px Arial, sans-serif'
-    ctx.fillText('✳', px(0.10), py(0.652))
+    ctx.font = '800 24px "Trebuchet MS", sans-serif'
+    ctx.fillText('kraken', 0, 0)
+    ctx.restore()
+
+    ctx.save()
+    ctx.translate(px(0.26), py(0.694))
+    ctx.rotate(dir * -0.03)
+    ctx.fillStyle = '#ff9260'
+    ctx.font = '900 20px Arial, sans-serif'
+    ctx.fillText('✳', -46, 0)
     ctx.fillStyle = '#ffffff'
-    ctx.font = '700 21px Georgia, serif'
-    ctx.fillText('Claude', px(0.23), py(0.652))
+    ctx.font = '700 24px Georgia, serif'
+    ctx.fillText('Claude', 8, 0)
+    ctx.restore()
 
     // 5. BARCLAYS + Eagle on Sky-Cyan Sidepod (Images 1, 2, 3, 4)
     ctx.save()
@@ -414,11 +423,11 @@ function makeFW48TopTexture(): T.CanvasTexture {
   // Base exposed carbon across wing & floor areas
   drawCarbonPattern(ctx, 0, 0, W, H)
 
-  // Glossy Royal Blue central fuselage & nose cone (Image 5!)
+  // Glossy Royal Blue central fuselage & nose cone (deep steel-royal blue matching Image 1!)
   const noseGrad = ctx.createLinearGradient(tx(0.32), 0, tx(-0.32), 0)
-  noseGrad.addColorStop(0, '#072b8c')
-  noseGrad.addColorStop(0.5, '#0e44c4')
-  noseGrad.addColorStop(1, '#072b8c')
+  noseGrad.addColorStop(0, '#0c2c72')
+  noseGrad.addColorStop(0.5, '#19459c')
+  noseGrad.addColorStop(1, '#0c2c72')
   ctx.fillStyle = noseGrad
   ctx.beginPath()
   ctx.moveTo(tx(0.34), tz(-0.35))
@@ -535,23 +544,19 @@ function makeFW48TopTexture(): T.CanvasTexture {
   ctx.font = 'italic 900 34px "Arial Black", sans-serif'
   ctx.fillText('W', tx(0), tz(-2.57))
 
-  // Uniform Glossy Williams Metallic Blue across ALL sidepod tops & engine cover top (FormulaDream Top-Down!)
+  // Uniform Glossy Williams Metallic Blue across ALL sidepod tops & engine cover top
   const topBlueGrad = ctx.createLinearGradient(0, tz(1.90), 0, tz(-0.55))
-  topBlueGrad.addColorStop(0, '#0a2d88')
-  topBlueGrad.addColorStop(0.5, '#1342b0')
-  topBlueGrad.addColorStop(1, '#194ec4')
+  topBlueGrad.addColorStop(0, '#0d2e78')
+  topBlueGrad.addColorStop(0.5, '#153f94')
+  topBlueGrad.addColorStop(1, '#1c4aa6')
   ctx.fillStyle = topBlueGrad
   ctx.fillRect(tx(0.88), tz(1.92), tx(-0.88) - tx(0.88), tz(-0.52) - tz(1.92))
 
-  // Twin Symmetrical White Atlassian Mountain Peaks on left & right rear engine-cover shoulders (FormulaDream Top-Down!)
-  drawAtlassianPeak(ctx, tx(0.24), tz(1.12), 56, false)
-  drawAtlassianPeak(ctx, tx(-0.24), tz(1.12), 56, true)
-
-  // Glossy Black Duracell Airbox Spine + Warm Copper-Gold Front Cap (top view)
+  // Glossy Black Duracell Airbox Spine + Warm Copper-Bronze Front Cap (top view)
   ctx.fillStyle = '#0f1218'
-  ctx.fillRect(tx(0.16), tz(0.95), tx(-0.16) - tx(0.16), tz(0.42) - tz(0.95))
-  ctx.fillStyle = '#c87428'
-  ctx.fillRect(tx(0.16), tz(0.44), tx(-0.16) - tx(0.16), tz(0.18) - tz(0.44))
+  ctx.fillRect(tx(0.15), tz(0.96), tx(-0.15) - tx(0.15), tz(0.42) - tz(0.96))
+  ctx.fillStyle = '#ba6b24'
+  ctx.fillRect(tx(0.15), tz(0.44), tx(-0.15) - tx(0.15), tz(0.18) - tz(0.44))
 
   // Crisp White Claude logos on left & right front suspension upper arms (FormulaDream Top-Down!)
   for (const s of [-1, 1] as const) {
@@ -809,7 +814,7 @@ function applyFW48LiveryShader(
   },
   isCarbonMesh: boolean,
 ) {
-  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v3' : 'fw48-paint-v3')
+  mat.customProgramCacheKey = () => (isCarbonMesh ? 'fw48-carbon-v4' : 'fw48-paint-v4')
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCarMat = { value: carMat }
     shader.uniforms.uSideMap = { value: maps.side }
@@ -863,33 +868,47 @@ function applyFW48LiveryShader(
         vec3 topCol = texture2D(uTopMap, topUV).rgb;
 
         // Determine surface zone
-        bool onRearWingFoil = vCarPos.z > 2.02 && vCarPos.y > 0.74 && abs(vCarPos.x) < 0.525 && abs(cn.z) > 0.22;
+        bool onRearWingZone = vCarPos.z > 2.02 && vCarPos.y > 0.74 && abs(vCarPos.x) < 0.525;
+        bool onRearWingFoil = onRearWingZone && abs(cn.z) > 0.22;
         bool onRearInnerEP = vCarPos.z > 1.96 && vCarPos.y > 0.44 && abs(vCarPos.x) > 0.46 && (vCarPos.x * cn.x < -0.15);
         bool onFrontWingTop = vCarPos.z < -1.96 && vCarPos.y < 0.36 && abs(vCarPos.x) < 0.76 && cn.y > 0.42;
-        bool onUpperBodyTop = vCarPos.z < 1.92 && vCarPos.z > -2.74 && vCarPos.y > 0.22 && cn.y > 0.52;
-        bool onHalo = vCarPos.z > -0.70 && vCarPos.z < 0.24 && vCarPos.y > 0.68 && vCarPos.y < 0.94 && abs(vCarPos.x) < 0.38;
+        // Top projection on nose/front-wing + strictly flat upper surfaces (prevents bleeding onto angled engine-cover logos!)
+        bool onNoseTop = vCarPos.z < -0.25 && vCarPos.z > -2.74 && abs(vCarPos.x) < 0.36 && cn.y > 0.46;
+        bool onFlatUpperTop = vCarPos.z >= -0.25 && vCarPos.z < 1.92 && vCarPos.y > 0.45 && cn.y > 0.74;
+        // Full carbon Halo hoop + front pillar (prevents any blue/copper leak onto Halo!)
+        bool onHalo = vCarPos.z > -0.74 && vCarPos.z < 0.28 && vCarPos.y > 0.74 && vCarPos.y < 0.99 && abs(vCarPos.x) < 0.38
+          && (vCarPos.z < 0.14 || abs(vCarPos.x) > 0.185);
+        bool onTCamZone = vCarPos.y > 1.045 && vCarPos.z > 0.05 && vCarPos.z < 0.65 && abs(vCarPos.x) < 0.26;
         bool onRearCrashCenter = vCarPos.z > 1.84 && abs(vCarPos.x) < 0.22 && vCarPos.y < 0.66;
-        bool onEngineCover = vCarPos.z > 0.16 && vCarPos.z < 1.94 && vCarPos.y > 0.52 && abs(vCarPos.x) < 0.48;
+        // Strictly central engine cover & dorsal shark fin (never bleeds onto carbon rear suspension arms!)
+        bool onEngineCover = vCarPos.z > 0.16 && vCarPos.z < 1.92 && vCarPos.y > 0.60 && abs(vCarPos.x) < 0.36;
 
         vec3 liveryCol = sideCol;
-        if (onHalo) {
-          liveryCol = vec3(0.015, 0.017, 0.024);
+        if (onHalo || onTCamZone) {
+          liveryCol = vec3(0.015, 0.017, 0.023);
         } else if (onRearCrashCenter) {
           liveryCol = vec3(0.014, 0.016, 0.022);
-        } else if (onRearWingFoil) {
-          if (cn.z < 0.0) {
-            vec2 rwUV = vec2(clamp((0.54 - vCarPos.x) / 1.08, 0.0, 1.0), 0.5 + clamp((vCarPos.y - 0.76) / 0.30, 0.0, 1.0) * 0.5);
-            liveryCol = texture2D(uRearMap, rwUV).rgb;
+        } else if (onRearWingZone) {
+          if (onRearWingFoil) {
+            if (cn.z < 0.0) {
+              vec2 rwUV = vec2(clamp((0.54 - vCarPos.x) / 1.08, 0.0, 1.0), 0.5 + clamp((vCarPos.y - 0.76) / 0.30, 0.0, 1.0) * 0.5);
+              liveryCol = texture2D(uRearMap, rwUV).rgb;
+            } else {
+              vec2 rwUV = vec2(clamp((vCarPos.x + 0.54) / 1.08, 0.0, 1.0), clamp((vCarPos.y - 0.78) / 0.28, 0.0, 1.0) * 0.5);
+              liveryCol = texture2D(uRearMap, rwUV).rgb;
+            }
           } else {
-            vec2 rwUV = vec2(clamp((vCarPos.x + 0.54) / 1.08, 0.0, 1.0), clamp((vCarPos.y - 0.78) / 0.28, 0.0, 1.0) * 0.5);
-            liveryCol = texture2D(uRearMap, rwUV).rgb;
+            liveryCol = vec3(0.015, 0.017, 0.022);
           }
         } else if (onRearInnerEP) {
           float epU = clamp((vCarPos.z - 2.04) / 0.62, 0.0, 1.0);
           float epV = clamp((vCarPos.y - 0.48) / 0.52, 0.0, 1.0);
           liveryCol = texture2D(uNuveenMap, vec2(isRight ? epU : 1.0 - epU, epV)).rgb;
-        } else if (onFrontWingTop || onUpperBodyTop) {
-          float blend = smoothstep(0.46, 0.74, cn.y);
+        } else if (onFrontWingTop || onNoseTop) {
+          float blend = smoothstep(0.46, 0.72, cn.y);
+          liveryCol = mix(sideCol, topCol, blend);
+        } else if (onFlatUpperTop) {
+          float blend = smoothstep(0.74, 0.90, cn.y);
           liveryCol = mix(sideCol, topCol, blend);
         }
 
@@ -901,7 +920,7 @@ function applyFW48LiveryShader(
           #include <map_fragment>
           bool carbonLiveryZone =
             onEngineCover ||
-            onRearWingFoil ||
+            onRearWingZone ||
             onRearInnerEP ||
             onFrontWingTop ||
             (vCarPos.z < -2.02 && abs(vCarPos.x) > 0.72 && vCarPos.y < 0.42) ||
@@ -916,19 +935,19 @@ function applyFW48LiveryShader(
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-        // Boost metallic brushed copper-gold gleam on the Duracell airbox top!
-        if (vCarPos.z > 0.14 && vCarPos.z < 0.46 && vCarPos.y > 0.78 && abs(vCarPos.x) < 0.24) {
-          metalnessFactor = 0.88;
-        } else if (uIsCarbon > 0.5 && vCarPos.z > 0.16 && vCarPos.z < 1.96 && vCarPos.y > 0.52 && abs(vCarPos.x) < 0.48) {
+        // Boost metallic brushed copper-bronze gleam strictly on the raised Duracell airbox hood!
+        if (vCarPos.z > 0.16 && vCarPos.z < 0.44 && vCarPos.y > 0.855 && vCarPos.y < 1.05 && abs(vCarPos.x) < 0.18) {
+          metalnessFactor = 0.84;
+        } else if (uIsCarbon > 0.5 && vCarPos.z > 0.16 && vCarPos.z < 1.92 && vCarPos.y > 0.60 && abs(vCarPos.x) < 0.36) {
           metalnessFactor = 0.28;
         }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        if (vCarPos.z > 0.14 && vCarPos.z < 0.46 && vCarPos.y > 0.78 && abs(vCarPos.x) < 0.24) {
-          roughnessFactor = 0.20;
-        } else if (uIsCarbon > 0.5 && vCarPos.z > 0.16 && vCarPos.z < 1.96 && vCarPos.y > 0.52 && abs(vCarPos.x) < 0.48) {
+        if (vCarPos.z > 0.16 && vCarPos.z < 0.44 && vCarPos.y > 0.855 && vCarPos.y < 1.05 && abs(vCarPos.x) < 0.18) {
+          roughnessFactor = 0.24;
+        } else if (uIsCarbon > 0.5 && vCarPos.z > 0.16 && vCarPos.z < 1.92 && vCarPos.y > 0.60 && abs(vCarPos.x) < 0.36) {
           roughnessFactor = 0.28;
         }`,
       )
@@ -937,15 +956,14 @@ function applyFW48LiveryShader(
 }
 
 export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
-  // Load the genuine AAA 2026 F1 Blender chassis (identical 3D quality & rig to all other 10 F1 cars)
-  // with NO driver figure inside the cockpit per user preference, and full steering/wheel/light functions embedded!
+  // Load the genuine AAA 2026 F1 Blender chassis with the exact same animated F1 driver,
+  // steering wheel, wheels, rain light & AI clone rig as the other 10 cars!
   const car = await loadF1Glb(
     './r26.glb',
     'Williams FW48',
     {
       steer: 'STEER_WHEEL',
       drs: [],
-      noDriver: true,
       wheels: [
         ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
         ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
