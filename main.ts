@@ -76,7 +76,6 @@ import {
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { getVolume, setAudioMuted, setVolume } from './audio-bus.ts'
-import { buildShowroomEnvironment } from './showroom-env.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { RaceEngineer, engineerLine } from './engineer.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -100,7 +99,7 @@ import {
   submitTrackLapRecord,
   type CloudProfile,
 } from './profile.ts'
-import { loadChampionship, recordChampionshipRound } from './championship.ts'
+import { loadChampionship, mergeChampionship, recordChampionshipRound, saveChampionship } from './championship.ts'
 import type { User } from '@supabase/supabase-js'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -974,6 +973,8 @@ async function init() {
     text('profCar', fleet[selected].name)
   }
   function buildCloudRow(user: User, username: string): CloudProfile {
+    const codeRaw = (username || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
+    const champ = loadChampionship(fleet[selected].name, codeRaw && codeRaw !== 'DRI' ? codeRaw : 'YOU')
     return {
       id: user.id,
       username,
@@ -983,7 +984,7 @@ async function init() {
       wins: profile.podiums,
       peak_kmh: profile.peak,
       best_drift: profile.drift,
-      career_data: profile,
+      career_data: { ...profile, championship2026: champ },
     }
   }
   async function syncProfileFromCloud(user: User) {
@@ -1006,11 +1007,17 @@ async function init() {
         localStorage.setItem('neon.driverName', cloudName)
       } catch {}
       if (data.career_data && typeof data.career_data === 'object') {
-        const remoteCareer = data.career_data as typeof profile
+        const remoteCareer = data.career_data as typeof profile & { championship2026?: unknown }
         if (typeof remoteCareer.credits === 'number' && stars(remoteCareer) >= stars(profile)) {
           // Older cloud saves predate the single-seater and need its factory kit.
           Object.assign(profile, restore(JSON.stringify(remoteCareer)))
           hub.save()
+        }
+        if (remoteCareer.championship2026) {
+          const codeRaw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
+          const localChamp = loadChampionship(fleet[selected].name, codeRaw && codeRaw !== 'DRI' ? codeRaw : 'YOU')
+          const merged = mergeChampionship(localChamp, remoteCareer.championship2026)
+          saveChampionship(merged)
         }
       }
       fillProfileStats(cloudName, user.email || '')
@@ -1958,6 +1965,9 @@ async function init() {
   let trackLimitCount = 0
   const trackLimits = new TrackLimits()
   let jumpStartFlag = false
+  let reactionArmed = false
+  let reactionRecorded = false
+  let goAtClock = 0
   let jumpHold = 0
   let fiaBannerUntil = 0
   const showFiaBanner = (kind: 'warn' | 'bw' | 'pen', tagText: string, msgText: string, dur = 2.8) => {
@@ -2280,6 +2290,9 @@ async function init() {
     sectorColorState = ['', '', '']
     trackLimitCount = 0
     jumpStartFlag = false
+    reactionArmed = false
+    reactionRecorded = false
+    goAtClock = 0
     jumpHold = 0
     fiaBannerUntil = 0
     show('fiaBanner', false)
@@ -2676,7 +2689,12 @@ async function init() {
           board: board.map((r) => ({ code: r.code, you: r.you })),
           bestLap: fSnap.bestLap,
         })
-        if (recorded) champResultPts = recorded.result.playerPts
+        if (recorded) {
+          champResultPts = recorded.result.playerPts
+          if (currentUser) {
+            void saveCloudProfile(buildCloudRow(currentUser, cloudName || driverName()))
+          }
+        }
       }
       $('finishMetrics').innerHTML =
         `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
@@ -3361,6 +3379,11 @@ async function init() {
     }
     tickAiSmoke(fixed)
     if (before > 0 && clock >= 0) {
+      if (mode === 0 && !raceControl.qualifying && !jumpStartFlag) {
+        reactionArmed = true
+        reactionRecorded = false
+        goAtClock = clock
+      }
       if (launchCharge >= 0.4) {
         launchBoost = 1.65 * launchCharge
         message(lang === 'zh' ? '弹射起步！' : 'LAUNCH BOOST!', [523, 659, 880, 1046])
@@ -3369,6 +3392,41 @@ async function init() {
         if (!raceControl.qualifying) radioSpeak('start', lang, sound, audio, 2000)
       }
       launchCharge = 0
+    }
+    if (reactionArmed && !reactionRecorded && clock >= goAtClock) {
+      if (key('throttle')) {
+        reactionRecorded = true
+        reactionArmed = false
+        const rt = Math.max(0.05, clock - goAtClock)
+        const rtStr = rt.toFixed(2) + 's'
+        if (rt <= 0.25) {
+          launchBoost = Math.max(launchBoost, 0.95)
+          showFiaBanner(
+            'bw',
+            rtStr,
+            lang === 'zh' ? `完美起步反应 · ${rtStr}` : `PERFECT START · ${rtStr}`,
+            2.6,
+          )
+          if (sound && audio) chime(audio, [587, 880, 1175])
+        } else if (rt <= 0.45) {
+          launchBoost = Math.max(launchBoost, 0.42)
+          showFiaBanner(
+            'bw',
+            rtStr,
+            lang === 'zh' ? `优秀起步反应 · ${rtStr}` : `GOOD START · ${rtStr}`,
+            2.4,
+          )
+        } else if (rt <= 2.5) {
+          showFiaBanner(
+            'warn',
+            rtStr,
+            lang === 'zh' ? `起步反应时间 · ${rtStr}` : `REACTION TIME · ${rtStr}`,
+            2.2,
+          )
+        }
+      } else if (clock - goAtClock > 2.5) {
+        reactionArmed = false
+      }
     }
     if (launchBoost > 0) launchBoost = Math.max(0, launchBoost - fixed)
     elapsed += fixed
@@ -3803,8 +3861,14 @@ async function init() {
     if (!impact && (boost || slip > 3))
       trails.emit(p.x, p.z, previousAngle, q.x, q.z, angle, boost, hero.points, surface)
     miles += speed * fixed
+    const f1Car = isFormulaId(fleet[selected].id)
+    const onKerb = !!n && Math.abs(n.offset) > 8.6
+    const skidActive =
+      f1Car &&
+      speed > 56 &&
+      (onKerb || Math.abs(n?.grade ?? 0) > 0.025 || (speed > 72 && Math.sin(elapsed * 19) > 0.45))
     pose(hero.group, angle, n?.angle ?? angle, n?.grade ?? 0, handling.roll, handling.pitch)
-    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed)
+    fx.tick(fixed, hero.group, hero.points, impact ? 0 : slip, box.flash, sky.wet, speed, brake, skidActive)
     // Authentic F1 ~4 Hz flashing rear strobe under braking, ERS harvest/lift, or rain
     const strobeOn = Math.floor(elapsed * (brake ? 11 : 8)) % 2 === 0
     const lowVis = sky.wet > 0.2 || sky.lamps > 0.08
@@ -3813,7 +3877,6 @@ async function init() {
     if ('rearLight' in hero && typeof hero.rearLight === 'function') {
       hero.rearLight(wantStrobe && (brake || strobeOn), brake ? 1.45 : lowVis ? 1.15 : 0.85)
     }
-    const f1Car = isFormulaId(fleet[selected].id)
     for (const e of hero.exhaust) e.visible = boost && !f1Car
     hero.wheels.forEach((wheel, i) => {
       const radius = fleet[selected].id === 2 && i < 2 ? 0.352 : 0.37
@@ -4614,7 +4677,9 @@ async function init() {
         grp.add(panelGrp)
       }
     })
-    showroomEnvTick = buildShowroomEnvironment(grp, count, teamHexes)
+    void import('./showroom-env.ts').then(({ buildShowroomEnvironment }) => {
+      showroomEnvTick = buildShowroomEnvironment(grp, count, teamHexes)
+    })
 
     grp.visible = false
     scene.add(grp)

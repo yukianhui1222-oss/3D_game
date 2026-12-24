@@ -59,11 +59,35 @@ export function carEffects(scene: T.Scene) {
     }
     flare.add(jet)
   }
-  scene.add(clouds, debris, flare)
+  const brakeDiscs = new T.Group()
+  const brakeDiscMat = new T.MeshBasicMaterial({
+    color: 0xff3b00,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+  })
+  const discGeo = new T.RingGeometry(0.11, 0.24, 18)
+  discGeo.rotateY(Math.PI / 2)
+  const brakeOffsets: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]
+  for (let i = 0; i < 4; i++) {
+    const m = new T.Mesh(discGeo, brakeDiscMat)
+    brakeDiscs.add(m)
+  }
+  brakeDiscs.visible = false
+  scene.add(clouds, debris, flare, brakeDiscs)
   clouds.frustumCulled = debris.frustumCulled = false
   let puff = 0,
     spark = 0,
-    wait = 0
+    wait = 0,
+    skidWait = 0,
+    brakeHeat = 0
   const dummy = new T.Object3D(),
     tint = new T.Color(),
     axis = new T.Vector3(0, 0, 1),
@@ -71,8 +95,9 @@ export function carEffects(scene: T.Scene) {
   function clear() {
     for (const p of smoke) p.life = 0
     for (const p of sparks) p.life = 0
-    clouds.count = debris.count = wait = 0
+    clouds.count = debris.count = wait = skidWait = brakeHeat = 0
     flare.visible = false
+    brakeDiscs.visible = false
   }
   clear()
   function tick(
@@ -83,7 +108,52 @@ export function carEffects(scene: T.Scene) {
     flash: number,
     wet = 0,
     speed = 0,
+    braking = false,
+    skidActive = false,
   ) {
+    // Thermal brake disc glow under heavy braking at speed
+    if (braking && speed > 16) {
+      brakeHeat = Math.min(1, brakeHeat + dt * (1.15 + speed * 0.024))
+    } else {
+      brakeHeat = Math.max(0, brakeHeat - dt * 0.55)
+    }
+    brakeDiscs.visible = brakeHeat > 0.08
+    if (brakeDiscs.visible) {
+      brakeDiscs.position.copy(body.position)
+      brakeDiscs.quaternion.copy(body.quaternion)
+      const h = (brakeHeat - 0.08) / 0.92
+      brakeDiscMat.color.setRGB(1, 0.16 + h * 0.46, h * 0.08)
+      brakeDiscMat.opacity = Math.min(0.92, h * 0.95)
+      const frontZ = -Math.abs(points.axle) * 1.15
+      const rearZ = Math.abs(points.axle)
+      const xOff = Math.max(0.55, points.track - 0.06)
+      brakeDiscs.children.forEach((m, idx) => {
+        const [sx, sz] = brakeOffsets[idx]
+        m.position.set(sx * xOff, 0.36, sz < 0 ? frontZ : rearZ)
+      })
+    }
+
+    // High-speed titanium floor skid-block sparks
+    skidWait -= dt
+    if (skidActive && speed > 56 && skidWait <= 0) {
+      skidWait = 0.022
+      const count = speed > 74 ? 3 : 2
+      for (let j = 0; j < count; j++) {
+        const k = sparks[spark++ % sparks.length]
+        k.p
+          .set((Math.random() - 0.5) * 0.65, 0.09, points.tail * 0.48 + (Math.random() - 0.5) * 0.3)
+          .applyQuaternion(body.quaternion)
+          .add(body.position)
+        k.v
+          .set(
+            (Math.random() - 0.5) * 3.8,
+            1.2 + Math.random() * 2.4,
+            speed * 0.38 + Math.random() * 8,
+          )
+          .applyQuaternion(body.quaternion)
+        k.life = 0.34 + Math.random() * 0.28
+      }
+    }
     flare.visible = flash > 0
     if (flare.visible) {
       flare.position.copy(body.position)

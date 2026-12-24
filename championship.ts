@@ -120,6 +120,31 @@ export function resetChampionship(playerTeam: string, playerCode: string): Champ
   return next
 }
 
+export function mergeChampionship(local: ChampionshipState, remote: unknown): ChampionshipState {
+  if (!remote || typeof remote !== 'object') return local
+  const r = remote as Partial<ChampionshipState>
+  if (!r.rounds || typeof r.rounds !== 'object') return local
+  const mergedRounds: Record<string, RoundResult> = { ...local.rounds }
+  for (const round of calendar2026) {
+    const rRes = (r.rounds as Record<string, RoundResult>)[round.trackId]
+    const lRes = mergedRounds[round.trackId]
+    if (rRes && Array.isArray(rRes.order)) {
+      if (!lRes || (rRes.playerPts ?? 0) > (lRes.playerPts ?? 0)) {
+        mergedRounds[round.trackId] = rRes
+      }
+    }
+  }
+  const remoteCount = Object.keys(r.rounds).length
+  const localCount = Object.keys(local.rounds).length
+  return {
+    playerTeam:
+      remoteCount >= localCount && typeof r.playerTeam === 'string' ? r.playerTeam : local.playerTeam,
+    playerCode:
+      remoteCount >= localCount && typeof r.playerCode === 'string' ? r.playerCode : local.playerCode,
+    rounds: mergedRounds,
+  }
+}
+
 function hashSeed(str: string): number {
   let h = 2166136261
   for (let i = 0; i < str.length; i++) {

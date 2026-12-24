@@ -6,6 +6,7 @@ import {
   computeStandings,
   defaultChampionship,
   f1Constructors2026,
+  mergeChampionship,
   recordChampionshipRound,
 } from './championship.ts'
 
@@ -48,4 +49,26 @@ test('recording a Grand Prix awards F1 points to both drivers and constructors a
   assert.equal(constructors[0].team, 'Mercedes-AMG W17')
   assert.equal(constructors[0].points, 25 + 18)
   assert.equal(constructors[0].wins, 1)
+})
+
+test('mergeChampionship preserves completed rounds across cloud and local saves', () => {
+  const localRes = recordChampionshipRound(defaultChampionship('Mercedes-AMG W17', 'KIA'), {
+    trackId: calendar2026[0].trackId,
+    playerTeam: 'Mercedes-AMG W17',
+    playerCode: 'KIA',
+    board: [{ code: 'KIA', you: true }],
+    bestLap: 83.1,
+  })
+  const remoteRes = recordChampionshipRound(defaultChampionship('Mercedes-AMG W17', 'KIA'), {
+    trackId: calendar2026[1].trackId,
+    playerTeam: 'Mercedes-AMG W17',
+    playerCode: 'KIA',
+    board: [{ code: 'KIA', you: true }],
+    bestLap: 79.4,
+  })
+  assert.ok(localRes && remoteRes)
+  const merged = mergeChampionship(localRes.state, remoteRes.state)
+  assert.equal(Object.keys(merged.rounds).length, 2)
+  assert.ok(merged.rounds[calendar2026[0].trackId])
+  assert.ok(merged.rounds[calendar2026[1].trackId])
 })

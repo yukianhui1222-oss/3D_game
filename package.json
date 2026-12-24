@@ -8,6 +8,7 @@
     "dev": "vite",
     "server": "node --experimental-strip-types server.mjs",
     "build": "tsc && vite build --base=./ && node standalone.mjs",
+    "build:offline": "tsc && node -e \"process.env.STANDALONE='1'; import('node:child_process').then(m=>m.execSync('npx vite build --base=./ && node standalone.mjs',{stdio:'inherit'}))\"",
     "preview": "vite preview"
   },
   "repository": {

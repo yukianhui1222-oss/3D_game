@@ -1,6 +1,7 @@
 // Package the Vite entry point for file:// use with no network requests.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+
 const licenses = ['three', '@fontsource/orbitron', '@fontsource/rajdhani'].map(
   (pkg) => pkg + '\n' + readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'),
 )
@@ -11,6 +12,14 @@ licenses.push(readFileSync('cover-LICENSE.txt', 'utf8'))
 const notice = '<!--\n' + licenses.join('\n\n').replaceAll('--', '- -') + '\n-->'
 const html = readFileSync('dist/index.html', 'utf8') + '\n' + notice
 writeFileSync('dist/index.html', html)
+
+// When Vite produces code-split vendor chunks for web/Vercel deployment,
+// keep dist/ multi-chunked and skip single-file inlining unless STANDALONE=1.
+if (html.includes('rel="modulepreload"')) {
+  console.log('Code-split web build ready in dist/ (run npm run build:offline for single-file NeonRush.html)')
+  process.exit(0)
+}
+
 const single = html
   .replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/, (_, url) => {
     const path = join('dist', url)
