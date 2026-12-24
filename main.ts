@@ -332,6 +332,8 @@ async function init() {
     useLine = enabled
     document.body.classList.toggle('manual', manual)
     document.body.classList.toggle('racingLine', enabled)
+    const manualEl = $('manual') as HTMLInputElement | null
+    if (manualEl) manualEl.checked = manual
     text('gearMode', manual ? 'MAN' : 'AUTO')
     show('paddles', manual)
   }
@@ -346,6 +348,10 @@ async function init() {
     set('hideLine', Number(!line))
   })
   $('transmission').onclick = () => {
+    options(!box.manual, useLine)
+    set('manual', Number(box.manual))
+  }
+  $('f1DashTag').onclick = () => {
     options(!box.manual, useLine)
     set('manual', Number(box.manual))
   }
@@ -3977,19 +3983,43 @@ async function init() {
     } else if (!showTower) {
       towerAt = 0
     }
+    const rev = box.rpm / box.engine.red
+    let targetGear = box.recommendedGear(speed)
+    if (box.manual && !box.reverse && rev > 0.89 && box.gear < 8 && targetGear === box.gear) {
+      targetGear = box.gear + 1
+    }
+    const shiftDir = box.manual && !box.reverse ? Math.sign(targetGear - box.gear) : 0
+    const shiftText =
+      shiftDir > 0
+        ? lang === 'zh'
+          ? '升至 ' + targetGear + ' 档 ↑'
+          : 'SHIFT ↑ G' + targetGear
+        : shiftDir < 0
+        ? lang === 'zh'
+          ? '降至 ' + targetGear + ' 档 ↓'
+          : 'SHIFT ↓ G' + targetGear
+        : ''
     if (isF1Dash) {
       const batt = clamp(fuel / cfg.capacity, 0, 1)
-      const rev = clamp((box.rpm - box.engine.idle) / (box.engine.red - box.engine.idle), 0, 1)
+      const f1Rev = clamp((box.rpm - box.engine.idle) / (box.engine.red - box.engine.idle), 0, 1)
       f1BattArc.style.strokeDashoffset = String(200 * (1 - batt))
-      f1RpmArc.style.strokeDashoffset = String(200 * (1 - rev))
+      f1RpmArc.style.strokeDashoffset = String(200 * (1 - f1Rev))
       text('f1BattPct', Math.round(batt * 100) + '%')
       text('f1GearBig', box.reverse ? 'R' : String(box.gear))
       text('f1SpeedBig', String(Math.round(speed * 3.6)))
       text('f1RpmBig', String(Math.round(box.rpm)))
-      const tag = snap.drs === 'open' ? 'DRS OPEN' : box.manual ? 'MANUAL' : 'AUTO'
+      const modeTag = box.manual ? 'MANUAL' : 'AUTO'
+      const tag = snap.drs === 'open' ? 'DRS · ' + modeTag : modeTag
+      const tagEl = $('f1DashTag')
       text('f1DashTag', tag)
-      $('f1DashTag').classList.toggle('drs', snap.drs === 'open')
-      const lit = Math.round(rev * f1Leds.length)
+      tagEl.classList.toggle('drs', snap.drs === 'open')
+      tagEl.classList.toggle('manual', box.manual)
+      const f1ShiftEl = $('f1ShiftHint')
+      show('f1ShiftHint', shiftDir !== 0)
+      if (shiftDir !== 0) text('f1ShiftHint', shiftText)
+      f1ShiftEl.classList.toggle('up', shiftDir > 0)
+      f1ShiftEl.classList.toggle('down', shiftDir < 0)
+      const lit = Math.round(f1Rev * f1Leds.length)
       f1Leds.forEach((el, i) => {
         el.className = i < lit ? 'on ' + (i < 4 ? 'g' : i < 7 ? 'r' : 'p') : ''
       })
@@ -4224,13 +4254,12 @@ async function init() {
         (turn === 1 ? '↱ RIGHT' : turn === -1 ? '↰ LEFT' : next ? '↑' : 'FINISH')
     }
     $('stats').classList.toggle('urgent', mode === 3 && relay.left < 4)
-    const rev = box.rpm / box.engine.red
     text('rpm', Math.round(box.rpm / 50) * 50 + ' RPM')
     text('gear', box.reverse ? 'R' : String(box.gear))
     const up = rev > 0.89 && box.gear < 8 && !box.reverse
     text(
       'shiftHint',
-      up ? 'SHIFT ↑' : box.manual ? keys.primary('downshift') + ' / ' + keys.primary('upshift') : '',
+      shiftText || (up ? 'SHIFT ↑' : box.manual ? keys.primary('downshift') + ' / ' + keys.primary('upshift') : ''),
     )
     $('speed').classList.toggle('redline', rev > 0.9)
     $('tach').style.setProperty('--unused', 100 * (1 - rev) + '%')

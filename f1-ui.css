@@ -1237,6 +1237,52 @@ dialog button:focus-visible,
   background: rgba(7, 9, 14, 0.72) !important;
   backdrop-filter: blur(10px);
 }
+#f1Dash #f1DashTag {
+  pointer-events: auto;
+  cursor: pointer;
+  appearance: none;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(235, 242, 255, 0.9);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  padding: 2px 10px;
+  margin-top: 2px;
+  transition: border-color 0.15s var(--f1-ease), background-color 0.15s var(--f1-ease), color 0.15s var(--f1-ease);
+}
+#f1Dash #f1DashTag:hover {
+  border-color: var(--f1-cyan);
+  background: rgba(51, 245, 255, 0.14);
+}
+#f1Dash #f1DashTag.manual {
+  border-color: rgba(51, 245, 255, 0.65);
+  color: var(--f1-cyan);
+  background: rgba(51, 245, 255, 0.12);
+}
+#f1Dash #f1ShiftHint:not([hidden]) {
+  display: inline-block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 8px;
+  border-radius: 4px;
+  margin: 1px 0;
+  white-space: nowrap;
+}
+#f1Dash #f1ShiftHint.up {
+  color: #07131a;
+  background: var(--f1-cyan);
+  box-shadow: 0 0 12px rgba(51, 245, 255, 0.55);
+}
+#f1Dash #f1ShiftHint.down {
+  color: #190d00;
+  background: var(--f1-gold);
+  box-shadow: 0 0 12px rgba(255, 198, 51, 0.55);
+}
 #speed {
   border-radius: 10px !important;
   border: 1px solid var(--f1-line) !important;
