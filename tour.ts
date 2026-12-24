@@ -252,6 +252,14 @@ export function tour(p: Career, hooks: Hooks) {
     }
     const accent = teamColor(car.name)
 
+    const specs = [
+      ['TOP SPEED', maxKmh, 'KM/H', Math.min(100, Math.round((maxKmh / 370) * 100))],
+      ['LAUNCH', launchPct, '%', Math.min(100, Math.round((launchPct / 150) * 100))],
+      ['GRIP', gripPct, '%', Math.min(100, Math.round((gripPct / 150) * 100))],
+      ['BRAKES', brakePct, '%', Math.min(100, Math.round((brakePct / 150) * 100))],
+      ['ERS BOOST', nitroSec, 'S', Math.min(100, Math.round((Number(nitroSec) / 5) * 100))],
+      ['STEER', steerPct, '%', Math.min(100, Math.round((steerPct / 150) * 100))],
+    ] as const
     body.innerHTML = `<div class="showroomPane">
       <div class="srHead" style="--team:${accent}">
         <div class="srHeadMeta">
@@ -263,12 +271,15 @@ export function tour(p: Career, hooks: Hooks) {
         </button>
       </div>
       <div class="srSpecs" style="--team:${accent}">
-        <div><small>TOP SPEED</small><strong>${maxKmh}<em>km/h</em></strong></div>
-        <div><small>LAUNCH</small><strong>${launchPct}<em>%</em></strong></div>
-        <div><small>GRIP</small><strong>${gripPct}<em>%</em></strong></div>
-        <div><small>BRAKES</small><strong>${brakePct}<em>%</em></strong></div>
-        <div><small>NITRO</small><strong>${nitroSec}<em>s</em></strong></div>
-        <div><small>STEER</small><strong>${steerPct}<em>%</em></strong></div>
+        ${specs
+          .map(
+            ([label, val, unit, pct]) => `
+          <div class="srStat">
+            <div class="srStatTop"><small>${label}</small><span class="srVal"><b>${val}</b><i>${unit}</i></span></div>
+            <div class="srBar"><i style="width:${pct}%"></i></div>
+          </div>`,
+          )
+          .join('')}
       </div>
       <div class="srList" role="listbox" aria-label="Team showroom">
         ${availableCars

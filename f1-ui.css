@@ -1404,39 +1404,63 @@ body.inWorkshop #help {
 }
 #tour.workshop .srSpecs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
-#tour.workshop .srSpecs > div {
-  padding: 9px 11px;
+#tour.workshop .srStat {
+  padding: 8px 11px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom: 2px solid color-mix(in srgb, var(--team, var(--f1-red)) 55%, transparent);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-#tour.workshop .srSpecs small {
-  display: block;
-  font-size: 10.5px;
+#tour.workshop .srStatTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+#tour.workshop .srStatTop small {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: #94a3b8;
 }
-#tour.workshop .srSpecs strong {
-  display: block;
+#tour.workshop .srVal {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+#tour.workshop .srVal b {
   font-family: 'Orbitron', sans-serif;
   font-size: 16px;
   font-weight: 800;
   color: #ffffff;
-  margin-top: 2px;
+  line-height: 1;
 }
-#tour.workshop .srSpecs strong em {
+#tour.workshop .srVal i {
   font-style: normal;
   font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #94a3b8;
-  margin-left: 3px;
+}
+#tour.workshop .srBar {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+#tour.workshop .srBar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team, var(--f1-red)) 70%, #ffffff), var(--team, var(--f1-red)));
+  transition: width 0.25s var(--f1-ease);
 }
 #tour.workshop .srList {
   display: flex;
@@ -1446,6 +1470,8 @@ body.inWorkshop #help {
   flex: 1 1 auto;
   min-height: 0;
   padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 #tour.workshop .srRow {
   display: grid !important;
@@ -1529,6 +1555,7 @@ body.inWorkshop #help {
   background: rgba(255, 255, 255, 0.06) !important;
   color: #e2e8f0 !important;
 }
+#tour.workshop .srAngles button[aria-pressed='true'],
 #tour.workshop .srAngles button:enabled:hover {
   border-color: var(--f1-cyan) !important;
   background: rgba(0, 229, 255, 0.16) !important;
