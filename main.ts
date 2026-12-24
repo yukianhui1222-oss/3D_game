@@ -76,6 +76,7 @@ import {
 } from './mercedes.ts'
 import { applyLang, loadLang, saveLang, t as tr, type Lang } from './i18n.ts'
 import { getVolume, setAudioMuted, setVolume } from './audio-bus.ts'
+import { buildShowroomEnvironment } from './showroom-env.ts'
 import { clearRadio, radioSpeak } from './radio.ts'
 import { RaceEngineer, engineerLine } from './engineer.ts'
 import { fleet, isFormulaId, savedPaint } from './garage.ts'
@@ -4434,6 +4435,7 @@ async function init() {
       .map((spec, idx) => ({ spec, idx, mesh: cars[idx] }))
       .filter((e) => isFormulaId(e.spec.id) && !!e.mesh)
     const count = Math.max(1, f1Entries.length)
+    const teamHexes: number[] = []
     f1Entries.forEach((e, k) => {
       const theta = (k / count) * Math.PI * 2
       const cx = Math.sin(theta) * showroomRadius
@@ -4448,6 +4450,7 @@ async function init() {
 
       // Matching Team Logo display pylon on the center podium directly behind this car
       const mark = findTeamMark(e.spec.name)
+      teamHexes.push(mark ? Number(mark[2]) : 0xe10600)
       if (mark) {
         const [, logoSrc, teamHex] = mark
         const panelGrp = new THREE.Group()
@@ -4483,6 +4486,7 @@ async function init() {
         grp.add(panelGrp)
       }
     })
+    buildShowroomEnvironment(grp, count, teamHexes)
 
     grp.visible = false
     scene.add(grp)
