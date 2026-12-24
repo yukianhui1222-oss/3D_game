@@ -4382,6 +4382,7 @@ async function init() {
   const showroomY = 620
   const showroomRadius = 11.4
   let showroomGroup: THREE.Group | null = null
+  let showroomEnvTick: ((dt: number) => void) | null = null
   const showroomAngles = new Map<number, number>()
   let showroomFocusAngle = 0
   let showroomLookPos = new THREE.Vector3(0, showroomY + 0.7, 0)
@@ -4509,7 +4510,7 @@ async function init() {
         grp.add(panelGrp)
       }
     })
-    buildShowroomEnvironment(grp, count, teamHexes)
+    showroomEnvTick = buildShowroomEnvironment(grp, count, teamHexes)
 
     grp.visible = false
     scene.add(grp)
@@ -4521,6 +4522,7 @@ async function init() {
     if (state === 'menu' && hub.preview()) {
       const sr = ensureShowroom()
       sr.visible = true
+      showroomEnvTick?.(dt)
       const selId = fleet[selected].id
       const baseTheta = showroomAngles.get(selId) ?? 0
       const targetErr = Math.atan2(

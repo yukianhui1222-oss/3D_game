@@ -304,4 +304,8 @@ export function buildShowroomEnvironment(grp: THREE.Group, count: number, teamHe
     prop.rotation.y = gapTheta + Math.PI
     grp.add(prop)
   }
+
+  return (dt: number) => {
+    ledTex.offset.x = (ledTex.offset.x + dt * 0.045) % 1
+  }
 }
