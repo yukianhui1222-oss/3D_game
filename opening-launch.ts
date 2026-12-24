@@ -5,8 +5,8 @@ const { smoothstep: ease, lerp } = MathUtils
 // Seconds relative to clutch release. Keep the full opener the same length.
 export const aerialDur = 2.2, burnoutDur = 2.5, launchDur = 5.1
 export const passCamera = 15
-export const gridD = (i: number) => i === 0 ? 0 : -10 - (i - 1) * 7.5
-export const gridLane = (i: number) => i === 0 ? 0 : i % 2 ? -3.8 : 3.8
+export const gridD = (i: number) => -5 - i * 8
+export const gridLane = (i: number) => i % 2 ? -3.8 : 3.8
 const reaction = (i: number) => i * .009 + (i * 7 % 5) * .008
 
 // Short straight, diminishing acceleration. Invert the same path to time the
