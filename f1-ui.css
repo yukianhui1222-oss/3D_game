@@ -1206,8 +1206,8 @@ dialog button:focus-visible,
 #controls,
 #tour,
 #picker[open] #tracks {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
 }
 @media (max-height: 620px) {
   #overlay.hasBoard #finishMetrics {
@@ -1503,8 +1503,8 @@ body.inWorkshop #help {
   flex: 1 1 auto;
   min-height: 0;
   padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
 }
 #tour.workshop .srRow {
   display: grid !important;
