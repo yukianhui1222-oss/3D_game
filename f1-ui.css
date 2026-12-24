@@ -1160,21 +1160,54 @@ dialog button:focus-visible,
   overflow: visible !important;
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar,
-#tour.workshop .srList::-webkit-scrollbar {
+#tour.workshop .srList::-webkit-scrollbar,
+#profileDialog::-webkit-scrollbar,
+#online::-webkit-scrollbar,
+#forecast::-webkit-scrollbar,
+#controls::-webkit-scrollbar,
+#tour::-webkit-scrollbar,
+#picker[open] #tracks::-webkit-scrollbar {
   width: 4px;
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar-track,
-#tour.workshop .srList::-webkit-scrollbar-track {
+#tour.workshop .srList::-webkit-scrollbar-track,
+#profileDialog::-webkit-scrollbar-track,
+#online::-webkit-scrollbar-track,
+#forecast::-webkit-scrollbar-track,
+#controls::-webkit-scrollbar-track,
+#tour::-webkit-scrollbar-track,
+#picker[open] #tracks::-webkit-scrollbar-track {
   background: transparent;
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar-thumb,
-#tour.workshop .srList::-webkit-scrollbar-thumb {
+#tour.workshop .srList::-webkit-scrollbar-thumb,
+#profileDialog::-webkit-scrollbar-thumb,
+#online::-webkit-scrollbar-thumb,
+#forecast::-webkit-scrollbar-thumb,
+#controls::-webkit-scrollbar-thumb,
+#tour::-webkit-scrollbar-thumb,
+#picker[open] #tracks::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.16);
   border-radius: 999px;
 }
 #overlay.hasBoard #finishBoard::-webkit-scrollbar-thumb:hover,
-#tour.workshop .srList::-webkit-scrollbar-thumb:hover {
+#tour.workshop .srList::-webkit-scrollbar-thumb:hover,
+#profileDialog::-webkit-scrollbar-thumb:hover,
+#online::-webkit-scrollbar-thumb:hover,
+#forecast::-webkit-scrollbar-thumb:hover,
+#controls::-webkit-scrollbar-thumb:hover,
+#tour::-webkit-scrollbar-thumb:hover,
+#picker[open] #tracks::-webkit-scrollbar-thumb:hover {
   background: rgba(225, 6, 0, 0.65);
+}
+#profileDialog,
+#online,
+#forecast,
+#controls,
+#tour,
+#picker[open] #tracks {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 @media (max-height: 620px) {
   #overlay.hasBoard #finishMetrics {
