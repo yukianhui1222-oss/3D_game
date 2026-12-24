@@ -434,13 +434,15 @@ dialog button:focus-visible,
 }
 #garage #vehicle {
   border-radius: 4px !important;
-  border: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-left: 3px solid var(--f1-red) !important;
   background: transparent !important;
   box-shadow: none !important;
   overflow: hidden !important;
   clip-path: none !important;
   backdrop-filter: none !important;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
+  transition: border-color 0.16s var(--f1-ease), background-color 0.16s var(--f1-ease) !important;
 }
 #garage #vehicle::before,
 #garage #vehicle::after {
@@ -471,7 +473,8 @@ dialog button:focus-visible,
   color: #ffffff !important;
 }
 #garage #vehicle:hover {
-  border: none !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+  border-left-color: var(--f1-cyan) !important;
 }
 #garage #carNumber {
   font-family: 'Rajdhani', sans-serif !important;
@@ -502,7 +505,8 @@ dialog button:focus-visible,
 #garage #weather,
 #garage #openShop {
   border-radius: 4px !important;
-  border: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-left: 3px solid rgba(255, 255, 255, 0.45) !important;
   background: transparent !important;
   color: #ffffff !important;
   font-family: 'Rajdhani', sans-serif !important;
@@ -513,9 +517,13 @@ dialog button:focus-visible,
   box-shadow: none !important;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85) !important;
   transition:
+    border-color 0.16s var(--f1-ease),
     background-color 0.16s var(--f1-ease),
     color 0.16s var(--f1-ease),
     transform 0.16s var(--f1-ease) !important;
+}
+#garage #openShop {
+  border-left-color: var(--f1-cyan) !important;
 }
 #garage #tune::after,
 #garage #weather::after {
@@ -528,8 +536,9 @@ dialog button:focus-visible,
 #garage #tune:hover,
 #garage #weather:hover,
 #garage #openShop:hover {
-  border: none !important;
-  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+  border-left-color: var(--f1-red) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   color: #ffffff !important;
   transform: translateY(-1px);
 }
