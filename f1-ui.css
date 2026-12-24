@@ -700,21 +700,35 @@ dialog button:focus-visible,
 }
 
 /* Settings (#controls) */
+#controls[open] {
+  width: min(600px, calc(100vw - 24px)) !important;
+  max-height: calc(100dvh - 24px) !important;
+  padding: clamp(14px, 2.2vh, 24px) clamp(16px, 2.4vw, 26px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+#controls .pickerHeader {
+  flex-shrink: 0;
+  margin-bottom: 10px !important;
+}
 #controls .settingsPrefs {
+  flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 #controls .settingRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 14px;
+  padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--f1-line);
   background: var(--f1-elevated);
+  min-width: 0;
 }
 #controls .settingRow > span,
 #controls .settingRow > label {
@@ -725,18 +739,19 @@ dialog button:focus-visible,
   text-transform: uppercase;
   color: var(--f1-text);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 #controls .settingSound {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1;
+  flex: 1 1 auto;
   justify-content: flex-end;
   min-width: 0;
 }
 #controls #sound {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   padding: 0;
   display: inline-flex;
@@ -748,8 +763,8 @@ dialog button:focus-visible,
   color: var(--f1-text) !important;
 }
 #controls #sound svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -757,7 +772,9 @@ dialog button:focus-visible,
   stroke-linejoin: round;
 }
 #controls #volumeSlider {
-  width: clamp(80px, 12vw, 150px);
+  flex: 1 1 100px;
+  min-width: 72px;
+  max-width: 200px;
   accent-color: var(--f1-cyan);
   cursor: pointer;
 }
@@ -769,6 +786,7 @@ dialog button:focus-visible,
   text-align: right;
   color: var(--f1-cyan);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 #controls #langSelect {
   appearance: none;
@@ -779,18 +797,51 @@ dialog button:focus-visible,
   font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   font-weight: 700;
-  padding: 6px 12px;
+  padding: 6px 14px;
+  min-width: 150px;
   cursor: pointer;
 }
-@media (max-width: 640px) {
-  #controls .settingsPrefs {
-    grid-template-columns: 1fr;
-  }
+#controls .driveOptions {
+  flex-shrink: 0;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
 }
 #controls .driveOptions label {
   border-radius: 8px !important;
   border: 1px solid var(--f1-line) !important;
   background: var(--f1-elevated) !important;
+  padding: 7px 10px !important;
+  font-size: 13px !important;
+}
+#controls #bindings {
+  flex: 1 1 auto;
+  min-height: 110px;
+  overflow-y: auto;
+  padding-right: 6px;
+  gap: 6px 10px !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+#controls #bindings::-webkit-scrollbar {
+  width: 6px;
+}
+#controls #bindings::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+}
+#controls #bindings button {
+  min-height: 32px !important;
+}
+#controls #keyHint {
+  flex-shrink: 0;
+  min-height: 1.3em !important;
+  margin: 8px 0 6px !important;
+  font-size: 14px !important;
+}
+#controls .keyActions {
+  flex-shrink: 0;
 }
 #controls #defaultKeys {
   border-radius: 8px !important;
