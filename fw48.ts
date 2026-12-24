@@ -1056,8 +1056,8 @@ export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
     }
   })
 
-  // Attach razor-sharp JACKPOT CITY roulette rim ring & crimson center-lock ring
-  // directly onto the outer face of each spinning wheel (Image 6!) — auto-clones via cloneF1!
+  // Attach razor-sharp JACKPOT CITY roulette outer rim ring (flush with outer lip so nothing clips it!)
+  // + recessed crimson center-lock ring hugging the deep center wheel nut (Image 6!) — auto-clones via cloneF1!
   const rouletteCanvas = document.createElement('canvas')
   rouletteCanvas.width = rouletteCanvas.height = 512
   const rctx = rouletteCanvas.getContext('2d')!
@@ -1088,12 +1088,12 @@ export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
     rctx.fillText(rNums[i], 0, -226)
     rctx.restore()
   }
-  // Inner dark ring with curved white JACKPOT CITY lettering
+  // Inner dark band with curved white JACKPOT CITY lettering (open center reveals real carbon spokes!)
   rctx.beginPath()
-  rctx.arc(0, 0, 204, 0, Math.PI * 2)
+  rctx.arc(0, 0, 205, 0, Math.PI * 2)
   rctx.arc(0, 0, 158, Math.PI * 2, 0, true)
   rctx.closePath()
-  rctx.fillStyle = 'rgba(12, 15, 22, 0.92)'
+  rctx.fillStyle = 'rgba(12, 15, 22, 0.94)'
   rctx.fill()
   for (const baseAng of [0, Math.PI]) {
     const lbl = 'JACKPOT CITY'
@@ -1109,12 +1109,6 @@ export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
       rctx.restore()
     }
   }
-  // Crimson-red inner lock ring around the center wheel nut
-  rctx.beginPath()
-  rctx.arc(0, 0, 88, 0, Math.PI * 2)
-  rctx.strokeStyle = '#ef233c'
-  rctx.lineWidth = 14
-  rctx.stroke()
   rctx.restore()
 
   const rouletteTex = new T.CanvasTexture(rouletteCanvas)
@@ -1124,22 +1118,44 @@ export async function buildFW48(env: T.Texture): Promise<LoadedF1> {
     map: rouletteTex,
     transparent: true,
     alphaTest: 0.08,
-    roughness: 0.32,
+    roughness: 0.30,
     metalness: 0.35,
+    envMap: env,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    side: T.DoubleSide,
+  })
+  const rouletteGeo = new T.PlaneGeometry(0.452, 0.452)
+  const centerRingGeo = new T.RingGeometry(0.068, 0.084, 32)
+  const centerRingMat = new T.MeshStandardMaterial({
+    color: 0xef233c,
+    roughness: 0.28,
+    metalness: 0.45,
     envMap: env,
     side: T.DoubleSide,
   })
-  const rouletteGeo = new T.PlaneGeometry(0.455, 0.455)
+
   for (const wSpin of car.wheels) {
     const wWorld = new T.Vector3()
     wSpin.getWorldPosition(wWorld)
     const sideSign = wWorld.x < 0 ? -1 : 1
     const hw = (wSpin.userData.tyreHalfWidth as number) || 0.165
+    const rotY = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2
+
+    // Outer roulette + JACKPOT CITY ring seated cleanly in front of the outer carbon rim lip
     const disc = new T.Mesh(rouletteGeo, rouletteMat)
     disc.name = 'FW48_ROULETTE_RING'
-    disc.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2
-    disc.position.x = sideSign * (hw - 0.022)
+    disc.rotation.y = rotY
+    disc.position.x = sideSign * (hw - 0.002)
     wSpin.add(disc)
+
+    // Recessed crimson center-lock ring sitting naturally inside the deep hub around the nut
+    const centerRing = new T.Mesh(centerRingGeo, centerRingMat)
+    centerRing.name = 'FW48_HUB_RING'
+    centerRing.rotation.y = rotY
+    centerRing.position.x = sideSign * (hw - 0.068)
+    wSpin.add(centerRing)
   }
 
   return car
