@@ -1191,22 +1191,20 @@ export function loadA525(env: T.Texture) {
   )
 }
 
-export async function loadVCARB01(env: T.Texture) {
-  const car = await loadF1Glb(
-    './vcarb01.glb',
+export function loadVCARB01(env: T.Texture) {
+  return loadF1Glb(
+    './vcarb03.glb',
     'Racing Bulls VCARB 01',
     {
-      steer: 'VCARB_STEER',
-      drs: ['VCARB_DRS'],
+      steer: '',
+      drs: [],
       wheels: [
-        ['VCARB_WHEEL_LF', 'VCARB_WHEEL_LF', true, 0],
-        ['VCARB_WHEEL_RF', 'VCARB_WHEEL_RF', true, 0],
-        ['VCARB_WHEEL_LR', 'VCARB_WHEEL_LR', false, 0],
-        ['VCARB_WHEEL_RR', 'VCARB_WHEEL_RR', false, 0],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
     },
     env,
   )
-  rigVcarbWheels(car.group, car.wheels)
-  return car
 }

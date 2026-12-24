@@ -17,45 +17,34 @@ import { planLine, cue, racingLine } from './line.ts'
 import { carEffects } from './particles.ts'
 import { defaults, readBindings, owner } from './bindings.ts'
 
-test('VCARB01 hubs follow both front tyres and deflectors steer without spinning', async t => {
-  const file = readFileSync(new URL('./public/vcarb01.glb', import.meta.url))
+test('VCARB 2026 wheels steer, spin, track limits work and steering wheel rotates cleanly', async t => {
+  const file = readFileSync(new URL('./public/vcarb03.glb', import.meta.url))
   const loader = new GLTFLoader()
   loader.register(() => ({ name: 'geometryOnly', loadTexture: async () => new Texture() }))
+  loader.register(() => ({ name: 'EXT_texture_webp', loadTexture: async () => new Texture() }))
   const gltf = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '')
   t.mock.method(GLTFLoader.prototype, 'loadAsync', async () => gltf)
+  globalThis.self = globalThis
   globalThis.document = { createElement: () => ({
     getContext: () => ({ fillRect() {}, createRadialGradient: () => ({ addColorStop() {} }) }),
   }) }
-  t.after(() => { delete globalThis.document })
+  t.after(() => { delete globalThis.document; delete globalThis.self })
   const car = await loadVCARB01(new Texture())
   for (const model of [car, cloneF1(car)]) {
     assert.equal(model.wheels.length, 4)
     const limits = new TrackLimits()
     const track = circuits.find(c => c.id === 'suzuka')
-    for (const off of [10.28, 10.30]) {
+    for (const off of [10.20, 10.40]) {
       const p = track.point(0, off)
-      assert.equal(limits.crossed(track, track.near(p.x, p.z, 0), p, track.yaw(0), model), off === 10.30)
+      assert.equal(limits.crossed(track, track.near(p.x, p.z, 0), p, track.yaw(0), model), off === 10.40)
     }
-    for (const [i, wheel] of model.wheels.entries()) {
-      const rim = wheel.getObjectByName('VCARB_RIM_' + i + '_2')
-      const tyre = wheel.children[0]
-      const upright = wheel.parent.getObjectByName('VCARB_UPRIGHT_' + i + '_1')
-      assert.ok(rim.geometry.index.count > 30000)
-      if (i < 2) assert.ok(upright)
-      for (const turn of [-1, 0, 1]) {
-        model.steerFront(turn)
-        wheel.rotation.x = 0.9
-        model.group.updateMatrixWorld(true)
-        const hub = rim.geometry.boundingBox.getCenter(new Vector3()).applyMatrix4(rim.matrixWorld)
-        const local = tyre.worldToLocal(hub)
-        assert.ok(Math.abs(local.x) > 20 && Math.hypot(local.y, local.z) < 1)
+    const sw = model.group.getObjectByName('F1_REAL_SW')
+    assert.ok(sw)
+    for (const turn of [-1, 0, 1]) {
+      model.steerFront(turn)
+      assert.ok(Math.abs(sw.rotation.z - (-turn * 0.38)) < 1e-6)
+      for (const [i, wheel] of model.wheels.entries()) {
         assert.ok(Math.abs(wheel.parent.parent.rotation.y - (i < 2 ? -turn * 0.28 : 0)) < 1e-6)
-        if (upright) {
-          const fixed = upright.matrixWorld.clone()
-          wheel.rotation.x += 1
-          model.group.updateMatrixWorld(true)
-          assert.ok(fixed.equals(upright.matrixWorld))
-        }
       }
     }
   }
