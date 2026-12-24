@@ -2392,6 +2392,49 @@ body.srCollapsed #tour.workshop #srToggleList {
   color: rgba(203, 213, 225, 0.78);
 }
 
+/* ── Unified Rajdhani Typography Across All UI Panels & HUD ──────────────── */
+:is(
+  header,
+  #garage,
+  #help,
+  #hud,
+  #overlay,
+  #tour,
+  #picker,
+  #profileDialog,
+  #online,
+  #controls,
+  #forecast
+),
+:is(
+  header,
+  #garage,
+  #help,
+  #hud,
+  #overlay,
+  #tour,
+  #picker,
+  #profileDialog,
+  #online,
+  #controls,
+  #forecast
+) *,
+#menu button,
+#menu label,
+#menu span,
+#menu small,
+#menu strong,
+#menu b,
+#menu div {
+  font-family: 'Rajdhani', 'Segoe UI', system-ui, sans-serif !important;
+}
+#tour.workshop .srHeadMeta strong,
+#tour .champHeroLeft h3 {
+  font-style: normal !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em !important;
+}
+
 /* Respect accessibility motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
