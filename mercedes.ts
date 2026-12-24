@@ -3,8 +3,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { glow, groundShadow } from './car.ts'
 import { rigVcarbWheels } from './vcarb-wheels.ts'
-import { buildFW48 } from './fw48.ts'
-import { buildVF26 } from './vf26.ts'
 
 export interface F1GlbNodes {
   steer: string
@@ -1112,11 +1110,39 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
 }
 
 export function loadVF26(env: T.Texture) {
-  return buildVF26(env)
+  return loadF1Glb(
+    './vf26.glb',
+    'Haas VF-26',
+    {
+      steer: '',
+      drs: [],
+      wheels: [
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
+      ],
+    },
+    env,
+  )
 }
 
 export function loadFW48(env: T.Texture) {
-  return buildFW48(env)
+  return loadF1Glb(
+    './fw48.glb',
+    'Williams FW48',
+    {
+      steer: '',
+      drs: [],
+      wheels: [
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LR', 'WHEEL_LR', false, 0],
+        ['WHEEL_RR', 'WHEEL_RR', false, 0],
+      ],
+    },
+    env,
+  )
 }
 
 export function loadA525(env: T.Texture) {
