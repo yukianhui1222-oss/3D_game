@@ -638,6 +638,14 @@ dialog button:focus-visible,
 #picker[open] #tracks {
   overflow-x: hidden !important;
 }
+#picker[open] #tracks button {
+  overflow: hidden !important;
+}
+#picker[open] #tracks button > span {
+  min-width: 0 !important;
+  flex: 1 1 0 !important;
+  overflow: hidden !important;
+}
 #picker[open] #tracks button small {
   font-size: 11px !important;
   line-height: 1.2 !important;
@@ -651,21 +659,28 @@ dialog button:focus-visible,
   line-height: 1.25 !important;
 }
 @media (max-width: 2040px) {
+  #picker[open] {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 39vw) !important;
+  }
   #picker[open] #tracks button,
   #picker[open] #tracks button:first-child {
     min-height: 64px !important;
     padding: 8px 10px !important;
-    gap: 10px !important;
+    gap: 8px !important;
   }
   #picker[open] #tracks button canvas.thumb {
-    width: 44px !important;
-    height: 38px !important;
+    width: 40px !important;
+    height: 34px !important;
+    flex-shrink: 0 !important;
   }
   #picker[open] #tracks button b {
-    font-size: 13px !important;
+    font-size: 12.5px !important;
+    line-height: 1.18 !important;
+    white-space: normal !important;
   }
   #picker[open] #tracks button small {
-    font-size: 10.5px !important;
+    font-size: 10px !important;
+    letter-spacing: 0.04em !important;
   }
 }
 @media (max-width: 1180px) {
