@@ -9,6 +9,7 @@ export interface F1GlbNodes {
   steer: string
   drs: string[]
   wheels: [wheel: string, tire: string, front: boolean, camberDeg?: number][]
+  noDriver?: boolean
 }
 
 const driverPalettes: Record<string, { helmet: number; suit: number; stripe: number; visor: number }> = {
@@ -353,14 +354,15 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     : sr
       ? new T.Vector3(0, -sr[1] * scale - groundY - 0.055, -sr[0] * scale - center.z)
       : undefined
-  const driver = buildF1Driver(name, env, steerPos, autoHalfW)
+  const driver = nodes.noDriver ? null : buildF1Driver(name, env, steerPos, autoHalfW)
   const rearGlow = glow('#ff0738', 0.58, 0.34)
   rearGlow.name = 'F1_REAR_GLOW'
   rearGlow.position.set(0, 0.42, 2.55)
   const jet = glow('#6ecfff', 0.72, 0.58)
   jet.position.set(0, 0.52, 2.6)
   jet.visible = false
-  group.add(driver.root, groundShadow(), rearGlow, jet)
+  if (driver) group.add(driver.root)
+  group.add(groundShadow(), rearGlow, jet)
 
   const paintMat =
     paint || new T.MeshStandardMaterial({ color: '#0c1016', metalness: 0.48, roughness: 0.22 })
@@ -385,9 +387,11 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
           .premultiply(h.parentInv.clone().multiply(steerQ).multiply(h.parentInv.clone().invert()))
       }
       for (const p of frontPivots) p.rotation.y = -turn * 0.28
-      driver.head.rotation.y = -turn * 0.22
-      driver.head.rotation.z = turn * 0.08
-      driver.updateArms(turn)
+      if (driver) {
+        driver.head.rotation.y = -turn * 0.22
+        driver.head.rotation.z = turn * 0.08
+        driver.updateArms(turn)
+      }
       if (realSwPivot) realSwPivot.rotation.z = -turn * 0.38
     },
     wing(open: boolean, dt = 1) {
