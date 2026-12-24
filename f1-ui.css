@@ -715,6 +715,13 @@ dialog button:focus-visible,
   max-width: min(560px, calc((100vw - 24px) / max(1, var(--ui-scale, 1)))) !important;
   max-height: calc((100dvh - 24px) / max(1, var(--ui-scale, 1))) !important;
 }
+#online[open],
+#profileDialog[open],
+#forecast[open] {
+  zoom: max(1, var(--ui-scale, 1)) !important;
+  max-width: calc((100vw - 24px) / max(1, var(--ui-scale, 1))) !important;
+  max-height: calc((100dvh - 24px) / max(1, var(--ui-scale, 1))) !important;
+}
 #controls .pickerHeader {
   flex-shrink: 0;
   margin-bottom: 10px !important;
