@@ -68,6 +68,7 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 - **Codex / Factory grid and track limits** — The showcase uses stock workshop settings, then the menu restores saved upgrades. Keep hero styling lazy so fresh grid models never display an extra wing. `track-limits.ts` follows the outer edge of the white ribbon in `world.ts` (GP 9.42 m, Bay 10.82 m). Keep the widths in sync if the paint changes. Wheel rigs expose unsteered tyre half-width on the spin pivot and steering on the direct child of the car group.
 
+- **Codex / Haas VF-26 finish** — `VF26_HALO_WHITE` samples the upper half of `VF26_TOP` in `public/vf26.glb`. Both use one 2048 map on desktop. Preserve the separate wing and mirror UVs during export.
 - **Codex / VCARB 03 finish** — the 2026 nose, wings and sides are baked into `public/vcarb03.glb`. Keep the wing UVs with their paint maps and preserve `VCARB_TOP` at 2048 on desktop for the nose lettering.
 - **Codex / VCARB and opening** — `rigVcarbWheels` uses the current VCARB01 material batches and local axle dimensions. Recheck these if replacing its GLB. The start button waits for all slots, including one retry before a team-coloured fallback. `opening-audio.ts` supplies optional continuous throttle and shares the camera pass geometry with the film. Only the title transition requests a long engine release.
 
