@@ -236,9 +236,12 @@ function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEnt
     if (wBox.isEmpty()) return
     for (const r of rigs) {
       const c = r.steerPivot.position
+      const leftSide = c.x < 0
+      const minAllowedX = leftSide ? r.minX - r.rad * 0.04 : r.minX - r.rad * 0.24
+      const maxAllowedX = leftSide ? r.maxX + r.rad * 0.24 : r.maxX + r.rad * 0.04
       if (
-        wBox.max.x >= r.minX - r.rad * 0.02 &&
-        wBox.min.x <= r.maxX + r.rad * 0.02 &&
+        wBox.max.x >= minAllowedX &&
+        wBox.min.x <= maxAllowedX &&
         wBox.max.y >= c.y - r.rad &&
         wBox.min.y <= c.y + r.rad &&
         wBox.max.z >= c.z - r.rad &&
@@ -269,50 +272,39 @@ function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEnt
     }
 
     type CompStats = {
-      count: number
       minX: number
       maxX: number
       minY: number
       maxY: number
       minZ: number
       maxZ: number
-      sumY: number
-      sumZ: number
     }
     const stats = new Map<number, CompStats>()
-    const wx = new Float32Array(nVerts)
     const wy = new Float32Array(nVerts)
     const wz = new Float32Array(nVerts)
     for (let i = 0; i < nVerts; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
-      wx[i] = p.x
       wy[i] = p.y
       wz[i] = p.z
       const root = find(i)
       let st = stats.get(root)
       if (!st) {
         st = {
-          count: 0,
           minX: Infinity,
           maxX: -Infinity,
           minY: Infinity,
           maxY: -Infinity,
           minZ: Infinity,
           maxZ: -Infinity,
-          sumY: 0,
-          sumZ: 0,
         }
         stats.set(root, st)
       }
-      st.count++
       if (p.x < st.minX) st.minX = p.x
       if (p.x > st.maxX) st.maxX = p.x
       if (p.y < st.minY) st.minY = p.y
       if (p.y > st.maxY) st.maxY = p.y
       if (p.z < st.minZ) st.minZ = p.z
       if (p.z > st.maxZ) st.maxZ = p.z
-      st.sumY += p.y
-      st.sumZ += p.z
     }
 
     const matName = (mesh.material as T.MeshStandardMaterial | undefined)?.name || ''
@@ -324,20 +316,12 @@ function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEnt
       for (let wi = 0; wi < rigs.length; wi++) {
         const r = rigs[wi]
         const c = r.steerPivot.position
-        const tol = r.rad * 0.02
-        if (st.minX < r.minX - tol || st.maxX > r.maxX + tol) continue
-        const spanY = st.maxY - st.minY
-        const spanZ = st.maxZ - st.minZ
-        if (spanY > r.rad * 1.44 || spanZ > r.rad * 1.44) continue
-        const cy = st.sumY / st.count
-        const cz = st.sumZ / st.count
-        const full =
-          spanY > r.rad * 0.3 &&
-          spanZ > r.rad * 0.3 &&
-          Math.hypot(cy - c.y, cz - c.z) < r.rad * 0.14
-        const lip = !full && st.count <= 8
-        if (!full && !lip) continue
-        // Verify all vertices actually lie within inner wheel radius (not wishbone tips)
+        const leftSide = c.x < 0
+        const minAllowedX = leftSide ? r.minX - r.rad * 0.04 : r.minX - r.rad * 0.24
+        const maxAllowedX = leftSide ? r.maxX + r.rad * 0.24 : r.maxX + r.rad * 0.04
+        if (st.minX < minAllowedX || st.maxX > maxAllowedX) continue
+        if (st.maxY - st.minY > r.rad * 1.44 || st.maxZ - st.minZ > r.rad * 1.44) continue
+        // Verify all vertices lie inside the wheel hub/drum cylinder (excludes wishbones & eyebrows)
         let minR = Infinity
         let maxR = 0
         for (let i = 0; i < nVerts; i++) {
@@ -346,11 +330,14 @@ function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEnt
           if (d < minR) minR = d
           if (d > maxR) maxR = d
         }
-        const ok = full
-          ? maxR <= r.rad * 0.72
-          : minR >= r.rad * 0.54 && maxR <= r.rad * 0.72
-        if (!ok) continue
-        const spin = isDiscMat || minR >= r.rad * 0.18
+        if (maxR > r.rad * 0.72) continue
+        const inTyreWidth = leftSide
+          ? st.maxX <= r.maxX + r.rad * 0.025
+          : st.minX >= r.minX - r.rad * 0.025
+        const reachesOutboard = leftSide
+          ? st.minX < r.maxX - r.rad * 0.17
+          : st.maxX > r.minX + r.rad * 0.17
+        const spin = isDiscMat || (inTyreWidth && (minR >= r.rad * 0.45 || reachesOutboard))
         target = spin ? wi : wi + 4
         break
       }
