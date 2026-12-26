@@ -1692,6 +1692,17 @@ body:not(.f1Mode) #hudTrack {
   border-color: var(--f1-cyan) !important;
   background: rgba(0, 229, 255, 0.12) !important;
 }
+#overlay:not(.hasBoard):not(.withMap) :is(#again, #reset, #home) {
+  box-sizing: border-box !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #reset {
+  width: calc(50% - 6px) !important;
+  margin-right: 6px !important;
+}
+#overlay:not(.hasBoard):not(.withMap) #home {
+  width: calc(50% - 6px) !important;
+  margin-left: 6px !important;
+}
 
 /* ── Continuous proportional scaling across mobile, laptops, 1080p, 1440p, ultrawide, 4K & TVs ── */
 header,
