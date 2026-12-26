@@ -197,6 +197,211 @@ function capF1Texture(tex: T.Texture | null | undefined, limit = MAX_F1_TEX_DIM)
   }
 }
 
+type WheelRigEntry = {
+  steerPivot: T.Group
+  camberPivot: T.Group
+  spinPivot: T.Group
+  minX: number
+  maxX: number
+  rad: number
+}
+
+// Re-parent brake rotors, inner wheel rim barrels, and upright drum caps that were
+// baked into the chassis mesh (e.g. VCARB03/VF26/FW48/A526/R26) onto their wheel rigs
+// so rims, inner barrels, and discs steer and spin cleanly with every tyre.
+function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEntry[]) {
+  if (rigs.length !== 4) return
+  group.updateMatrixWorld(true)
+  const wBox = new T.Box3()
+  const p = new T.Vector3()
+  const wheelMeshes: T.Mesh[] = []
+  raw.traverse((obj) => {
+    for (let anc: T.Object3D | null = obj; anc; anc = anc.parent) {
+      if (
+        anc.name.startsWith('F1_STEER_') ||
+        anc.name.startsWith('F1_REAR_') ||
+        anc.name === 'F1_REAL_SW' ||
+        /^WHEEL_/i.test(anc.name) ||
+        /^STEER_/i.test(anc.name)
+      ) {
+        return
+      }
+    }
+    if (!(obj instanceof T.Mesh)) return
+    const pos = obj.geometry.getAttribute('position')
+    const idx = obj.geometry.index
+    if (!pos || !idx) return
+    obj.updateMatrixWorld(true)
+    wBox.setFromObject(obj)
+    if (wBox.isEmpty()) return
+    for (const r of rigs) {
+      const c = r.steerPivot.position
+      if (
+        wBox.max.x >= r.minX - r.rad * 0.02 &&
+        wBox.min.x <= r.maxX + r.rad * 0.02 &&
+        wBox.max.y >= c.y - r.rad &&
+        wBox.min.y <= c.y + r.rad &&
+        wBox.max.z >= c.z - r.rad &&
+        wBox.min.z <= c.z + r.rad
+      ) {
+        wheelMeshes.push(obj)
+        break
+      }
+    }
+  })
+
+  for (const mesh of wheelMeshes) {
+    const geom = mesh.geometry
+    const pos = geom.getAttribute('position')
+    const idxArr = geom.index!.array
+    const nVerts = pos.count
+    const parent = Int32Array.from({ length: nVerts }, (_, i) => i)
+    const find = (i: number) => {
+      while (parent[i] !== i) i = parent[i] = parent[parent[i]]
+      return i
+    }
+    for (let i = 0; i < idxArr.length; i += 3) {
+      const a = find(idxArr[i])
+      const b = find(idxArr[i + 1])
+      const c = find(idxArr[i + 2])
+      parent[b] = a
+      parent[c] = a
+    }
+
+    type CompStats = {
+      count: number
+      minX: number
+      maxX: number
+      minY: number
+      maxY: number
+      minZ: number
+      maxZ: number
+      sumY: number
+      sumZ: number
+    }
+    const stats = new Map<number, CompStats>()
+    const wx = new Float32Array(nVerts)
+    const wy = new Float32Array(nVerts)
+    const wz = new Float32Array(nVerts)
+    for (let i = 0; i < nVerts; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+      wx[i] = p.x
+      wy[i] = p.y
+      wz[i] = p.z
+      const root = find(i)
+      let st = stats.get(root)
+      if (!st) {
+        st = {
+          count: 0,
+          minX: Infinity,
+          maxX: -Infinity,
+          minY: Infinity,
+          maxY: -Infinity,
+          minZ: Infinity,
+          maxZ: -Infinity,
+          sumY: 0,
+          sumZ: 0,
+        }
+        stats.set(root, st)
+      }
+      st.count++
+      if (p.x < st.minX) st.minX = p.x
+      if (p.x > st.maxX) st.maxX = p.x
+      if (p.y < st.minY) st.minY = p.y
+      if (p.y > st.maxY) st.maxY = p.y
+      if (p.z < st.minZ) st.minZ = p.z
+      if (p.z > st.maxZ) st.maxZ = p.z
+      st.sumY += p.y
+      st.sumZ += p.z
+    }
+
+    const matName = (mesh.material as T.MeshStandardMaterial | undefined)?.name || ''
+    const isDiscMat = /disc/i.test(matName)
+    // Targets 0..3 -> spinPivot (spins + steers), 4..7 -> camberPivot (steers with upright), -1 -> chassis
+    const compTarget = new Map<number, number>()
+    for (const [root, st] of stats) {
+      let target = -1
+      for (let wi = 0; wi < rigs.length; wi++) {
+        const r = rigs[wi]
+        const c = r.steerPivot.position
+        const tol = r.rad * 0.02
+        if (st.minX < r.minX - tol || st.maxX > r.maxX + tol) continue
+        const spanY = st.maxY - st.minY
+        const spanZ = st.maxZ - st.minZ
+        if (spanY > r.rad * 1.44 || spanZ > r.rad * 1.44) continue
+        const cy = st.sumY / st.count
+        const cz = st.sumZ / st.count
+        const full =
+          spanY > r.rad * 0.3 &&
+          spanZ > r.rad * 0.3 &&
+          Math.hypot(cy - c.y, cz - c.z) < r.rad * 0.14
+        const lip = !full && st.count <= 8
+        if (!full && !lip) continue
+        // Verify all vertices actually lie within inner wheel radius (not wishbone tips)
+        let minR = Infinity
+        let maxR = 0
+        for (let i = 0; i < nVerts; i++) {
+          if (find(i) !== root) continue
+          const d = Math.hypot(wy[i] - c.y, wz[i] - c.z)
+          if (d < minR) minR = d
+          if (d > maxR) maxR = d
+        }
+        const ok = full
+          ? maxR <= r.rad * 0.72
+          : minR >= r.rad * 0.54 && maxR <= r.rad * 0.72
+        if (!ok) continue
+        const spin = isDiscMat || minR >= r.rad * 0.18
+        target = spin ? wi : wi + 4
+        break
+      }
+      compTarget.set(root, target)
+    }
+
+    const bins: number[][] = Array.from({ length: 8 }, () => [])
+    const chassisIdx: number[] = []
+    let moved = false
+    for (let i = 0; i < idxArr.length; i += 3) {
+      const t = compTarget.get(find(idxArr[i])) ?? -1
+      const dst = t >= 0 ? bins[t] : chassisIdx
+      if (t >= 0) moved = true
+      dst.push(idxArr[i], idxArr[i + 1], idxArr[i + 2])
+    }
+    if (!moved) continue
+
+    geom.setIndex(chassisIdx)
+    const chBox = new T.Box3()
+    for (const vi of chassisIdx) chBox.expandByPoint(p.fromBufferAttribute(pos, vi))
+    geom.boundingBox = chBox
+    geom.boundingSphere = chBox.isEmpty() ? new T.Sphere() : chBox.getBoundingSphere(new T.Sphere())
+
+    const meshParent = mesh.parent || raw
+    meshParent.updateMatrixWorld(true)
+    for (let bin = 0; bin < 8; bin++) {
+      const indices = bins[bin]
+      if (!indices.length) continue
+      const partGeom = new T.BufferGeometry()
+      for (const [attrName, attr] of Object.entries(geom.attributes)) {
+        partGeom.setAttribute(attrName, attr)
+      }
+      partGeom.setIndex(indices)
+      const bBox = new T.Box3()
+      for (const vi of indices) bBox.expandByPoint(p.fromBufferAttribute(pos, vi))
+      partGeom.boundingBox = bBox
+      partGeom.boundingSphere = bBox.getBoundingSphere(new T.Sphere())
+      const piece = new T.Mesh(partGeom, mesh.material)
+      piece.name = (bin < 4 ? 'F1_WHEEL_PART_' : 'F1_UPRIGHT_PART_') + (bin % 4)
+      piece.position.copy(mesh.position)
+      piece.quaternion.copy(mesh.quaternion)
+      piece.scale.copy(mesh.scale)
+      meshParent.add(piece)
+      const rig = rigs[bin % 4]
+      const pivot = bin < 4 ? rig.spinPivot : rig.camberPivot
+      pivot.updateMatrixWorld(true)
+      pivot.attach(piece)
+    }
+  }
+}
+
 export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, env: T.Texture) {
   const manager = new T.LoadingManager()
   const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
@@ -283,6 +488,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
   // Spin every wheel around its true axle center: keep centered HUB_* rigs intact (W14/RB19),
   // and re-pivot off-center exported wheels (MCL39) cleanly inside `group`.
   const wheels: T.Object3D[] = []
+  const wheelRigs: WheelRigEntry[] = []
   const frontHubs: { hub: T.Object3D; base: T.Quaternion; parentInv: T.Quaternion }[] = []
   const frontPivots: T.Object3D[] = []
   for (let wi = 0; wi < nodes.wheels.length; wi++) {
@@ -315,6 +521,14 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       steerPivot.updateMatrixWorld(true)
       spinPivot.attach(wNode)
       wheels.push(spinPivot)
+      wheelRigs.push({
+        steerPivot,
+        camberPivot,
+        spinPivot,
+        minX: tyreBounds.min.x,
+        maxX: tyreBounds.max.x,
+        rad: Math.max(tyreBounds.max.y - tyreBounds.min.y, tyreBounds.max.z - tyreBounds.min.z) * 0.5,
+      })
       if (front) frontPivots.push(steerPivot)
     } else {
       wheels.push(wNode)
@@ -330,6 +544,7 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
       }
     }
   }
+  rigChassisWheelParts(raw, group, wheelRigs)
 
   // Auto-compute each car's real steering wheel grip position in group space from measured rawCenter
   const steerRaw: Record<string, [y: number, z: number, halfW: number]> = {
