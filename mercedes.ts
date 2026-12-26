@@ -159,7 +159,7 @@ const MAX_F1_TEX_DIM = 1024
 const resizedF1Images = new WeakMap<object, HTMLCanvasElement>()
 
 // Runtime-only texture cap: leaves original GLB files untouched (safe with EXT_meshopt_compression)
-// Preserve extra resolution on desktop for the side atlas, which contains both flanks.
+// Preserve extra resolution on desktop for both flanks and the small VCARB nose decals.
 function capF1Texture(tex: T.Texture | null | undefined, limit = MAX_F1_TEX_DIM) {
   if (!tex) return
   tex.anisotropy = 4
@@ -449,10 +449,10 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     if (!mat) return
     mat.envMap = env
     mat.envMapIntensity = /glass|visor|mirror/i.test(mat.name) ? 1.25 : /paint/i.test(mat.name) ? 1.2 : 0.85
-    const highResSide = typeof innerWidth !== 'undefined' && innerWidth >= 960 &&
-      /^(VF26|FW48|A526|VCARB)_(SIDE|DURACELL)$/.test(mat.name)
+    const highResPaint = typeof innerWidth !== 'undefined' && innerWidth >= 960 &&
+      /^(?:(VF26|FW48|A526|VCARB)_(SIDE|DURACELL)|VCARB_TOP)$/.test(mat.name)
     for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) {
-      capF1Texture(tex, highResSide && tex === mat.map ? 2048 : MAX_F1_TEX_DIM)
+      capF1Texture(tex, highResPaint && tex === mat.map ? 2048 : MAX_F1_TEX_DIM)
     }
     if (/decal|number/i.test(mat.name)) {
       // Fix exporters that left decal/number PNGs with alphaMode: OPAQUE (eliminates white/black box patches).
