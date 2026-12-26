@@ -55,6 +55,9 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **2026 liveries** — Slots 13–16 load VF-26, FW48, A526 and VCARB 03 with embedded artwork. Keep the existing paint keys for saved garages. The shared wheel rig is in `mercedes.ts`. No extra decal pass is needed.
+- **Finish classification** — `f1-ui.css` owns the grid. `fitFinishOverlay` reserves the camera toolbar and scales the natural grid to the remaining space. Keep pause-menu zoom off `.hasBoard`.
+
 - **Opening launch** — `opening-launch.ts` owns the grid offsets, wheel travel, camera and timing. Zero seconds is clutch release, shared with `packSound` in `opening-audio.ts`. Use `passTime(slot)` for flyby cues so edits to the acceleration curve stay in sync. These poses and smoke samples run only during the opener.
 
 - **Tyre life** — `PitRun.wear` is percent used, `changes` counts completed services. Both travel in `pitSync`. `pit-hud.ts` owns `#tyreHealth`, `#tyreLife`, `#tyreWear`, `#tyrePlan` and `#tyreFill` inside the timing panel. The first stop is suggested near half distance in races of 2+ laps. Keep the existing tyre buttons, cancel and limiter. Automatic requests use the same network command as a manual selection.

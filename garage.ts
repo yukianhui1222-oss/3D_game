@@ -147,7 +147,7 @@ export const fleet = [
   },
   {
     id: 15,
-    name: 'Alpine A525',
+    name: 'Alpine A526',
     role: 'F1 · V6 Turbo',
     key: 'a525Paint',
     paint: 1,
@@ -158,7 +158,7 @@ export const fleet = [
   },
   {
     id: 16,
-    name: 'Racing Bulls VCARB 01',
+    name: 'Racing Bulls VCARB 03',
     role: 'F1 · V6 Turbo',
     key: 'vcarb01Paint',
     paint: 1,

@@ -70,7 +70,7 @@ import {
   loadMAC26,
   loadVF26,
   loadFW48,
-  loadA525,
+  loadA526,
   loadVCARB01,
   type LoadedF1,
 } from './mercedes.ts'
@@ -454,7 +454,7 @@ async function init() {
     12: { load: () => loadMAC26(env), color: '#c8d2dc' },
     13: { load: () => loadVF26(env), color: '#e10600' },
     14: { load: () => loadFW48(env), color: '#005aff' },
-    15: { load: () => loadA525(env), color: '#ff5fa2' },
+    15: { load: () => loadA526(env), color: '#ff5fa2' },
     16: { load: () => loadVCARB01(env), color: '#2b7fff' },
   }
   // F1-only game: default to Mercedes-AMG W17 (id 6) if saved car isn't an F1 car.
@@ -577,7 +577,7 @@ async function init() {
     } else if (rp.carId === 14) {
       model = await loadFW48(env).catch(() => formula('#005aff', env))
     } else if (rp.carId === 15) {
-      model = await loadA525(env).catch(() => formula('#ff5fa2', env))
+      model = await loadA526(env).catch(() => formula('#ff5fa2', env))
     } else if (rp.carId === 16) {
       model = await loadVCARB01(env).catch(() => formula('#2b7fff', env))
     } else {
@@ -1265,8 +1265,8 @@ async function init() {
     'Cadillac MAC-26': { color: '#d0d6e0', drivers: ['PER', 'BOT', 'COL', 'HER'] },
     'Haas VF-26': { color: '#e10600', drivers: ['OCO', 'BEA', 'MAG', 'FIT'] },
     'Williams FW48': { color: '#00a3ff', drivers: ['ALB', 'SAI', 'COL', 'SAR'] },
-    'Alpine A525': { color: '#ff5fa2', drivers: ['GAS', 'DOO', 'COL', 'OCO'] },
-    'Racing Bulls VCARB 01': { color: '#2b7fff', drivers: ['TSU', 'LAW', 'HAD', 'RIC'] },
+    'Alpine A526': { color: '#ff5fa2', drivers: ['GAS', 'DOO', 'COL', 'OCO'] },
+    'Racing Bulls VCARB 03': { color: '#2b7fff', drivers: ['TSU', 'LAW', 'HAD', 'RIC'] },
   }
   const fallbackDrivers = [
     'GAS', 'ALB', 'SAI', 'DOO', 'MAG', 'RIC', 'DEV', 'SAR', 'LAT', 'MAZ',
@@ -4494,18 +4494,24 @@ async function init() {
     lastResizeH = 0,
     lastResizeDpr = 0
   function fitFinishOverlay() {
-    if (innerHeight >= 820) return
     const ov = $('overlay')
-    if (!ov.classList.contains('hasBoard') || ov.hidden) return
-    const sec = ov.querySelector(':scope > section') as HTMLElement | null
-    if (!sec) return
-    document.documentElement.style.setProperty('--results-scale', '1')
-    void sec.offsetHeight
-    const natH = Math.max(sec.offsetHeight, sec.scrollHeight)
-    const natW = Math.max(sec.offsetWidth, sec.scrollWidth)
-    if (!natH || !natW) return
-    const fit = Math.min((innerHeight * 0.92) / natH, (innerWidth * 0.92) / natW)
-    document.documentElement.style.setProperty('--results-scale', clamp(fit, 0.45, 1.05).toFixed(3))
+    if (ov.hidden || !ov.classList.contains('hasBoard')) return
+    const section = ov.querySelector('section')!
+    const header = document.querySelector('header')!
+    // Reserve the camera controls, including their zoom and any safe-area inset.
+    const top = Math.ceil(header.getBoundingClientRect().bottom) + 8
+    ov.style.setProperty('--results-top', top + 'px')
+    const style = getComputedStyle(ov)
+    const height = ov.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    const width = ov.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    // Layout dimensions ignore the last transform, so repeated resizes don't compound it.
+    const scale = Math.min(1, height / section.offsetHeight, width / section.offsetWidth)
+    if (scale > 0) ov.style.setProperty('--results-scale', String(scale))
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const fitResults = new ResizeObserver(fitFinishOverlay)
+    fitResults.observe($('overlay').querySelector('section')!)
+    fitResults.observe(document.querySelector('header')!)
   }
   function resize() {
     const w = innerWidth,
@@ -4513,9 +4519,7 @@ async function init() {
       dpr = scale * Math.min(devicePixelRatio || 1, 2)
     // Continuous proportional UI scale across mobile, compact laptops, 1080p, 1440p, ultrawide, 4K & TVs
     const uiScale = clamp(Math.min(w / 1520, h / 860), 0.56, 2.65)
-    const resultsScale = clamp(Math.min(w / 1400, h / 1060), 0.55, 2.4)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
-    document.documentElement.style.setProperty('--results-scale', resultsScale.toFixed(3))
     fitFinishOverlay()
     camera.aspect = w / h
     camera.updateProjectionMatrix()

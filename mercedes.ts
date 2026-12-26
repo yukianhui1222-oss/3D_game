@@ -21,8 +21,8 @@ const driverPalettes: Record<string, { helmet: number; suit: number; stripe: num
   'Cadillac MAC-26': { helmet: 0xd8dde8, suit: 0x151922, stripe: 0xd4af37, visor: 0x2b3a55 },
   'Haas VF-26': { helmet: 0xf4f5f8, suit: 0x181a1f, stripe: 0xe10600, visor: 0x2b3446 },
   'Williams FW48': { helmet: 0x0b2a7d, suit: 0x0e2a66, stripe: 0x00a3ff, visor: 0xff6b00 },
-  'Alpine A525': { helmet: 0x0072ce, suit: 0x0a2b6b, stripe: 0xff5fa2, visor: 0x00b4ff },
-  'Racing Bulls VCARB 01': { helmet: 0xf4f6fa, suit: 0x0f3b8c, stripe: 0x2b7fff, visor: 0x1e90ff },
+  'Alpine A526': { helmet: 0x0072ce, suit: 0x0a2b6b, stripe: 0xff5fa2, visor: 0x00b4ff },
+  'Racing Bulls VCARB 03': { helmet: 0xf4f6fa, suit: 0x0f3b8c, stripe: 0x2b7fff, visor: 0x1e90ff },
 }
 
 function buildF1Driver(
@@ -159,8 +159,8 @@ const MAX_F1_TEX_DIM = 1024
 const resizedF1Images = new WeakMap<object, HTMLCanvasElement>()
 
 // Runtime-only texture cap: leaves original GLB files untouched (safe with EXT_meshopt_compression)
-// while shrinking 4K decoded RGBA bitmaps to 1024px (~79% lower Chrome RAM/GPU VRAM).
-function capF1Texture(tex: T.Texture | null | undefined) {
+// Preserve extra resolution on desktop for the side atlas, which contains both flanks.
+function capF1Texture(tex: T.Texture | null | undefined, limit = MAX_F1_TEX_DIM) {
   if (!tex) return
   tex.anisotropy = 4
   const img = tex.image as (ImageBitmap | HTMLImageElement | HTMLCanvasElement | undefined)
@@ -173,9 +173,9 @@ function capF1Texture(tex: T.Texture | null | undefined) {
   }
   const w = 'naturalWidth' in img && img.naturalWidth ? img.naturalWidth : img.width
   const h = 'naturalHeight' in img && img.naturalHeight ? img.naturalHeight : img.height
-  if (!w || !h || Math.max(w, h) <= MAX_F1_TEX_DIM) return
+  if (!w || !h || Math.max(w, h) <= limit) return
   try {
-    const scale = MAX_F1_TEX_DIM / Math.max(w, h)
+    const scale = limit / Math.max(w, h)
     const nw = Math.max(1, Math.round(w * scale))
     const nh = Math.max(1, Math.round(h * scale))
     const canvas = document.createElement('canvas')
@@ -222,8 +222,10 @@ export async function loadF1Glb(url: string, name: string, nodes: F1GlbNodes, en
     if (!mat) return
     mat.envMap = env
     mat.envMapIntensity = /glass|visor|mirror/i.test(mat.name) ? 1.25 : /paint/i.test(mat.name) ? 1.2 : 0.85
+    const highResSide = typeof innerWidth !== 'undefined' && innerWidth >= 960 &&
+      /^(VF26|FW48|A526|VCARB)_(SIDE|DURACELL)$/.test(mat.name)
     for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap]) {
-      capF1Texture(tex)
+      capF1Texture(tex, highResSide && tex === mat.map ? 2048 : MAX_F1_TEX_DIM)
     }
     if (/decal|number/i.test(mat.name)) {
       // Fix exporters that left decal/number PNGs with alphaMode: OPAQUE (eliminates white/black box patches).
@@ -1209,74 +1211,30 @@ async function loadReliveriedW17(name: string, env: T.Texture, pal: LiveryPalett
   return car
 }
 
+// The four 2026 chassis use the same Blender rig. Liveries are embedded in each GLB.
+const chassis26: F1GlbNodes = {
+  steer: '',
+  drs: [],
+  wheels: [
+    ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
+    ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+    ['WHEEL_LR', 'WHEEL_LR', false, 0],
+    ['WHEEL_RR', 'WHEEL_RR', false, 0],
+  ],
+}
+
 export function loadVF26(env: T.Texture) {
-  return loadF1Glb(
-    './vf26.glb',
-    'Haas VF-26',
-    {
-      steer: '',
-      drs: [],
-      wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
-        ['WHEEL_LR', 'WHEEL_LR', false, 0],
-        ['WHEEL_RR', 'WHEEL_RR', false, 0],
-      ],
-    },
-    env,
-  )
+  return loadF1Glb('./vf26.glb', 'Haas VF-26', chassis26, env)
 }
 
 export function loadFW48(env: T.Texture) {
-  return loadF1Glb(
-    './fw48.glb',
-    'Williams FW48',
-    {
-      steer: '',
-      drs: [],
-      wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
-        ['WHEEL_LR', 'WHEEL_LR', false, 0],
-        ['WHEEL_RR', 'WHEEL_RR', false, 0],
-      ],
-    },
-    env,
-  )
+  return loadF1Glb('./fw48.glb', 'Williams FW48', chassis26, env)
 }
 
-export function loadA525(env: T.Texture) {
-  return loadF1Glb(
-    './a525.glb',
-    'Alpine A525',
-    {
-      steer: 'STEER_HR_140',
-      drs: [],
-      wheels: [
-        ['WHEEL_LF_402', 'TYRE_LF_401', true, -4.1],
-        ['WHEEL_RF_19', 'TYRE_RF_18', true, 4.1],
-        ['WHEEL_LR_89', 'TYRE_LR_88', false, -1.0],
-        ['WHEEL_RR_305', 'TYRE_RR_304', false, 1.0],
-      ],
-    },
-    env,
-  )
+export function loadA526(env: T.Texture) {
+  return loadF1Glb('./a526.glb', 'Alpine A526', chassis26, env)
 }
 
 export function loadVCARB01(env: T.Texture) {
-  return loadF1Glb(
-    './vcarb03.glb',
-    'Racing Bulls VCARB 01',
-    {
-      steer: '',
-      drs: [],
-      wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
-        ['WHEEL_LR', 'WHEEL_LR', false, 0],
-        ['WHEEL_RR', 'WHEEL_RR', false, 0],
-      ],
-    },
-    env,
-  )
+  return loadF1Glb('./vcarb03.glb', 'Racing Bulls VCARB 03', chassis26, env)
 }

@@ -18,8 +18,8 @@ export const f1Constructors2026: readonly ConstructorDef[] = [
   { team: 'Oracle Red Bull RB22', short: 'Red Bull', color: '#3671c6', drivers: ['VER', 'HAD'], strength: 95 },
   { team: 'Aston Martin AMR26', short: 'Aston Martin', color: '#229971', drivers: ['ALO', 'STR'], strength: 88 },
   { team: 'Williams FW48', short: 'Williams', color: '#00a3ff', drivers: ['ALB', 'SAI'], strength: 86 },
-  { team: 'Alpine A525', short: 'Alpine', color: '#ff5fa2', drivers: ['GAS', 'DOO'], strength: 84 },
-  { team: 'Racing Bulls VCARB 01', short: 'Racing Bulls', color: '#2b7fff', drivers: ['TSU', 'LAW'], strength: 84 },
+  { team: 'Alpine A526', short: 'Alpine', color: '#ff5fa2', drivers: ['GAS', 'DOO'], strength: 84 },
+  { team: 'Racing Bulls VCARB 03', short: 'Racing Bulls', color: '#2b7fff', drivers: ['TSU', 'LAW'], strength: 84 },
   { team: 'Haas VF-26', short: 'Haas', color: '#e10600', drivers: ['OCO', 'BEA'], strength: 82 },
   { team: 'Audi R26', short: 'Audi', color: '#e6002b', drivers: ['HUL', 'BOR'], strength: 81 },
   { team: 'Cadillac MAC-26', short: 'Cadillac', color: '#d0d6e0', drivers: ['PER', 'BOT'], strength: 79 },
@@ -90,6 +90,13 @@ export function defaultChampionship(playerTeam = 'Mercedes-AMG W17', playerCode 
   }
 }
 
+// Older saves include the chassis name in the team key, including historical results.
+function currentTeam(team: string) {
+  if (team === 'Alpine A525') return 'Alpine A526'
+  if (team === 'Racing Bulls VCARB 01') return 'Racing Bulls VCARB 03'
+  return team
+}
+
 export function loadChampionship(playerTeam = 'Mercedes-AMG W17', playerCode = 'YOU'): ChampionshipState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -99,7 +106,7 @@ export function loadChampionship(playerTeam = 'Mercedes-AMG W17', playerCode = '
       return defaultChampionship(playerTeam, playerCode)
     }
     return {
-      playerTeam: typeof parsed.playerTeam === 'string' ? parsed.playerTeam : playerTeam,
+      playerTeam: typeof parsed.playerTeam === 'string' ? currentTeam(parsed.playerTeam) : playerTeam,
       playerCode: typeof parsed.playerCode === 'string' ? parsed.playerCode : playerCode,
       rounds: parsed.rounds,
     }
@@ -138,7 +145,7 @@ export function mergeChampionship(local: ChampionshipState, remote: unknown): Ch
   const localCount = Object.keys(local.rounds).length
   return {
     playerTeam:
-      remoteCount >= localCount && typeof r.playerTeam === 'string' ? r.playerTeam : local.playerTeam,
+      remoteCount >= localCount && typeof r.playerTeam === 'string' ? currentTeam(r.playerTeam) : local.playerTeam,
     playerCode:
       remoteCount >= localCount && typeof r.playerCode === 'string' ? r.playerCode : local.playerCode,
     rounds: mergedRounds,
@@ -304,7 +311,7 @@ export function computeStandings(state: ChampionshipState): {
         if (pos <= 3) drv.podiums++
         if (pos < drv.bestFinish) drv.bestFinish = pos
       }
-      const ctor = teamMap.get(entry.team)
+      const ctor = teamMap.get(currentTeam(entry.team))
       if (ctor) {
         ctor.points += pts
         if (pos === 1) ctor.wins++
