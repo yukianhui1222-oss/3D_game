@@ -185,6 +185,39 @@ test('radio skips busy or muted updates and allows an urgent pit call', t => {
   assert.equal(radioSpeak('hairpinL', 'en', true, null), false)
 })
 
+test('radio prefers natural voices by language and shortens urgent instructions', t => {
+  const calls = []
+  const voices = [
+    { lang: 'zh-CN', name: 'Microsoft Kangkang' },
+    { lang: 'en-US', name: 'David' },
+    { lang: 'en-GB', name: 'Ryan Natural' },
+    { lang: 'zh-CN', name: 'Yunxi Natural' },
+  ]
+  globalThis.window = { speechSynthesis: {
+    speak(u) { calls.push(u) }, cancel() {}, getVoices: () => voices,
+  } }
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  globalThis.document = { hidden: false }
+  t.after(() => {
+    clearRadio()
+    delete globalThis.window
+    delete globalThis.SpeechSynthesisUtterance
+    delete globalThis.document
+  })
+  radioSpeak('position','zh',true,null,0,engineerLine('zh',{place:3,behind:1.7}))
+  radioSpeak('pitSoft','zh',true,null)
+  radioSpeak('pitCancel','en',true,null)
+  assert.equal(calls[0].voice.name,'Yunxi Natural')
+  assert.match(calls[0].text,/第3名.*1.7秒/)
+  assert.ok(calls[1].rate > calls[0].rate)
+  assert.equal(calls[2].voice.name,'Ryan Natural')
+  voices.pop()
+  radioSpeak('pitWet','zh',true,null)
+  assert.equal(calls[3].voice.name,'Microsoft Kangkang')
+  document.hidden = true
+  assert.equal(radioSpeak('finish','zh',true,null),false)
+})
+
 const dt = 1 / 60
 
 const formulaCfg = setup(

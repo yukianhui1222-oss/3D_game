@@ -17,17 +17,17 @@ function interval(history: Sample[], now: number, distance: number) {
 
 export function engineerLine(lang: Lang, { place, behind, ahead, catchIn }: Report) {
   const zh = lang === 'zh'
-  let line = zh ? `目前第${place}名。` : `P ${place}.`
+  let line = zh ? `现在第${place}名。` : `P ${place}.`
   if (behind !== undefined) {
     const gap = Math.max(0.1, behind).toFixed(1)
     if (behind < 0.15) return line + (zh ? '后车已经贴上来了。' : ' Car right on your gearbox.')
-    line += zh ? `后车落后${gap}秒。` : ` Gap behind, ${gap} seconds.`
+    line += zh ? `后车差你${gap}秒。` : ` Gap behind, ${gap} seconds.`
     if (catchIn !== undefined)
-      line += zh ? `照这个速度，大约${catchIn}秒后追上你。` : ` At this rate they'll catch you in about ${catchIn} seconds.`
+      line += zh ? `他在追，大概${catchIn}秒后就到。` : ` They're closing. About ${catchIn} seconds at this pace.`
     else if (behind < 0.8) line += zh ? '注意防守。' : ' Watch your mirrors.'
   } else if (ahead !== undefined) {
     const gap = Math.max(0.1, ahead).toFixed(1)
-    line += zh ? `距前车${gap}秒。` : ` Gap ahead, ${gap} seconds.`
+    line += zh ? `离前车还有${gap}秒。` : ` Gap ahead, ${gap} seconds.`
   }
   return line
 }

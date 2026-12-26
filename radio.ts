@@ -3,26 +3,26 @@ import { audioOutput, getVolume } from './audio-bus.ts'
 
 const lines: Partial<Record<Lang, Record<string, string>>> = {
   en: {
-    start: 'Good luck. Keep it clean on lap one.',
-    launch: 'Good launch. Settle into your rhythm.',
-    drs: 'DRS open. You can attack.',
-    pitSoft: 'Copy, box this lap for softs. Box, box.',
-    pitWet: 'Copy, box this lap for wets. Box, box.',
-    pitCancel: 'Copy, stay out. Staying out.',
-    finalLap: 'Last lap, push to the flag.',
-    win: 'Chequered flag! P1, what a drive!',
-    finish: 'Chequered flag. Bring it home.',
+    start: 'Give them a bit of room on lap one.',
+    launch: 'Nice start. Settle in now.',
+    drs: 'D R S is open. Go for it.',
+    pitSoft: 'Copy. Box this lap for softs.',
+    pitWet: 'Copy. Box this lap for wets.',
+    pitCancel: 'Okay, stay out. Stay out.',
+    finalLap: 'One lap to go. Push to the flag!',
+    win: 'Yes! That’s P one! Brilliant drive!',
+    finish: 'That’s the flag. Good effort, mate.',
   },
   zh: {
-    start: '比赛开始，第一圈注意车群。',
-    launch: '起步很好，保持节奏。',
-    drs: '尾翼已打开，可以尝试进攻。',
-    pitSoft: '收到，这圈进站换软胎。Box, box。',
-    pitWet: '收到，这圈进站换雨胎。Box, box。',
-    pitCancel: '收到，取消进站，继续跑。',
-    finalLap: '最后一圈了，全力冲刺！',
-    win: '方格旗！第一名，跑得太漂亮了！',
-    finish: '方格旗，比赛结束，辛苦了。',
+    start: '第一圈，留点空间，稳住。',
+    launch: '起步不错，就按这个节奏来。',
+    drs: '尾翼开了，有机会，试一下。',
+    pitSoft: '收到，这圈进站，换软胎。',
+    pitWet: '收到，这圈进站，换雨胎。',
+    pitCancel: '好，取消进站，继续跑。',
+    finalLap: '最后一圈了，冲到最后！',
+    win: '漂亮！我们赢了！干得好！',
+    finish: '好，冲线了。辛苦了。',
   },
 }
 
@@ -33,21 +33,19 @@ function pickVoice(lang: Lang): SpeechSynthesisVoice | null {
   try {
     const voices = window.speechSynthesis.getVoices()
     if (!voices.length) return null
-    const targetPrefix = lang === 'zh' ? 'zh' : 'en'
-    const preferredNames =
-      lang === 'zh'
-        ? [/yunxi/i, /xiaoxiao/i, /yunjian/i, /natural/i, /online/i, /google/i]
-        : [/ryan/i, /sonia/i, /libby/i, /natural/i, /online/i, /google uk english male/i, /google/i]
-    const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(targetPrefix))
-    for (const pattern of preferredNames) {
-      const hit = matching.find((v) => pattern.test(v.name))
-      if (hit) return hit
+    const chinese = lang === 'zh'
+    const matching = voices.filter(v => chinese
+      ? /^zh(?:[-_](?:CN|Hans|SG|TW)\b|$)/i.test(v.lang)
+      : /^en([-_]|$)/i.test(v.lang))
+    const rank = (v: SpeechSynthesisVoice) => {
+      const male = chinese ? /yunxi|yunjian|yunyang|yunze|yunfeng|kangkang|康康|云希|云健/i
+        : /ryan|thomas|guy|andrew|brian|daniel|george|david|\bmark\b|\bmale\b/i
+      const natural = /natural|neural|premium|enhanced|自然/i.test(v.name)
+      const region = chinese ? /^zh[-_](CN|Hans)/i : /^en[-_]GB/i
+      return (male.test(v.name) ? 8 : 0) + (natural ? 10 : 0)
+        + (region.test(v.lang) ? 4 : 0) + (/google|online/i.test(v.name) ? 1 : 0)
     }
-    if (lang === 'en') {
-      const gb = matching.find((v) => /en-gb/i.test(v.lang))
-      if (gb) return gb
-    }
-    return matching[0] ?? null
+    return matching.sort((a, b) => rank(b) - rank(a))[0] ?? null
   } catch {
     return null
   }
@@ -62,21 +60,18 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   } catch {}
 }
 
-function beep(ctx: AudioContext | null | undefined, freqs: number[]) {
+function beep(ctx: AudioContext | null | undefined) {
   if (!ctx || ctx.state !== 'running') return
   const now = ctx.currentTime
-  freqs.forEach((f, i) => {
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(f, now + i * 0.052)
-    gain.gain.setValueAtTime(0.0001, now + i * 0.052)
-    gain.gain.exponentialRampToValueAtTime(0.028, now + i * 0.052 + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.052 + 0.048)
-    osc.connect(gain).connect(audioOutput(ctx))
-    osc.start(now + i * 0.052)
-    osc.stop(now + i * 0.052 + 0.052)
-  })
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.frequency.setValueAtTime(870, now)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.exponentialRampToValueAtTime(0.014, now + 0.007)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.047)
+  osc.connect(gain).connect(audioOutput(ctx))
+  osc.start(now)
+  osc.stop(now + 0.05)
 }
 
 export function radioSpeak(
@@ -88,6 +83,7 @@ export function radioSpeak(
   message?: string,
 ) {
   if (!enabled || typeof window === 'undefined' || !window.speechSynthesis || document.hidden) return false
+  if (getVolume() === 0) return false
   const now = performance.now()
   const prev = lastSpoken.get(key)
   if (prev !== undefined && now - prev < cooldownMs) return false
@@ -106,13 +102,16 @@ export function radioSpeak(
     } else {
       u.lang = lang === 'zh' ? 'zh-CN' : 'en-GB'
     }
-    u.rate = lang === 'zh' ? 1.06 : 1.04
-    u.pitch = 0.96
+    // Keep ordinary gaps measured. Use shorter, tighter delivery on urgent calls.
+    const urgent = key === 'tyreLife2' || key.startsWith('pit') || key === 'drs'
+    const celebration = key === 'win' || key === 'launch'
+    u.rate = urgent ? 1.07 : celebration ? 1.03 : lang === 'zh' ? .97 : 1
+    u.pitch = celebration ? 1.04 : 1
     u.volume = 0.88 * getVolume()
     synth.speak(u)
     lastSpoken.set(key, now)
-    quietUntil = now + 4800
-    beep(audioCtx, [1040, 1360])
+    quietUntil = now + (urgent ? 3200 : 4600)
+    beep(audioCtx)
     return true
   } catch {
     return false

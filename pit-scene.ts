@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Circuit } from './race.ts'
 import { pitLayout, outer, boxAt, teams, pitLimit, pathSide } from './pit-rules.ts'
+import { circuitDisplay, consoleDisplay, fitGarage, garageSignal } from './pit-room.ts'
 import type { PitRun } from './pit.ts'
 
 type Box = (p: T.Vector3, w: number, h: number, d: number, color: number,
@@ -120,12 +121,17 @@ export function buildPitLane(course: Circuit, track: T.Object3D, box: Box,
   const bands=new T.InstancedMesh(new T.CylinderGeometry(.357,.357,.046,20,1,true),lit,88)
   spares.count=bands.count=0
   const rackWheel=new T.Matrix4()
+  const screen = new T.MeshBasicMaterial({map: canvas(512, 256, consoleDisplay)})
+  const mapScreen = new T.MeshBasicMaterial({map: canvas(512,256,c=>circuitDisplay(c,course.samples,course.name))})
   const signals = teams.map((name,i) => {
     const d = boxAt(i,lane)
     const color=colors[i], width=spacing-.12
     const depth=lane.reverse ? 1.05 : 11
     function garage(z:number,x:number,y:number,w:number,h:number,dz:number,tint:number,mat:T.Material=lit){
       part(d+z,face+g*x,y,w,h,dz,tint,0,mat)
+    }
+    function monitor(z:number,x:number,y:number,span:number,map=false) {
+      part(d+z,face+g*x,y,span, Math.min(1.58,span*.5),.035,white,g*Math.PI/2,map ? mapScreen : screen)
     }
     // Set the door opening back from the apron. Workbench, screens and tyre
     // racks face the stopping marks, leaving the through lane unobstructed.
@@ -141,10 +147,11 @@ export function buildPitLane(course: Circuit, track: T.Object3D, box: Box,
       for(let j=0;j<5;j++) garage(rack,.108,.25+.205*j,.06,.155,1.52,j===4?color:steel)
       garage(rack,.46,1.25,.81,.11,1.8,white)
       garage(rack,.55,1.75,.12,.85,1.42,0x0e1720)
-      for(let j=0;j<4;j++) garage(rack,.463,1.54+.13*j,.025,.047,.7+.15*j,j===2?color:0x8bbbd0)
+      monitor(rack,.456,1.75,1.33,k>0)
       if(!lane.reverse){
         const stack=k*(width*.5-2.72)
-        garage(stack,1.06,.135,.92,.15,.92,steel)
+        garage(stack,1.06,.151,.92,.135,.92,steel)
+        for(const z of [-.33,.33]) for(const x of [.74,1.38]) garage(stack+z,x,.061,.11,.08,.11,ink)
         for(let j=0;j<4;j++){
           const centre=point(d+stack,face+1.06,.389+j*.325)
           rackWheel.makeTranslation(centre.x,centre.y,centre.z)
@@ -153,20 +160,13 @@ export function buildPitLane(course: Circuit, track: T.Object3D, box: Box,
           bands.setMatrixAt(bands.count,rackWheel)
           bands.setColorAt(bands.count++,new T.Color(k>0?0xe03d40:0xffca25))
         }
-        garage(k*2.3,4.3,1.6,.55,3.2,4.5,color)
-        garage(k*2.3,3.92,1.6,.33,2.92,4.24,0x1f2c39)
-        for(let j=0;j<3;j++) garage(k*2.3,3.74,.72+j*.83,.1,.058,4,steel)
-        for(let j=0;j<4;j++) garage(k*1.5,2+j*2.2,4.24,.16,.07,2.7,0xd9f5ff,newLight)
+        for(let j=0;j<4;j++) garage(k*1.5,1.85+j*1.86,4.24,.16,.07,2.7,0xd9f5ff,newLight)
       }
     }
-    if(lane.reverse){
-      garage(0,.79,1.85,.12,2.65,width-4.9,0x384351)
-      for(let row=0;row<7;row++) garage(0,.68,.61+row*.4,.09,.055,width-4.9,steel)
-      garage(0,.63,3.47,.15,.28,width-4.9,color)
-    }
+    fitGarage(garage,width,lane.reverse,color,newLight,monitor)
     // The two faces are read from opposite directions on left-hand pit straights.
-    part(d,face-g*.43,4.94,Math.min(12,width-.4),.98,.14,white, g*Math.PI/2,fascia[i])
-    garage(0,depth*.5,4.95,depth+.62,.91,width,ink)
+    part(d,face-g*.97,4.94,Math.min(12,width-.4),.98,.14,white, g*Math.PI/2,fascia[i])
+    garage(0,depth*.5,4.99,depth+1.68,.81,width,ink)
     const level=roof==='street'?2.45:roof==='glass'?5.2:4.05
     garage(0,depth*.5,5.42+level/2,depth,level,width,glass)
     for(let j=0;j<width-1;j+=2) garage(j-width/2+.84,-.11,5.42+level/2,.24,level,.093,steel)
@@ -219,7 +219,14 @@ export function buildPitLane(course: Circuit, track: T.Object3D, box: Box,
     signal.rotation.y = -course.yaw(d+3.5)
     signal.visible = false
     track.add(signal)
-    return signal
+    signal.name = 'Pit release ' + name
+    const strip = new T.Mesh(new T.BoxGeometry(.12,.16,Math.min(width-1,12)),signal.material)
+    strip.name = 'Garage status ' + name
+    strip.position.copy(point(d,face-g*.93,4.32))
+    strip.rotation.set(Math.atan(course.laneGrade(d,face*sign)),-course.yaw(d),0,'YXZ')
+    strip.visible = false
+    track.add(strip)
+    return { signal, strip }
   })
   if(spares.count) track.add(spares,bands)
   // Covered exit gallery, scaled to the existing Yas Marina straight.
@@ -236,12 +243,10 @@ export function buildPitLane(course: Circuit, track: T.Object3D, box: Box,
     }
   }
   return (run: PitRun, busy: number[]) => {
-    signals.forEach((light,i) => {
-      const mine = run.team === i
-      const occupied = busy.includes(i) || (mine && run.locked)
-      light.visible = occupied || (mine && (run.active || !!run.requested || !!run.special))
-      if (light.visible) light.material.color.setHex(occupied ? 0xff214a : mine && run.stopped && run.active ? 0x38ff71 :
-        run.needsBox ? gold : cyan)
+    signals.forEach(({signal,strip},i) => {
+      const color = garageSignal(run,i,busy.includes(i))
+      strip.visible = signal.visible = color !== 0
+      if (color) signal.material.color.setHex(color)
     })
   }
 }

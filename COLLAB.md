@@ -55,6 +55,9 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Williams and pit garages** — FW48 carries the No. 23 blue and silver livery in the GLB. The pit display uses the circuit samples and an illustrative systems graphic. The garage strip shares the release light. Red means occupied or held, amber means box requested, green is for actual release. Monaco uses the shallow layout.
+- **Engineer** — Browser speech remains the source for both languages, including live position, gap and tyre data. Prefer natural voices when installed. No new UI fields or external audio dependencies.
+
 - **2026 liveries** — Slots 13–16 load VF-26, FW48, A526 and VCARB 03 with embedded artwork. Keep the existing paint keys for saved garages. The shared wheel rig is in `mercedes.ts`. No extra decal pass is needed.
 - **Finish classification** — `f1-ui.css` owns the grid. `fitFinishOverlay` reserves the camera toolbar and scales the natural grid to the remaining space. Keep pause-menu zoom off `.hasBoard`.
 

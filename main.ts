@@ -2787,7 +2787,8 @@ async function init() {
     $('again').focus({ preventScroll: true })
   }
   function pause() {
-    if (state === 'drive')
+    if (state === 'drive') {
+      clearRadio()
       dialog(
         'PAUSED',
         [
@@ -2799,6 +2800,7 @@ async function init() {
           'Follow the arrow · +9s per gate · Reset costs 2s',
         ][mode],
       )
+    }
   }
   function resume() {
     if (state === 'paused') {
@@ -4289,8 +4291,9 @@ async function init() {
       if (stint.life>tyreWarning) tyreReport=0
       const level=stint.life<=tyreCritical ? 2 : stint.life<=tyreWarning ? 1 : 0
       if (level>tyreReport && snap.phase==='race' && !stint.active && !stint.requested && !stint.special && sound) {
-        const warning=lang==='zh' ? '轮胎寿命还剩'+stint.life+'%，注意抓地力。' :
-          'Tyre life at '+stint.life+' percent. Watch your grip.'
+        const warning = lang === 'zh'
+          ? `轮胎还剩百分之${stint.life}。${level === 2 ? '快撑不住了，准备进站。' : '抓地力在掉，留意一下。'}`
+          : `Tyres at ${stint.life} percent. ${level === 2 ? 'Be ready to box.' : 'Grip is dropping.'}`
         if (radioSpeak('tyreLife'+level,lang,sound,audio,12000,warning)) tyreReport=level
       }
       if (!finalLapReported && lapCount > 1 && snap.lap === lapCount && snap.phase === 'race' && sound)

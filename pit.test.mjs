@@ -220,6 +220,36 @@ test('every team serves at its own marks on both sides, within the limit lines',
   }
 })
 
+test('garage strip and pit board agree through service and an unsafe release',()=>{
+  for (const id of ['monza','monaco','baku','zandvoort']) {
+    const course=circuits.find(c=>c.id===id)
+    const root=new Group(), run=new PitRun(id,course.length,3,8)
+    const tick=buildPitLane(course,root,()=>{},()=>new Texture(),[])
+    const strip=root.getObjectByName('Garage status WIL')
+    const board=root.getObjectByName('Pit release WIL')
+    const check=(color)=>{
+      tick(run,[3])
+      assert.equal(strip.visible,!!color)
+      assert.equal(board.visible,!!color)
+      assert.equal(root.getObjectByName('Garage status FER').material.color.getHex(),0xff214a)
+      if(color) for(const mesh of [strip,board]) assert.equal(mesh.material.color.getHex(),color)
+    }
+    check(0)
+    run.request('soft')
+    check(0xffc739)
+    enter(run)
+    hold(run,240,{unsafe:true})
+    assert.equal(run.stage,'RELEASE')
+    check(0xff214a)
+    hold(run)
+    check(0x38ff71)
+    hold(run,1,{unsafe:true})
+    check(0xff214a)
+    exit(run)
+    check(0)
+  }
+})
+
 test('continuous wall seams share edges and garage fronts are open',()=>{
   for(const c of circuits){
     const lane=pitLayout(c.id), root=new Group(), walls=[]
