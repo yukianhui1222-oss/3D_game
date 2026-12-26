@@ -69,8 +69,8 @@ export function launchCamera(camera: PerspectiveCamera, course: Circuit, seconds
   eye.y += lerp(1.18, .56, close)
 
   const target = course.point(
-    gridD(focus) - lerp(.15, 1.48, close) + follow,
-    gridLane(focus) + .6 * close,
+    gridD(focus) - lerp(.15, 1.48 - .92 * narrow, close) + follow,
+    gridLane(focus) + .6 * close * (1 - narrow),
   )
   target.y += .5
 

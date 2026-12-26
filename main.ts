@@ -5016,12 +5016,13 @@ async function init() {
     show('filmPercent', true)
     text('filmPercent', '0%')
     releaseArt?.()
+    preloadEl.style.transitionDuration = opener.shots.length ? '.32s' : '.14s'
     preloadEl.classList.remove('on')
     // Unlock audio smoothly on first user click.
     if (sound && audio) void audio.resume().catch(() => {})
     setTimeout(() => {
       if (introStage !== 'lights') show('filmPreload', false)
-    }, 560)
+    }, opener.shots.length ? 340 : 160)
   }
   fpStart.onclick = launchShowcaseFromCurtain
   function beginFilm(kind: Film) {
@@ -5201,13 +5202,8 @@ async function init() {
       } else if (entry) {
         if (idx !== lastShowcaseIdx) {
           lastShowcaseIdx = idx
-          const bar = $('fbTeamBar')
-          if (entryB) {
-            text('fbCarName', entry.name + '  ×  ' + entryB.name)
-            text('fbMeta', 'DUAL SHOWCASE  ·  2026 GRID')
-            bar.style.background = `linear-gradient(180deg, ${entry.color} 0%, ${entry.color} 50%, ${entryB.color} 50%, ${entryB.color} 100%)`
-            bar.style.color = entry.color
-          } else {
+          if (!entryB) {
+            const bar = $('fbTeamBar')
             text('fbCarName', entry.name)
             text('fbMeta', entry.tag)
             bar.style.background = entry.color
