@@ -311,6 +311,7 @@ function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEnt
     const isDiscMat = /disc/i.test(matName)
     // Targets 0..3 -> spinPivot (spins + steers), 4..7 -> camberPivot (steers with upright), -1 -> chassis
     const compTarget = new Map<number, number>()
+    const offCenterSpin: { root: number; wi: number; st: CompStats }[] = []
     for (const [root, st] of stats) {
       let target = -1
       for (let wi = 0; wi < rigs.length; wi++) {
@@ -337,11 +338,45 @@ function rigChassisWheelParts(raw: T.Object3D, group: T.Group, rigs: WheelRigEnt
         const reachesOutboard = leftSide
           ? st.minX < r.maxX - r.rad * 0.17
           : st.maxX > r.minX + r.rad * 0.17
-        const spin = isDiscMat || (inTyreWidth && (minR >= r.rad * 0.45 || reachesOutboard))
-        target = spin ? wi : wi + 4
+        const wantSpin = isDiscMat || (inTyreWidth && (minR >= r.rad * 0.45 || reachesOutboard))
+        if (!wantSpin) {
+          target = wi + 4
+        } else {
+          const midY = (st.minY + st.maxY) * 0.5
+          const midZ = (st.minZ + st.maxZ) * 0.5
+          if (Math.hypot(midY - c.y, midZ - c.z) <= r.rad * 0.1) {
+            target = wi
+          } else {
+            // Defer off-center candidates so quadrant-split barrels pass together while
+            // lone one-sided calipers/fairings fall back to camberPivot (no spin wobble).
+            offCenterSpin.push({ root, wi, st })
+            target = wi + 4
+          }
+        }
         break
       }
       compTarget.set(root, target)
+    }
+
+    for (let wi = 0; wi < rigs.length; wi++) {
+      const groupParts = offCenterSpin.filter((e) => e.wi === wi)
+      if (!groupParts.length) continue
+      const c = rigs[wi].steerPivot.position
+      const rad = rigs[wi].rad
+      let minY = Infinity,
+        maxY = -Infinity,
+        minZ = Infinity,
+        maxZ = -Infinity
+      for (const e of groupParts) {
+        if (e.st.minY < minY) minY = e.st.minY
+        if (e.st.maxY > maxY) maxY = e.st.maxY
+        if (e.st.minZ < minZ) minZ = e.st.minZ
+        if (e.st.maxZ > maxZ) maxZ = e.st.maxZ
+      }
+      const centered = Math.hypot((minY + maxY) * 0.5 - c.y, (minZ + maxZ) * 0.5 - c.z) <= rad * 0.08
+      if (centered && maxY - minY > rad * 0.85 && maxZ - minZ > rad * 0.85) {
+        for (const e of groupParts) compTarget.set(e.root, wi)
+      }
     }
 
     const bins: number[][] = Array.from({ length: 8 }, () => [])
@@ -760,8 +795,8 @@ export function loadW17(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.9],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.9],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -778,8 +813,8 @@ export function loadRB22(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.9],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.9],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -796,8 +831,8 @@ export function loadMCL40(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -3.176],
-        ['WHEEL_RF', 'WHEEL_RF', true, 3.176],
+        ['WHEEL_LF', 'WHEEL_LF', true, -4.05],
+        ['WHEEL_RF', 'WHEEL_RF', true, 4.05],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -814,8 +849,8 @@ export function loadSF26(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -1.747],
-        ['WHEEL_RF', 'WHEEL_RF', true, 1.746],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.0],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.0],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -832,8 +867,8 @@ export function loadR26(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.9],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.9],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -850,8 +885,8 @@ export function loadAMR26(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.9],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.9],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -868,8 +903,8 @@ export function loadMAC26(env: T.Texture) {
       steer: '',
       drs: [],
       wheels: [
-        ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-        ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+        ['WHEEL_LF', 'WHEEL_LF', true, -2.9],
+        ['WHEEL_RF', 'WHEEL_RF', true, 2.9],
         ['WHEEL_LR', 'WHEEL_LR', false, 0],
         ['WHEEL_RR', 'WHEEL_RR', false, 0],
       ],
@@ -1418,8 +1453,8 @@ const chassis26: F1GlbNodes = {
   steer: '',
   drs: [],
   wheels: [
-    ['WHEEL_LF', 'WHEEL_LF', true, -2.282],
-    ['WHEEL_RF', 'WHEEL_RF', true, 2.282],
+    ['WHEEL_LF', 'WHEEL_LF', true, -2.9],
+    ['WHEEL_RF', 'WHEEL_RF', true, 2.9],
     ['WHEEL_LR', 'WHEEL_LR', false, 0],
     ['WHEEL_RR', 'WHEEL_RR', false, 0],
   ],
