@@ -68,15 +68,16 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 - **Codex / Factory grid and track limits** — The showcase uses stock workshop settings, then the menu restores saved upgrades. Keep hero styling lazy so fresh grid models never display an extra wing. `track-limits.ts` follows the outer edge of the white ribbon in `world.ts` (GP 9.42 m, Bay 10.82 m). Keep the widths in sync if the paint changes. Wheel rigs expose unsteered tyre half-width on the spin pivot and steering on the direct child of the car group.
 
+- **Codex / VCARB 03 finish** — the 2026 nose, wings and sides are baked into `public/vcarb03.glb`. Keep the wing UVs with their paint maps and preserve `VCARB_TOP` at 2048 on desktop for the nose lettering.
 - **Codex / VCARB and opening** — `rigVcarbWheels` uses the current VCARB01 material batches and local axle dimensions. Recheck these if replacing its GLB. The start button waits for all slots, including one retry before a team-coloured fallback. `opening-audio.ts` supplies optional continuous throttle and shares the camera pass geometry with the film. Only the title transition requests a long engine release.
 
 - **Codex / dual showcase** — `frameSplitHud` keeps the divider on the WebGL seam and clips it at the letterbox edges. Both labels stay on their own side. Keep the inset in sync with the film masks and minimum bar height. No new fields.
 
 - **Codex / starting lights** — `preload-art.ts` uses the existing `#filmPreload` and `.fpScan` for the responsive race photograph and gradient. The original light, status, progress and start elements retain their IDs. The backdrop is embedded for offline use and the resize listener is removed on launch.
 
-- **Codex / opening title** — the existing `#filmLogo` hosts the complete 11-team lockup from `opening-title.ts`. The shared film loop extends only the opaque title hold by three seconds. No new controls, CSS files or scene edits. Keep the caption and wordmark as the first two children of `#filmLogo`.
+- **Codex / opening title** — the existing `#filmLogo` hosts the complete 11-team lockup from `opening-title.ts`. The title occupies the last 2 s of the 16 s daily cut or 1.2 s of the 5 s replay. The existing skip action and Space work after the start click. Keep the caption and wordmark as the first two children of `#filmLogo`.
 
-- **Codex / opening playback** — keep the solo and paired shots on one WebGL canvas. The existing split labels and divider stay in place. Leave the bright `filmWipe` sweep inactive. The shot list must stay stable after the start click, including on slow model downloads. No new DOM IDs or CSS needed.
+- **Codex / opening playback** — keep the solo and paired shots on one WebGL canvas. The existing split labels and divider stay in place. Leave the bright `filmWipe` sweep inactive. The shot list stays stable after the start click. The first daily cut uses one 2 s solo and five 1 s pairs. Browser keys `nr.openingDay` (local YYYYMMDD on finish or skip) and `nr.openingHero` (one-based grid slot) control repeat playback. Keep `#filmPercent` clear of the lower-right skip button. No new DOM IDs or CSS needed.
 
 - **Codex / full calendar** — appended the remaining 16 venues from the original 2026 schedule at indices 9–24, preserving earlier IDs. The existing track selector consumes the same data. Shared racing and world hooks use a lap-distance hint for deck selection and separate colliders at Suzuka. No new controls or UI fields.
 

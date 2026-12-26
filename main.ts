@@ -1,8 +1,9 @@
 import './style.css'
-import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
+import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds } from './opening-composite.ts'
 import { mountOpeningTitle, teamMarks } from './opening-title.ts'
-import { openingRev, packSound } from './opening-audio.ts'
-import { aerialDur, burnoutDur, launchDur, gridD, gridLane, launchCamera, launchPose } from './opening-launch.ts'
+import { beatSeconds, detailCamera, localDay, openingPlan, openingShot } from './opening-plan.ts'
+import { openingPulse, openingRev, packSound } from './opening-audio.ts'
+import { burnoutDur, gridD, gridLane, launchCamera, launchPose } from './opening-launch.ts'
 import { mountPreloadArt } from './preload-art.ts'
 import './tour.css'
 import './paddock.css'
@@ -35,7 +36,7 @@ import {
 import { styling } from './styling.ts'
 import { circuitResult, CooldownLap, views } from './finish.ts'
 import { celebration } from './celebration.ts'
-import { duration, filmCamera, grid, lenses, opening, type Film } from './cinematics.ts'
+import { duration, filmCamera, grid, lenses, type Film } from './cinematics.ts'
 import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
 import { Gearbox } from './gearbox.ts'
 import { powerSound } from './engine.ts'
@@ -2958,7 +2959,7 @@ async function init() {
     if (state === 'opening' || state === 'grid') {
       if (e.code === 'Space') {
         e.preventDefault()
-        if (state !== 'opening' && !e.repeat) finishFilm()
+        if (introStage === 'cars' && !e.repeat) finishFilm()
       }
       return
     }
@@ -4931,7 +4932,8 @@ async function init() {
       }
     }
   }
-  const showcaseBeat = 2.2
+  let opener: ReturnType<typeof openingPlan>
+  let lastBeat = -1
   let composite: ReturnType<typeof openingComposite> | undefined
   let releaseTitle: (() => void) | undefined
   let lastShowcaseIdx = -1
@@ -4995,14 +4997,22 @@ async function init() {
   const launchShowcaseFromCurtain = () => {
     if (state !== 'opening' || introStage !== 'lights') return
     if (!lightsReady) return
-    showcaseShots = buildShowcaseShots()
+    const today = localDay(new Date())
+    opener = openingPlan(showcaseList.length, get('openingDay') === today, get('openingHero') - 1)
+    if (opener.shots.length) set('openingHero', opener.shots[0][0] + 1)
+    lastBeat = -1
     frameSplitHud($('splitHud'))
+    // The skip action occupies the lower right. Keep progress up in the letterbox.
+    Object.assign($('filmPercent').style, { top: 'max(10px, 3vh)', bottom: 'auto' })
+    broadcast.style.transform = 'skew(-10deg)'
+    broadcast.style.bottom = 'max(46px, 10vh)'
+    $('fbCarName').style.setProperty('font-size', 'min(4.8vw, 8vh, 82px)', 'important')
     composite = openingComposite(renderer)
     introStage = 'cars'
     filmTime = 0
     last = performance.now()
     show('fpStart', false)
-    show('skipFilm', false)
+    show('skipFilm', true)
     show('filmPercent', true)
     text('filmPercent', '0%')
     releaseArt?.()
@@ -5085,6 +5095,7 @@ async function init() {
     motor?.mute()
     last = performance.now()
     if (state === 'opening') {
+      set('openingDay', localDay(new Date()))
       setOpeningPack(false)
       hero.group.position.copy(course.point(0))
       const h0 = course.yaw(0)
@@ -5108,40 +5119,22 @@ async function init() {
     smooth: number
     idx: number
   } | null = null
-  let showcaseShots: number[][] = []
-  const buildShowcaseShots = () => {
-    const n = showcaseList.length
-    const groups: number[][] = []
-    // Always open with a hero solo shot of Mercedes-AMG W17, then randomly pair or solo the rest.
-    groups.push([0])
-    for (let i = 1; i < n; ) {
-      if (i + 1 < n && Math.random() < 0.58) {
-        groups.push([i, i + 1])
-        i += 2
-      } else {
-        groups.push([i])
-        i += 1
-      }
-    }
-    return groups
-  }
-  const openingDur = () => showcaseShots.length * showcaseBeat + aerialDur + burnoutDur + launchDur + titleHold
-  const filmDuration = (kind: Film) => (kind === 'opening' ? openingDur() : duration[kind])
+  const filmDuration = (kind: Film) => kind === 'opening' ? opener.duration : duration[kind]
   function playFilm(kind: Film, dt: number) {
     const t = filmTime
     const car = hero.group
-    const preview = kind === 'opening' ? opening(Math.min(t, duration.opening)) : null
+    const preview = kind === 'opening'
     const intro = grid(t)
     const pct = clamp(t / Math.max(0.01, filmDuration(kind)), 0, 1)
     progressBar.style.transform = 'scaleX(' + pct + ')'
     if (kind === 'opening') {
       text('filmPercent', Math.round(pct * 100) + '%')
-      const title = openingTitle(t, openingDur())
+      const title = openingTitle(t, opener.duration, opener.hold)
       fade.style.opacity = String(title.fade)
       logo.style.opacity = String(title.alpha)
       logo.style.transform = 'scale(' + (1.06 - title.alpha * 0.06) + ')'
       if (title.covered) {
-        // Keep the title still, without three extra seconds of revving or 3D rendering.
+        // No 3D rendering behind the opaque title.
         if (composite) {
           // The audio clock continues the receding engine tail under the title.
           motor?.mute(0.34)
@@ -5155,23 +5148,21 @@ async function init() {
       }
     }
     if (sky.advance(dt) && sound) motor?.thunder()
-    filmCamera(camera, kind, t, mode)
     if (preview) {
-      // Cars stay posed cleanly in chronological added order (Mercedes → Red Bull → … → Racing Bulls).
-      // Alternating solo hero shots and side-by-side dual shots for punchier F1 broadcast pacing.
-      const shots = showcaseShots
-      const shotCount = shots.length
-      const windowEnd = shotCount * showcaseBeat
-      const idx = Math.min(shotCount - 1, Math.floor(t / showcaseBeat))
-      const u = clamp((t - idx * showcaseBeat) / showcaseBeat, 0, 1)
+      const { showcaseEnd: windowEnd, release: burnoutEnd, shots } = opener
+      const { index: idx, u, elapsed, remaining } = openingShot(t)
+      const beat = Math.floor(t / beatSeconds)
+      if (t < windowEnd && beat !== lastBeat) {
+        lastBeat = beat
+        if (sound && audio) openingPulse(audio, beat)
+      }
       const smooth = T.MathUtils.smoothstep(u, 0, 1)
       const blip = openingRev(idx, u)
-      const activeIds = shots[idx] ?? [0]
+      const activeIds = shots[idx] ?? []
       const entry = showcaseList[activeIds[0]]
       const entryB = activeIds.length > 1 ? showcaseList[activeIds[1]] : undefined
       splitShot = null
-      const aerialEnd = windowEnd + aerialDur
-      const burnoutEnd = aerialEnd + burnoutDur
+      const aerialEnd = burnoutEnd - burnoutDur
       if (t >= windowEnd && t < aerialEnd && showcaseList.length > 0) {
         for (const {model} of showcaseList) {
           for (const jet of model.exhaust) jet.visible = false
@@ -5180,19 +5171,17 @@ async function init() {
         const fp = T.MathUtils.smoothstep(t, windowEnd, aerialEnd)
         const pFirst = showcaseList[0].group.position
         const pLast = showcaseList[showcaseList.length - 1].group.position
-        // Bias the aerial towards pole: the near end of the grid fills more of the frame.
-        const center = T.MathUtils.lerp(.235, .36, fp)
-        const midX = T.MathUtils.lerp(pFirst.x, pLast.x, center)
-        const midY = T.MathUtils.lerp(pFirst.y, pLast.y, center)
-        const midZ = T.MathUtils.lerp(pFirst.z, pLast.z, center)
-        const dirZ = Math.sign(pFirst.z - pLast.z) || 1
-        camera.position.set(
-          midX + T.MathUtils.lerp(14, 24, fp),
-          midY + T.MathUtils.lerp(8.5, 22, fp),
-          pFirst.z + dirZ * T.MathUtils.lerp(8, 22, fp),
-        )
-        camera.fov = T.MathUtils.lerp(48, 52, fp) + 24 * (1 - T.MathUtils.smoothstep(camera.aspect, .55, 1.55))
-        camera.lookAt(midX, midY + 0.6, midZ)
+        // Keep both ends of the starting grid inside the letterbox.
+        const middle = pFirst.clone().lerp(pLast, .5)
+        const direction = pFirst.clone().sub(pLast).normalize()
+        const across = new T.Vector3(direction.z, 0, -direction.x)
+        const wide = camera.aspect >= 1.25
+        const radius = pFirst.distanceTo(pLast) * .5 + 6
+        const offset = wide ? across : direction
+        camera.position.copy(middle).addScaledVector(offset, radius * .48)
+        camera.position.y += radius * (wide ? 1.98 / camera.aspect : 2.24) * (1.05 - .12 * fp)
+        camera.fov = 57
+        camera.lookAt(middle)
         camera.updateProjectionMatrix()
       } else if (t >= aerialEnd && showcaseList.length > 0) {
         const seconds = t - burnoutEnd
@@ -5233,7 +5222,6 @@ async function init() {
             item.model.rearLight(true, 0.45 + 0.4 * blip.rev)
           }
         }
-        const sideSign = idx % 2 === 0 ? 1 : -1
         if (entryB) {
           // Activate true F1 split-screen: independent hero camera per half-screen!
           splitShot = { a: entry, b: entryB, smooth, idx }
@@ -5248,48 +5236,8 @@ async function init() {
           text('splitNameB', entryB.name)
           text('splitMetaB', entryB.tag)
         } else {
-          const tx = entry.group.position.x
-          const ty = entry.group.position.y
-          const tz = entry.group.position.z
-          // Rotate 4 classic F1 broadcast camera angles across solo hero shots (zero shake):
-          const shot = idx % 4
-          if (shot === 0) {
-            camera.position.set(
-              tx + sideSign * T.MathUtils.lerp(4.6, 2.75, smooth),
-              ty + T.MathUtils.lerp(2.85, 1.12, smooth),
-              tz + T.MathUtils.lerp(-4.5, -2.95, smooth),
-            )
-            camera.fov = T.MathUtils.lerp(40, 35, smooth)
-            camera.lookAt(tx, ty + 0.58, tz - 0.15)
-          } else if (shot === 1) {
-            camera.position.set(
-              tx + sideSign * T.MathUtils.lerp(3.8, 2.45, smooth),
-              ty + T.MathUtils.lerp(0.68, 1.32, smooth),
-              tz + T.MathUtils.lerp(4.85, 3.25, smooth),
-            )
-            camera.fov = T.MathUtils.lerp(43, 37, smooth)
-            camera.lookAt(tx, ty + 0.62, tz + 0.25)
-          } else if (shot === 2) {
-            camera.position.set(
-              tx + sideSign * T.MathUtils.lerp(1.25, 2.85, smooth),
-              ty + T.MathUtils.lerp(0.56, 1.48, smooth),
-              tz + T.MathUtils.lerp(-4.1, -5.65, smooth),
-            )
-            camera.fov = T.MathUtils.lerp(35, 42, smooth)
-            camera.lookAt(tx, ty + 0.56, tz - 0.25)
-          } else {
-            const ang = sideSign * T.MathUtils.lerp(-0.92, 0.72, smooth)
-            const r = T.MathUtils.lerp(4.9, 4.35, smooth)
-            camera.position.set(
-              tx + Math.cos(ang) * r,
-              ty + T.MathUtils.lerp(2.65, 1.62, smooth),
-              tz + Math.sin(ang) * r,
-            )
-            camera.fov = T.MathUtils.lerp(39, 34, smooth)
-            camera.lookAt(tx, ty + 0.56, tz)
-          }
+          detailCamera(camera, entry.group, idx, 1, smooth)
         }
-        camera.updateProjectionMatrix()
       }
       if (sound) {
         const shot = t < windowEnd ? blip : packSound(t - burnoutEnd, showcaseList.length)
@@ -5297,26 +5245,11 @@ async function init() {
       }
       const inDualShot = Boolean(entryB && t < windowEnd)
       show('splitHud', inDualShot)
-      const edge = Math.min(u, 1 - u) * showcaseBeat
-      $('splitHud').style.opacity = String(inDualShot ? T.MathUtils.smoothstep(edge, 0, shotBlendSeconds) : 0)
-      // Crisp pop-in / fade-out of the matching broadcast name card(s).
-      const cardIn = T.MathUtils.smoothstep(u, 0, 0.16)
-      const cardOut = 1 - T.MathUtils.smoothstep(u, 0.84, 1.0)
-      const overallOut = 1 - T.MathUtils.smoothstep(t, windowEnd - 0.25, windowEnd + 0.15)
-      if (inDualShot) {
-        const sc = cardIn * cardOut * overallOut
-        const cA = $('splitCardA')
-        const cB = $('splitCardB')
-        cA.style.opacity = String(sc)
-        cB.style.opacity = String(sc)
-        cA.style.transform = 'skew(-10deg) translateX(' + ((1 - cardIn) * -28) + 'px)'
-        cB.style.transform = 'skew(-10deg) translateX(' + ((1 - cardIn) * 28) + 'px)'
-      }
-      const bc = inDualShot ? 0 : cardIn * cardOut * overallOut
-      broadcast.style.opacity = String(bc)
-      broadcast.style.transform =
-        'skew(-10deg) translateX(' + ((1 - cardIn) * -36 + (1 - cardOut) * 18) + 'px)'
+      const opacity = t < windowEnd ? T.MathUtils.smoothstep(Math.min(elapsed, remaining), 0, shotBlendSeconds) : 0
+      $('splitHud').style.opacity = String(inDualShot ? opacity : 0)
+      broadcast.style.opacity = String(inDualShot ? 0 : opacity)
     } else {
+      filmCamera(camera, kind, t, mode)
       caption.style.opacity = String(intro.caption)
       caption.style.transform = 'translateY(' + (1 - intro.caption) * 14 + 'px)'
       if (intro.blend > 0) {
@@ -5347,7 +5280,8 @@ async function init() {
   }
   let last = performance.now()
   function loop(now: number) {
-    let dt = clamp((now - last) / 1000, 0, 0.05)
+    const elapsed = Math.max(0, (now - last) / 1000)
+    let dt = Math.min(elapsed, .05)
     last = now
     if (state !== 'paused' && state !== 'over' && !document.hidden) adapt(dt)
     if (document.hidden) {
@@ -5403,7 +5337,7 @@ async function init() {
       return
     }
     if (state === 'opening' || state === 'grid') {
-      filmTime += Math.min(dt, state === 'opening' ? 0.05 : dt)
+      filmTime += state === 'opening' ? Math.min(elapsed, .15) : dt
       if (filmTime >= filmDuration(state)) {
         finishFilm()
         dt = 0
@@ -5418,18 +5352,8 @@ async function init() {
           const h = innerHeight
           const savedFov = camera.fov
           const drawCar = (item: { group: T.Group }, shiftX: number, sign: number) => {
-            const tx = item.group.position.x
-            const ty = item.group.position.y
-            const tz = item.group.position.z
-            camera.position.set(
-              tx + sign * T.MathUtils.lerp(4.4, 2.75, smooth),
-              ty + T.MathUtils.lerp(2.25, 1.15, smooth),
-              tz + T.MathUtils.lerp(-4.6, -3.1, smooth),
-            )
-            camera.fov = T.MathUtils.lerp(40, 35, smooth)
             camera.setViewOffset(w, h, shiftX, 0, w, h)
-            camera.lookAt(tx, ty + 0.56, tz - 0.1)
-            camera.updateProjectionMatrix()
+            detailCamera(camera, item.group, idx, sign, smooth)
             world.sky.position.copy(camera.position)
             renderer.render(scene, camera)
           }
@@ -5445,13 +5369,9 @@ async function init() {
           world.sky.position.copy(camera.position)
           renderer.render(scene, camera)
         }
-        if (state === 'opening' && composite) {
-          const end = showcaseShots.length * showcaseBeat
-          const shot = Math.min(showcaseShots.length, Math.floor(filmTime / showcaseBeat))
-          const start = shot * showcaseBeat
-          if (filmTime < end + shotBlendSeconds) {
-            composite.present(!!splitShot, shot, filmTime - start, start + showcaseBeat - filmTime)
-          }
+        if (state === 'opening' && composite && opener.shots.length && filmTime < opener.showcaseEnd + shotBlendSeconds) {
+          const { index, elapsed, remaining } = openingShot(filmTime)
+          composite.present(!!splitShot, index, elapsed, remaining)
         }
         requestAnimationFrame(loop)
         return

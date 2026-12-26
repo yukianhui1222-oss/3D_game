@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { duration, opening, grid, filmCamera } from './cinematics.ts'
 import { circuits, modes } from './race.ts'
-import { openingComposite, openingTitle, shotBlendSeconds, titleHold } from './opening-composite.ts'
+import { openingComposite, openingTitle, shotBlendSeconds } from './opening-composite.ts'
+import { localDay, openingPlan, openingShot, titleHold } from './opening-plan.ts'
 import { openingRev, packSound } from './opening-audio.ts'
 import { aerialDur, burnoutDur, launchDur, launchCamera, launchPose, passTime, passCamera, gridD, gridLane } from './opening-launch.ts'
 
@@ -31,10 +32,10 @@ test('opening throttle varies by shot and runs continuously into the approaching
 
 test('the last car recedes before the title without a second volume surge', () => {
   const last = passTime(10)
-  assert.ok(last < launchDur - 1.15)
+  assert.ok(last < launchDur - .65)
   const passing = packSound(last, 11)
   let previous = packSound(last + 0.25, 11)
-  for (let t = last + 0.26; t <= launchDur - .55; t += 0.01) {
+  for (let t = last + 0.26; t <= launchDur; t += 0.01) {
     const sample = packSound(t, 11)
     assert.ok(sample.distance >= previous.distance && sample.rev <= previous.rev)
     previous = sample
@@ -54,7 +55,7 @@ test('burnout releases the same staggered grid, with continuous travel through t
     for (let t = .01; t <= launchDur; t += .01) {
       const car = launchPose(t, i)
       assert.equal(car.lane, gridLane(i))
-      assert.ok(car.d >= previous.d && car.d - previous.d < .7)
+      assert.ok(car.d >= previous.d && car.d - previous.d < .8)
       assert.ok(car.extraSpin >= previous.extraSpin - 1e-8)
       if (t >= 1) assert.equal(car.slip, 0)
       previous = car
@@ -66,7 +67,7 @@ test('the launch keeps a car in frame across tracks and aspect ratios through th
   for (const aspect of [.48, 1, 1.78, 2.39]) {
     const camera = new PerspectiveCamera(50, aspect, .1, 500)
     for (const course of circuits) {
-      for (let frame = -75; frame <= 120; frame++) {
+      for (let frame = -burnoutDur * 30; frame <= launchDur * 30; frame++) {
         const t = frame / 30
         launchCamera(camera, course, t, 11)
         camera.updateMatrixWorld()
@@ -84,17 +85,39 @@ test('the launch keeps a car in frame across tracks and aspect ratios through th
   }
 })
 
-test('Neon Rush and team marks hold three seconds longer without extending the flyby', () => {
-  assert.equal(titleHold, 3)
-  for (const shots of [1, 6, 11]) {
-    const originalEnd = shots * 2.2 + aerialDur + burnoutDur + launchDur
-    const total = originalEnd + titleHold
-    assert.equal(openingTitle(originalEnd - 1.1, total).alpha, 0)
-    assert.equal(openingTitle(originalEnd - 0.6, total).covered, false)
-    for (let t = originalEnd - 0.55; t <= total - 0.35; t += 0.025) {
-      assert.deepEqual(openingTitle(t, total), { covered: true, fade: 1, alpha: 1 })
+test('daily opener is a solo and five distinct pairs, then the 5 second launch cut', () => {
+  const plan = openingPlan(11, false, 0, () => .999)
+  assert.equal(plan.duration, 16)
+  assert.equal(plan.showcaseEnd, 7)
+  assert.equal(plan.release, 10.5)
+  assert.equal(plan.hold, titleHold)
+  assert.notEqual(plan.shots[0][0], 0)
+  assert.deepEqual(plan.shots.map(s => s.length), [1, 2, 2, 2, 2, 2])
+  assert.deepEqual(plan.shots.flat().sort((a,b) => a-b), Array.from({length:11}, (_, i) => i))
+  for (const [idx, t] of [0,2,3,4,5,6,7].entries()) {
+    assert.equal(openingShot(t).index, idx)
+    assert.equal(openingShot(t).elapsed, 0)
+    assert.equal(openingShot(t).remaining, idx ? 1 : 2)
+    if (t) assert.equal(openingShot(t - .001).index, idx - 1)
+  }
+  const replay = openingPlan(11, true)
+  assert.equal(replay.shots.length, 0)
+  assert.equal(replay.duration, 5)
+  assert.equal(replay.release, .3)
+  assert.equal(localDay(new Date(2026, 8, 14, 23, 59)), 20260914)
+  assert.equal(localDay(new Date(2026, 8, 15, 0, 0)), 20260915)
+})
+
+test('both edits show the entire pass before the team title fades in', () => {
+  for (const quick of [true, false]) {
+    const { duration, hold, release } = openingPlan(11, quick)
+    const title = t => openingTitle(t, duration, hold)
+    assert.equal(title(release + passTime(10)).fade, 0)
+    assert.equal(title(duration - hold - .1).covered, false)
+    for (let t = duration - hold; t <= duration - .3; t += .025) {
+      assert.deepEqual(title(t), { covered: true, fade: 1, alpha: 1 })
     }
-    assert.equal(openingTitle(total, total).alpha, 0)
+    assert.equal(title(duration).alpha, 0)
   }
 })
 

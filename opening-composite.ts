@@ -1,9 +1,8 @@
 import * as T from 'three'
 
-// Copy the previous presented frame just before a cut. The film clock advances
-// by at most 50 ms per frame, including on a slow GPU.
-export const shotBlendSeconds = 0.22
-const captureLead = 0.1
+// Save a complete frame before each cut, even on slower displays.
+export const shotBlendSeconds = .12
+const captureLead = .16
 
 // Keep the full-height divider aligned with the shader's 58% → 42% seam.
 // The 10vh film masks cover the 9.2vh bars except at their 44px minimum.
@@ -33,14 +32,12 @@ export function frameSplitHud(hud: HTMLElement) {
   }
 }
 
-// Extend the opaque title only. Both fades retain their original durations.
-export const titleHold = 3
-export function openingTitle(t: number, total: number) {
-  const flybyEnd = total - titleHold
-  const curtain = T.MathUtils.smoothstep(t, flybyEnd - 1.15, flybyEnd - 0.55)
-  const fade = 1 - T.MathUtils.smoothstep(t, 0, 0.55) + curtain
-  const alpha = T.MathUtils.smoothstep(t, flybyEnd - 1, flybyEnd - 0.55) *
-    (1 - T.MathUtils.smoothstep(t, total - 0.35, total - 0.04))
+export function openingTitle(t: number, total: number, hold: number) {
+  const flybyEnd = total - hold
+  const curtain = T.MathUtils.smoothstep(t, flybyEnd - .36, flybyEnd)
+  const fade = 1 - T.MathUtils.smoothstep(t, 0, total < 6 ? .18 : .38) + curtain
+  const alpha = T.MathUtils.smoothstep(t, flybyEnd - .23, flybyEnd) *
+    (1 - T.MathUtils.smoothstep(t, total - .3, total - .04))
   return { covered: curtain === 1, fade, alpha }
 }
 

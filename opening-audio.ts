@@ -1,6 +1,26 @@
 import { MathUtils } from 'three'
 import { aerialDur, burnoutDur, passTime } from './opening-launch.ts'
 
+import { audioOutput } from './audio-bus.ts'
+
+// A short bass pulse on the same 120 BPM clock as the film cuts. No looping
+// source, timers or independent music clock to drift when playback pauses.
+export function openingPulse(ctx: AudioContext, beat: number) {
+  const now = ctx.currentTime
+  const bass = ctx.createOscillator()
+  const level = ctx.createGain()
+  const note = [55, 110, 55, 82.41, 55, 110, 65.41, 98][beat % 8]
+  bass.type = 'triangle'
+  bass.frequency.setValueAtTime(note * (beat % 2 ? 1.5 : 2.5), now)
+  bass.frequency.exponentialRampToValueAtTime(note, now + .055)
+  level.gain.setValueAtTime(0, now)
+  level.gain.linearRampToValueAtTime(beat % 2 ? .035 : .095, now + .008)
+  level.gain.exponentialRampToValueAtTime(.0001, now + .32)
+  bass.connect(level).connect(audioOutput(ctx))
+  bass.start(now)
+  bass.stop(now + .33)
+}
+
 const ease = MathUtils.smoothstep
 // [throttle opening, peak, return to idle, strength], in fractions of a shot.
 const rhythms = [
@@ -30,11 +50,11 @@ export function packSound(seconds: number, count: number) {
   const bite = ease(seconds, -.08, .21)
   const load = ease(seconds, .21, 1.65)
   const last = passTime(count - 1)
-  const away = ease(seconds, last - .04, last + .9)
+  const away = ease(seconds, last - .04, last + .68)
   const hold = burn * (1 - ease(seconds, -.55, 0))
   const flutter = hold * (.047 * Math.sin(seconds * 8) + .015 * Math.sin(seconds * 19))
   const shift = (at: number) => ease(seconds, at, at + .08) * (1 - ease(seconds, at + .08, at + .38))
-  const shifts = shift(1.64) + shift(2.64)
+  const shifts = shift(1.28) + shift(2.14)
   let pass = 0
   for (let i = 0; i < count; i++) {
     const offset = seconds - passTime(i)
