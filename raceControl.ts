@@ -64,6 +64,36 @@ export class RaceControl {
   private previous: Sample = [0, 0, 0, 0]
   private recording: Sample[] = []
   private replay: Sample[] = []
+  private firstPass: number[] = []
+
+  private setReplay(samples: Sample[]) {
+    this.replay = samples
+    this.firstPass = []
+    let high = -Infinity
+    for (let i = 0; i < samples.length; i++) {
+      if (samples[i][1] <= high) continue
+      high = samples[i][1]
+      this.firstPass.push(i)
+    }
+  }
+
+  // Seek by distance, then use the actual preceding sample. A spin or stop
+  // in the reference lap must not spread lost time over earlier corners.
+  private delta(lapTime: number) {
+    const distance = this.previous[1] - (this.lap - 1) * this.length
+    if (!this.valid || !this.firstPass.length || distance <= 0 ||
+        (this.phase !== 'race' && !this.qualifying)) return null
+    let lo = 0, hi = this.firstPass.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (this.replay[this.firstPass[mid]][1] < distance) lo = mid + 1
+      else hi = mid
+    }
+    const i = this.firstPass[lo]
+    if (!i) return null
+    const [t, d] = this.replay[i - 1], [end, next] = this.replay[i]
+    return lapTime - (t + (end - t) * (distance - d) / (next - d))
+  }
   private sessionBest: number | null = null
   private best: number | null = null
   pits = new PitRun('', 1, 2, 0)
@@ -101,7 +131,7 @@ export class RaceControl {
     this.length = course.length
     if (this.key !== key) {
       this.key = key
-      this.replay = loadReplay(key, course.length)
+      this.setReplay(loadReplay(key, course.length))
     }
     this.sessionBest = null
     this.best = this.replay.at(-1)?.[0] ?? null
@@ -178,7 +208,7 @@ export class RaceControl {
       this.best = duration
       if (this.recording.length < sampleLimit) {
         this.record(end)
-        this.replay = this.recording
+        this.setReplay(this.recording)
         try {
           localStorage.setItem(this.key, JSON.stringify(this.replay))
         } catch {
@@ -207,6 +237,10 @@ export class RaceControl {
     return false
   }
 
+  get drsOpen() {
+    return this.phase === 'race' && this.field.overtaking.player.drs === 'open'
+  }
+
   snapshot() {
     const lapTime = this.previous[0] - this.startTime
     let ghost = null
@@ -227,6 +261,7 @@ export class RaceControl {
       drs: this.phase === 'race' ? this.field.overtaking.player.drs : 'off',
       lap: this.lap,
       lapTime,
+      delta: this.delta(lapTime),
       valid: this.valid,
       bestLap: this.best,
       sessionBest: this.sessionBest,

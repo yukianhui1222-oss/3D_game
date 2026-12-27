@@ -14,6 +14,7 @@ type Controls = {
   turn: number
   throttle: boolean
   brake: boolean
+  brakeAmount?: number
   assistPressure?: number
   handbrake: boolean
   nitro: boolean
@@ -161,7 +162,7 @@ export class Handling {
       accel = -0.0011 * along * Math.abs(along)
       if (!boost) accel -= along * (0.42 - 0.385 * ramp(speed / 45))
     }
-    if (brake && assistPressure > 0) accel *= assistPressure
+    if (brake) accel *= assistPressure || clamp(controls.brakeAmount ?? 1, 0, 1)
     // Resolve gravity along the vehicle heading, including reversing and sliding.
     const grade = road?.grade ? road.grade * Math.cos(road.angle - angle) : 0
     const gravity = (9.81 * grade) / Math.hypot(1, grade)

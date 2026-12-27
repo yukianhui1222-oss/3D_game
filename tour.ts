@@ -1,5 +1,6 @@
 import {
   chapters,
+  dailyPrize, featuredEvent, utcDay,
   thresholds,
   events,
   goals,
@@ -123,10 +124,25 @@ export function tour(p: Career, hooks: Hooks) {
   function status() {
     const rPts = readRankedNum('f1Points')
     const tier = rankedTiers[loadRankedTier()]
-    $('wallet').innerHTML =
+    const wallet = $('wallet')
+    const compact = innerWidth <= 960
+    wallet.hidden = compact
+    wallet.innerHTML =
       `<span class="rankedPill" style="border-color:${tier.color};color:${tier.color}">${tier.badge} · ${rPts} PTS</span> <span>★ ${stars(p)}/60</span> ${cr(p.credits)}`
-    $('tourStatus').textContent = persistent ? message : 'Session only · Browser storage unavailable'
+    const summary = tier.badge + ' · ' + rPts + ' PTS   ★ ' + stars(p) + '/60   ' + cr(p.credits)
+    $('tourStatus').textContent = persistent ? message || (compact ? summary : '') : 'Session only · Browser storage unavailable'
   }
+  const tabs = [...panel.querySelectorAll<HTMLElement>('[data-tab]')]
+  function fitTabs() {
+    if (!panel.open) return
+    for (const [i, el] of tabs.entries()) {
+      const short = ['Tour', 'Cars', 'Rank', 'WDC'][i]
+      if (el.textContent !== short) el.dataset.full = el.textContent ?? ''
+      el.textContent = innerWidth < 480 ? short : el.dataset.full ?? short
+    }
+    status()
+  }
+  addEventListener('resize', fitTabs)
   function open(page = 0, id = p.driver, round = -1) {
     tab = page
     message = ''
@@ -150,10 +166,10 @@ export function tour(p: Career, hooks: Hooks) {
   panel.onclose = () => {
     srCollapsed = false
     syncSrToggle()
-    if (!launching) hooks.exit()
+    if (!launching && !panel.open) hooks.exit()
   }
   function render(keep = false) {
-    const scroll = keep ? panel.scrollTop : 0
+    const scroll = keep ? body.scrollTop : 0
     const prev =
       keep && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.do : ''
     panel.classList.toggle('workshop', tab === 1)
@@ -165,13 +181,80 @@ export function tour(p: Career, hooks: Hooks) {
       .forEach((el, i) => el.setAttribute('aria-pressed', String(i === tab)))
     if (tab === 0) map()
     if (tab === 1) shop()
-    if (tab === 2) driver()
+    if (tab === 2) {
+      ladder()
+      driver()
+    }
     if (tab === 3) championship()
-    status()
-    panel.scrollTop = scroll
+    fitTabs()
+    body.scrollTop = scroll
     if (prev) body.querySelector<HTMLElement>('[data-do="' + prev + '"]')?.focus({ preventScroll: true })
   }
   function map() {
+    const day = utcDay()
+    const chapter = Math.floor(focus / 4),
+      e = events[focus],
+      rec = p.results[focus],
+      why = lock(p, focus)
+    const circuit = circuits.find((c) => c.id === e[2])!,
+      selected = getCar(p.driver)
+    const best =
+      e[1] === 'drift'
+        ? rec.best + ' pts'
+        : e[1] === 'escape'
+          ? rec.best + ' km/h'
+          : hooks.time(rec.best / 100)
+    const entry = hooks.available(selected.id)
+    const daily = p.dailyClaim < day ? featuredEvent(chapter, day) : -1
+    body.innerHTML = `
+      <div class="headliner"><div><small>NEON RUSH &nbsp; / &nbsp; CAREER TOUR</small><h3>${chapters[chapter]}</h3></div>
+      <div class="chapterScore">${clears(p, chapter)} / 4 cleared${progress(clears(p, chapter), 4)}</div></div>
+      <div class="chapters">${chapters
+        .map(
+          (name, i) => `<button data-do="chapter:${i}" aria-pressed="${i === chapter}">
+        <b>${num(i)}</b> <span>${name}</span> <small>${lock(p, i * 4) ? thresholds[i] + ' ★' : clears(p, i) + '/4'}</small></button>`,
+        )
+        .join('')}</div>
+      <div class="eventGrid"><div class="eventList">${events
+        .map((item, i) =>
+          Math.floor(i / 4) !== chapter
+            ? ''
+            : `
+        <button data-do="event:${i}" aria-pressed="${i === focus}">
+          <b>${num(i)}</b><span>${item[0]}<small>${formats[item[1]]} · ${skies[item[3]][0]}${i === daily ? ' · DAILY' : ''}</small></span>
+          <strong>${lock(p, i) ? 'LOCK' : tag(count(p.results[i].mask))}</strong>
+        </button>`,
+        )
+        .join('')}
+        <button class="tourCar" data-do="garage"><span><small>RACE CAR · ${tunes[hooks.tune()].name}</small>${selected.name}</span> Change ›</button>
+      </div>
+      <div class="brief">
+        <div class="venue"><div><small>${formats[e[1]]} &nbsp; / &nbsp; ${skies[e[3]][1]}</small>
+        <strong>${circuit.name}</strong><span>${rec.mask ? 'Best · ' + best : 'First clear · ' + cr(purse(focus))}</span></div>
+        <canvas width="360" height="300"></canvas></div>
+        <div class="tasks">${goals(e)
+          .map(
+            ([goal], i) =>
+              `<div class="${rec.mask & (1 << i) ? 'won' : ''}"><b>${rec.mask & (1 << i) ? '★' : '☆'}</b> ${goal} <small>${i ? 'BONUS' : 'GOAL'}</small></div>`,
+          )
+          .join('')}</div>
+        <div class="hint">${why || (daily === focus ? 'Daily · Earn 2 stars in one run for +' + cr(dailyPrize) + ' · Once per day (UTC)' : e[1] === 'drift' ? 'Turn with Drift or both pedals. Straighten for 1.35s to bank points.' : e[9])}</div>
+        <button class="go" data-do="launch" ${why || !entry ? 'disabled' : ''}>${why ? 'Locked' : !entry ? 'Choose another car' : (rec.mask ? 'Replay' : 'Race') + ' &nbsp; / &nbsp; ' + cr(rec.mask ? purse(focus) / 2 : purse(focus)) + ' &nbsp; →'}</button>
+      </div></div>`
+    const canvas = body.querySelector('canvas')!
+    if (e[1] === 'relay' || e[1] === 'traps' || e[1] === 'drift') {
+      canvas.width = 672
+      canvas.height = 624
+      drawAtlas(
+        canvas,
+        { x: 0, z: 0 },
+        0,
+        route.map(() => 0),
+        e[1] === 'relay' ? 0 : undefined,
+      )
+    } else hooks.outline(circuit, canvas)
+  }
+  function ladder() {
     const tierIdx = loadRankedTier()
     const tier = rankedTiers[tierIdx]
     const nextTier = rankedTiers[Math.min(rankedTiers.length - 1, tierIdx + 1)]
@@ -318,16 +401,14 @@ export function tour(p: Career, hooks: Hooks) {
     const cleared = p.results.filter((r) => r.mask).length
     const elite = p.results.filter((r) => r.mask === 7).length
     const rPts = readRankedNum('f1Points')
-    const rMatches = readRankedNum('rankedMatches')
-    const rWins = readRankedNum('rankedWins')
-    const rBest = readRankedNum('rankedBest')
+    const fleetInGame = fleet.filter(c => hooks.available(c.id))
     const badges = [
       ['First flag', 'Clear a season round', cleared, 1],
       ['Podium club', 'Finish in the top three', p.podiums, 3],
       ['Velocity', 'Reach 330 km/h', p.peak, 330],
       ['Sideways', 'Bank 10,000 drift points', p.drift, 10000],
       ['Long haul', 'Drive 100 km', Math.floor(p.km / 1000), 100],
-      ['Collector', 'Own the full fleet', p.owned.length, fleet.length],
+      ['Collector', 'Own the full fleet', fleetInGame.filter(c => p.owned.includes(c.id)).length, fleetInGame.length],
       [
         'Chief engineer',
         'Max out a car setup',
@@ -337,15 +418,9 @@ export function tour(p: Career, hooks: Hooks) {
       ['Champion', 'Win the season finale', Number(!!p.results.at(-1)?.mask), 1],
       ['Perfect season', 'Three stars in every round', elite, events.length],
     ] as const
-    body.innerHTML = `<div class="headliner"><div><small>RANKED &nbsp; / &nbsp; 22-CAR GRID</small>
+    body.innerHTML += `<div class="headliner"><div><small>CAREER &nbsp; / &nbsp; ACHIEVEMENTS</small>
       <h3>${rPts >= 250 ? 'World Champion' : rPts >= 120 ? 'Contender' : rPts >= 50 ? 'Points Scorer' : stars(p) >= 30 ? 'Elite' : stars(p) >= 12 ? 'Pro' : 'Rookie'}</h3></div>
       <div>${cleared} / 20 rounds · ${p.wins} season wins<br>${cr(p.earned)} earned</div></div>
-      <div class="rankedSummary">
-        <div><small>RANKED PTS</small><strong>${rPts}</strong></div>
-        <div><small>MATCHES</small><strong>${rMatches}</strong></div>
-        <div><small>WINS</small><strong>${rWins}</strong></div>
-        <div><small>BEST FINISH</small><strong>${rBest > 0 ? 'P' + rBest : '—'}</strong></div>
-      </div>
       <div class="badges">${badges
         .map(
           ([name, desc, n, total]) => `<div class="${n >= total ? 'won' : ''}">

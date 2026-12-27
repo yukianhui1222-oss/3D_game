@@ -19,6 +19,7 @@ import {
   stars,
   formats,
   paceFor,
+  utcDay,
   performanceKit,
   stockLook,
   type Round,
@@ -44,6 +45,9 @@ import { playMusic, soundtrack } from './music.ts'
 import MusicWorker from './music-worker.ts?worker&inline'
 import { racingLine } from './line.ts'
 import { carEffects } from './particles.ts'
+import { DriverPad } from './gamepad.ts'
+import { Graphics } from './quality.ts'
+import type { Action } from './bindings.ts'
 import { controls } from './controls.ts'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -134,7 +138,9 @@ const set = (key: string, value: number) => {
   }
 }
 const keys = controls()
-const key = keys.down
+const pad = new DriverPad()
+const graphics = new Graphics(get('graphics'))
+const key = (action: Action) => keys.down(action) || pad.down(action)
 let mode = 0,
   paint = clamp(get('paint') | 0, 0, paints.length - 1),
   tune = clamp(get('tune') | 0, 0, 2)
@@ -519,10 +525,11 @@ async function init() {
   let selected = cars[saved] ? saved : fleet.findIndex((spec) => spec.id === 6)
   let hero = cars[selected]!
   const profile = loadCareer()
-  if (!cars[fleet.findIndex((s) => s.id === profile.driver)]) {
-    profile.driver = 6
-    if (!profile.owned.includes(6)) profile.owned.push(6)
+  function ensureRaceCar() {
+    if (!cars[fleet.findIndex(s => s.id === profile.driver)]) profile.driver = 6
+    if (!profile.owned.includes(profile.driver)) profile.owned.push(profile.driver)
   }
+  ensureRaceCar()
   const kit = () => profile.cars[fleet[selected].id]
   // Workshop parts are visible on creation. Only mount them when applying a saved kit.
   const dress = new WeakMap<T.Group, ReturnType<typeof styling>>()
@@ -624,12 +631,13 @@ async function init() {
     for (const e of hero.exhaust) e.visible = false
     hero.red.color.setHex(0xff1c56)
   }
-  function restoreArcade() {
+  function restoreArcade(immediate = false) {
     document.body.classList.remove('inWorkshop')
     event = undefined
     round = -1
     ;({ choice, mode, weather, selected } = arcade)
-    menu()
+    if (immediate) applyMenu()
+    else menu()
   }
   const hub = tour(profile, {
     available: (id) => !!cars[fleet.findIndex((c) => c.id === id)],
@@ -712,6 +720,8 @@ async function init() {
     },
   })
   function openHub(page: number, focus = -1) {
+    if (onlineRace || state !== 'menu') return
+    if (isMenuMatchActive) cancelMenuMatch()
     arcade = { choice, mode, weather, selected }
     hub.open(page, page ? fleet[selected].id : profile.driver, focus)
   }
@@ -855,6 +865,14 @@ async function init() {
       renderRoom(room, selfId)
     },
     onStart: async (payload) => {
+      // A delayed room start must never replace a solo event or an open career.
+      if (state !== 'menu' || ($('tour') as HTMLDialogElement).open) {
+        stopLocalMatch()
+        isMenuMatchActive = false
+        show('menuMatchBar', false)
+        net.leave()
+        return
+      }
       stopLocalMatch()
       show('menuMatchBar', false)
       isRankedMatch = isMenuMatchActive
@@ -1073,6 +1091,7 @@ async function init() {
         const mergedCareer = mergeCareer(profile, remoteCareer)
         if (mergedCareer !== profile) {
           Object.assign(profile, mergedCareer)
+          ensureRaceCar()
           hub.save()
         }
         if (remoteCareer.championship2026) {
@@ -1173,7 +1192,7 @@ async function init() {
   onAuthChange(renderAuthState)
   $('backTour').onclick = () => {
     const target = round
-    restoreArcade()
+    restoreArcade(true)
     openHub(0, target)
   }
   let orbit = 0,
@@ -2100,10 +2119,11 @@ async function init() {
     show('finishTime', false)
     last = performance.now()
   }
+  let tourDay = 0
   let championshipRound = false, tourRace = false
   const recordKey = () =>
     mode === 0 ? circuitKey(course.id, lapCount) : ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
-  let menuTransBusy = false
+  let menuTransBusy = false, menuSwapped = false
   const menuTransEl = $('menuTransition')
   function applyMenu() {
     clearRadio()
@@ -2219,8 +2239,12 @@ async function init() {
       applyMenu()
       return
     }
-    if (menuTransBusy) return
+    if (menuTransBusy) {
+      if (menuSwapped) applyMenu()
+      return
+    }
     menuTransBusy = true
+    menuSwapped = false
     const trackLabel = inCity() ? 'BAY CITY' : course.name.toUpperCase()
     const carLabel = fleet[selected].name.toUpperCase()
     text('mtMeta', `${trackLabel}  ·  ${carLabel}`)
@@ -2229,6 +2253,7 @@ async function init() {
     menuTransEl.classList.add('active')
     // Swap scene & UI cleanly while the diagonal broadcast curtain covers the screen.
     setTimeout(() => {
+      menuSwapped = true
       applyMenu()
     }, 580)
     setTimeout(() => {
@@ -2334,6 +2359,7 @@ async function init() {
     place(progress.distance)
   }
   function start(preview = false) {
+    if (event) tourDay = utcDay()
     leaveResults()
     pitView = 0
     pitAudio.reset()
@@ -2837,10 +2863,11 @@ async function init() {
         metres: miles,
         escaped: mode === 2 && elapsed >= 60 && caught < 5,
       })
-      const award = end && !raceControl.pits.dsq ? settle(profile, round, run) : undefined
+      const award = end && (mode !== 0 || !raceControl.pits.dsq) ? settle(profile, round, run, tourDay) : undefined
       const tasks = goals(event, run)
       if (award) {
         hub.save()
+        void persistProfile()
         const { completed, payout, pb, added, unlock, first, base, prize, bonus } = award
         const note = unlock
           ? 'Unlocked · ' + unlock
@@ -2848,6 +2875,7 @@ async function init() {
             ? 'Champion · 25,000 CR bonus'
             : (pb ? 'New best · ' : '') + (added ? added + ' new ★' : 'Repeat finish')
         const breakdown = ['Purse ' + cr(base)]
+        if (award.daily) breakdown.push('Daily ' + cr(award.daily))
         if (prize) breakdown.push('Podium ' + cr(prize))
         if (added) breakdown.push('Stars ' + cr(added * 750))
         if (bonus > added * 750) breakdown.push('Title ' + cr(bonus - added * 750))
@@ -2965,13 +2993,14 @@ async function init() {
     try { localStorage.setItem('nr.queueMode', 'match') } catch {}
     syncQueueModeUi()
   }
-  $('menuMatchCancel').onclick = () => {
+  function cancelMenuMatch() {
     stopLocalMatch()
     isMenuMatchActive = false
     show('menuMatchBar', false)
     net.cancelMatch()
     syncQueueModeUi()
   }
+  $('menuMatchCancel').onclick = cancelMenuMatch
   const beginMenuMatch = () => {
     if (isMenuMatchActive || onlineRace) return
     stopLocalMatch()
@@ -3055,7 +3084,16 @@ async function init() {
       return
     }
     if (state !== 'drive' && state !== 'paused') return
-    const action = keys.press(e, state === 'paused')
+    actionInput(keys.press(e, state === 'paused'))
+  })
+  function actionInput(action?: Action) {
+    if (action === 'graphics') {
+      const preset = graphics.cycle()
+      set('graphics', graphics.mode)
+      resize()
+      message(lang === 'zh' ? '画质 · ' + ['自动', '性能', '高画质'][graphics.mode] : 'GRAPHICS · ' + preset)
+      return
+    }
     if(action && state==='drive' && mode===0 && !raceControl.qualifying){
       const selectedTyre=requests[action]
       if(selectedTyre) return book(selectedTyre)
@@ -3087,12 +3125,27 @@ async function init() {
       set('hideLine', Number(!useLine))
       message(useLine ? 'RACING LINE ON' : 'RACING LINE OFF')
     }
-  })
+  }
+  function pollPad() {
+    if ((state !== 'drive' && state !== 'paused') || !document.hasFocus() || document.querySelector('dialog[open]')) {
+      pad.clear()
+      return
+    }
+    let pads: (Gamepad | null)[]
+    try {
+      pads = navigator.getGamepads?.() ?? []
+    } catch {
+      // Embedding sites can disallow controllers via Permissions Policy.
+      pads = []
+    }
+    if (pad.sample(pads, action => {
+      if (state === 'drive' || action === 'pause') actionInput(action)
+    }) && !onlineRace) pause()
+  }
   addEventListener('blur', pause)
   addEventListener('focus', () => {
     last = performance.now()
-    frameTime = 0.016
-    frames = 0
+    graphics.reset()
     if (sound && audio && audio.state === 'suspended' && !document.hidden) {
       void audio.resume().catch(() => {})
     }
@@ -3107,8 +3160,7 @@ async function init() {
       hiddenAt = 0
       // Loading can continue in the background. Never skip the cars the viewer missed.
       if (state === 'opening' && introStage === 'lights') lightsTime += awaySec
-      frameTime = 0.016
-      frames = 0
+      graphics.reset()
     }
     last = performance.now()
   })
@@ -3585,9 +3637,13 @@ async function init() {
     })
     world.pitSignal(pit,pitField.filter(v=>v.held).map(v=>v.team))
     if (servicing) body.setLinvel({ x: 0, y: 0, z: 0 }, true)
-    const manualBrake = !red && !servicing && key('brake')
     const manualThrottle = !red && !servicing && key('throttle')
-    const input = servicing || red ? 0 : Number(key('right')) - Number(key('left'))
+    // Touch devices use both pedals while turning in timed drift events.
+    const driftPedals = event?.[1] === 'drift' && manualThrottle && key('brake') &&
+      (key('left') || key('right') || !!pad.steer)
+    const manualBrake = !red && !servicing && key('brake') && !driftPedals
+    const input = servicing || red ? 0 : keys.down('right') || keys.down('left')
+      ? Number(keys.down('right')) - Number(keys.down('left')) : pad.steer
     const previousAngle = angle
     const velocity = body.linvel()
     const curSpeed = Math.hypot(velocity.x, velocity.z)
@@ -3641,7 +3697,9 @@ async function init() {
         turn: input,
         throttle,
         brake,
-        handbrake: !assisted && !isFormulaId(fleet[selected].id) && key('drift'),
+        brakeAmount: keys.down('brake') ? 1 : pad.brake,
+        handbrake: !assisted && (inCity() || !isFormulaId(fleet[selected].id)) &&
+          (key('drift') || driftPedals),
         nitro: boosted,
         assistPressure: brakeAssist.pressure,
       },
@@ -3650,7 +3708,7 @@ async function init() {
       water,
       tyreGrip,
       (caution?0:speedGain) + (mode === 0 && !assisted ? pit.paceBonus(water) : 0),
-      waterSlip, pit.power * brakeAssist.throttleScale,
+      waterSlip, pit.power * brakeAssist.throttleScale * (throttle && !keys.down('throttle') && !boosted ? pad.throttle : 1),
     )
     if (mode === 0 && road) guidePit(pit,s,road.offset,road.angle,curSpeed,motion,input,
       fixed,autoLimit,manualLimit,neighbors)
@@ -3962,6 +4020,9 @@ async function init() {
     miles += speed * fixed
     const f1Car = isFormulaId(fleet[selected].id)
     const onKerb = !!n && Math.abs(n.offset) > 8.6
+    if (impact || (onKerb && n && Math.abs(n.offset) < 10.6 && speed > 18 && !pit.active)) {
+      pad.pulse(impact, performance.now())
+    }
     const skidActive =
       f1Car &&
       speed > 56 &&
@@ -4084,7 +4145,7 @@ async function init() {
   function drawLensRain(rain: number, kmh: number) {
     const w = lensCanvas.width,
       h = lensCanvas.height
-    const drsFast = state === 'drive' && isFormulaId(fleet[selected].id) && (kmh > 265 || raceControl.snapshot().drs === 'open')
+    const drsFast = state === 'drive' && isFormulaId(fleet[selected].id) && (kmh > 265 || raceControl.drsOpen)
     if ((rain < 0.06 && !drsFast) || state !== 'drive') {
       lensCtx.clearRect(0, 0, w, h)
       return
@@ -4092,7 +4153,7 @@ async function init() {
     lensCtx.clearRect(0, 0, w, h)
     // High-speed radial DRS / slipstream wind streaks along screen edges
     if (drsFast) {
-      const drsOpen = raceControl.snapshot().drs === 'open'
+      const drsOpen = raceControl.drsOpen
       const intensity = Math.min(1, (kmh - 260) / 110 + (drsOpen ? 0.35 : 0))
       const lineCount = Math.round(12 + intensity * 16)
       const cx = w * 0.5
@@ -4561,7 +4622,13 @@ async function init() {
             ? 'GO!'
             : '',
     )
-    text('bonus', elapsed < feedbackUntil ? feedback : warning)
+    const delta = mode === 0 && clock > 1 && snap.delta !== null && !raceControl.pits.active
+      ? (lang === 'zh' ? '个人最佳 ' : 'PB ') + 'Δ ' + (snap.delta > 0 ? '+' : '') + snap.delta.toFixed(2) + 's'
+      : ''
+    const driftScore = inCity() && chain.points > 0
+      ? 'DRIFT ' + Math.round(chain.points) + ' ×' + chain.multiplier
+      : ''
+    text('bonus', elapsed < feedbackUntil ? feedback : driftScore || warning || delta)
     $('flash').style.opacity = String(Math.max(0, (impactUntil - elapsed) / 0.28))
     show('combo', !isFormulaId(fleet[selected].id) && chain.points > 0)
     if (chain.points > 0) {
@@ -4596,21 +4663,7 @@ async function init() {
     minimap()
   }
   const aim = new T.Vector3()
-  let scale = 1,
-    frameTime = 0.016,
-    frames = 0
-  function adapt(dt: number) {
-    // Ignore Alt+Tab / background wake spikes so dynamic resolution never thrashes or reallocates the WebGL buffer.
-    if (dt > 0.1) return
-    frameTime = 0.92 * frameTime + 0.08 * dt
-    if (++frames < 30) return
-    frames = 0
-    const next = clamp(scale + (frameTime > 0.04 ? -0.05 : frameTime < 0.022 ? 0.05 : 0), 0.85, 1)
-    if (next !== scale) {
-      scale = next
-      resize()
-    }
-  }
+  let mirrorTime = -Infinity
   let lastResizeW = 0,
     lastResizeH = 0,
     lastResizeDpr = 0
@@ -4634,10 +4687,11 @@ async function init() {
     fitResults.observe($('overlay').querySelector('section')!)
     fitResults.observe(document.querySelector('header')!)
   }
-  function resize() {
-    const w = innerWidth,
-      h = innerHeight,
-      dpr = scale * Math.min(devicePixelRatio || 1, 2)
+  function resize() { resizeBuffer(true) }
+  function resizeBuffer(repaint: boolean) {
+    const w = Math.max(1, innerWidth),
+      h = Math.max(1, innerHeight),
+      dpr = graphics.ratio(w, h, devicePixelRatio)
     // Continuous proportional UI scale across mobile, compact laptops, 1080p, 1440p, ultrawide, 4K & TVs
     const uiScale = clamp(Math.min(w / 1520, h / 860), 0.56, 2.65)
     document.documentElement.style.setProperty('--ui-scale', uiScale.toFixed(3))
@@ -4648,10 +4702,9 @@ async function init() {
       lastResizeW = w
       lastResizeH = h
       lastResizeDpr = dpr
-      renderer.setPixelRatio(dpr)
-      renderer.setSize(w, h, false)
+      renderer.setDrawingBufferSize(w, h, dpr)
       // Repaint synchronously so resizing or zooming never flashes a cleared black frame
-      renderer.render(scene, camera)
+      if (repaint) renderer.render(scene, camera)
     }
   }
   addEventListener('resize', resize)
@@ -4924,7 +4977,7 @@ async function init() {
       camera.lookAt(aim)
       // Speed drives the view, so releasing boost does not zoom in at full pace.
       const baseFov = isF1 ? 66 : 61
-      const drsOpen = isF1 && raceControl.snapshot().drs === 'open'
+      const drsOpen = isF1 && raceControl.drsOpen
       const targetFov =
         baseFov +
         Math.min(speed * (isF1 ? 0.22 : 0.18), isF1 ? 24 : 18) +
@@ -4960,6 +5013,7 @@ async function init() {
     const showMirror = state === 'drive' && !document.hidden && (view===2 || pitView<.08)
     show('rearMirror', showMirror)
     if (!showMirror) {
+      mirrorTime = -Infinity
       renderer.render(scene, camera)
       return
     }
@@ -4981,16 +5035,24 @@ async function init() {
     mirrorCam.position.set(hp.x - Math.sin(angle) * 0.9, hp.y + 1.55, hp.z + Math.cos(angle) * 0.9)
     mirrorCam.lookAt(hp.x - Math.sin(angle) * 40, hp.y + 1.0, hp.z + Math.cos(angle) * 40)
 
-    const prevVis = hero.group.visible
-    hero.group.visible = false
-    const skyPrev = world.sky.position.clone()
-    world.sky.position.copy(mirrorCam.position)
-    renderer.setRenderTarget(mirrorRt)
-    renderer.clear()
-    renderer.render(scene, mirrorCam)
-    renderer.setRenderTarget(null)
-    world.sky.position.copy(skyPrev)
-    hero.group.visible = prevVis
+    const now = performance.now()
+    if (now - mirrorTime >= graphics.mirrorInterval - 1) {
+      mirrorTime = now
+      const prevVis = hero.group.visible
+      const skyPrev = world.sky.position.clone()
+      const target = renderer.getRenderTarget()
+      try {
+        hero.group.visible = false
+        world.sky.position.copy(mirrorCam.position)
+        renderer.setRenderTarget(mirrorRt)
+        renderer.clear()
+        renderer.render(scene, mirrorCam)
+      } finally {
+        renderer.setRenderTarget(target)
+        world.sky.position.copy(skyPrev)
+        hero.group.visible = prevVis
+      }
+    }
 
     renderer.setViewport(0, 0, cw, ch)
     renderer.setScissorTest(false)
@@ -5397,11 +5459,12 @@ async function init() {
     const elapsed = Math.max(0, (now - last) / 1000)
     let dt = Math.min(elapsed, .05)
     last = now
-    if (state !== 'paused' && state !== 'over' && !document.hidden) adapt(dt)
     if (document.hidden) {
       requestAnimationFrame(loop)
       return
     }
+    pollPad()
+    if ((state === 'drive' || state === 'menu') && graphics.sample(elapsed)) resizeBuffer(false)
     if (sound) {
       const customMenuPlaying = menuBgmState === 'menu' && menuBgmAvailable && !menuBgm.paused
       music?.(
@@ -5492,7 +5555,8 @@ async function init() {
       }
     }
     if (state === 'drive') {
-      accumulator += dt
+      // Recover ordinary 10–20 fps frames without simulating a long tab suspension.
+      accumulator += dt ? Math.min(elapsed, .1) : 0
       while (accumulator >= fixed && state === 'drive') {
         step()
         accumulator -= fixed

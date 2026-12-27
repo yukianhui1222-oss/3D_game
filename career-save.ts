@@ -1,5 +1,5 @@
 import { events, newCareer, prices, restore, stars, upgradeCost, type Career } from './career.ts'
-import { fleet } from './garage.ts'
+import { fleet, isFormulaId } from './garage.ts'
 
 const key = 'nr.career.v1'
 const backup = key + '.previous'
@@ -44,7 +44,7 @@ export function mergeCareer(local: Career, remote: unknown): Career {
   const base = lead > 0 ? cloud : local
   const other = lead > 0 ? local : cloud
   const merged = restore(JSON.stringify(base))
-  for (const k of ['earned','wins','podiums','km','peak','drift','runs'] as const)
+  for (const k of ['dailyClaim','earned','wins','podiums','km','peak','drift','runs'] as const)
     merged[k] = Math.max(merged[k], other[k])
   events.forEach((event, i) => {
     const dest = merged.results[i], src = other.results[i]
@@ -59,7 +59,8 @@ export function mergeCareer(local: Career, remote: unknown): Career {
     const src = other.cars[id], dest = merged.cars[id]
     if (!merged.owned.includes(id)) {
       merged.owned.push(id)
-      merged.credits -= prices[id]
+      // Formula cars are selected for free in the showroom.
+      if (!isFormulaId(id)) merged.credits -= prices[id]
       dest.look = { ...src.look }
     }
     src.purchased.forEach((level, i) => {

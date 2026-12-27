@@ -5,6 +5,7 @@ export const labels = {
   right: 'Steer right',
   drift: 'Drift',
   nitro: 'Nitro',
+  graphics: 'Graphics preset',
   camera: 'Camera',
   reset: 'Reset vehicle',
   pause: 'Pause / Resume',
@@ -30,6 +31,7 @@ export const defaults: Bindings = {
   right: ['KeyD', 'ArrowRight'],
   drift: ['Space', ''],
   nitro: ['ShiftLeft', 'ShiftRight'],
+  graphics: ['KeyG', ''],
   camera: ['KeyC', ''],
   reset: ['KeyR', ''],
   pause: ['Escape', ''],
@@ -85,13 +87,15 @@ export function readBindings(json: string | null): Bindings {
     const data = JSON.parse(json || 'null')
     if (data?.pause?.[0] !== 'Escape') return structuredClone(defaults)
     // Fill only new actions, preserving legacy custom keys even if E/Q/L are taken.
-    const added = ['upshift', 'downshift', 'racingLine', 'limiter', 'transmission', 'boxSoft', 'boxMedium', 'boxHard', 'boxInter', 'boxWet', 'engineer'] as const
+    const added = ['upshift', 'downshift', 'racingLine', 'limiter', 'transmission', 'boxSoft', 'boxMedium', 'boxHard', 'boxInter', 'boxWet', 'engineer', 'graphics'] as const
     const taken = new Set(Object.values(data).flat())
     for (const action of added) {
       if (Object.hasOwn(data, action)) continue
       const free = [
         defaults[action][0],
-        ...Array.from('TFGHJKUYIOPMNBZXCVASDRW', (c) => 'Key' + c),
+        ...Array.from('TFGHJKUYIOPMNBZXCVASDRWELQ', (c) => 'Key' + c),
+        ...Array.from('0123456789', (c) => 'Digit' + c),
+        ...Object.keys(names).filter(code => code !== 'Escape'),
       ].find((k) => !taken.has(k))
       if (!free) return structuredClone(defaults)
       data[action] = [free, '']

@@ -299,6 +299,7 @@ export function newCareer() {
     credits: 7500,
     driver: 1,
     owned: [1],
+    dailyClaim: 0,
     earned: 0,
     wins: 0,
     podiums: 0,
@@ -323,7 +324,7 @@ export function restore(raw: string | null) {
   try {
     const data = JSON.parse(raw || 'null')
     if (!data || !Array.isArray(data.results) || !Array.isArray(data.owned)) return p
-    for (const key of ['earned', 'wins', 'podiums', 'km', 'peak', 'drift', 'runs', 'credits'] as const)
+    for (const key of ['dailyClaim', 'earned', 'wins', 'podiums', 'km', 'peak', 'drift', 'runs', 'credits'] as const)
       p[key] = safe(data[key], Number.MAX_SAFE_INTEGER, p[key])
     for (const { id } of fleet) {
       if (id !== 1 && data.owned.includes(id)) p.owned.push(id)
@@ -468,7 +469,15 @@ export function goals(e: Round, r = runStats()): [string, boolean][] {
 export function score(e: Round, r: Run) {
   return e[1] === 'drift' ? r.drift : e[1] === 'escape' ? r.speed : Math.round(r.seconds * 100)
 }
-export function settle(p: Career, i: number, r: Run) {
+export const utcDay = () => Math.floor(Date.now() / 86400000)
+export const dailyPrize = 2000
+export function featuredEvent(chapter: number, day: number) {
+  // Never send a player to a final that needs three earlier clears.
+  const size = chapter === chapters.length - 1 ? 3 : 4
+  return chapter * 4 + (day + chapter) % size
+}
+
+export function settle(p: Career, i: number, r: Run, day = 0) {
   const event = events[i]
   if (!event || lock(p, i)) return
   const tasks = goals(event, r)
@@ -487,7 +496,9 @@ export function settle(p: Career, i: number, r: Run) {
   const base = completed ? (first ? purse(i) : Math.round(purse(i) * 0.5)) : 0
   const prize = r.place === 1 ? 1200 : r.place > 0 && r.place <= 3 && completed ? 500 : 0
   const bonus = added * 750 + (first && i === events.length - 1 ? 25000 : 0)
-  const payout = base + prize + bonus
+  const daily = day > p.dailyClaim && i === featuredEvent(chapter, day) && count(mask) >= 2 ? dailyPrize : 0
+  if (daily) p.dailyClaim = day
+  const payout = base + prize + bonus + daily
   if (pb) result.best = mark
   result.mask |= mask
   if (completed) result.clears++
@@ -503,6 +514,7 @@ export function settle(p: Career, i: number, r: Run) {
     mask,
     added,
     payout,
+    daily,
     pb,
     completed,
     first,

@@ -55,6 +55,10 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Beta / Narrow displays** — existing tourStatus also carries the wallet on small screens so closeTour remains accessible. Gamepads with dual-rumble support use short collision and kerb pulses while driving.
+- **Beta / Daily** — Career.dailyClaim stores the last rewarded UTC day, merged by max. Each chapter highlights one event, any featured two-star finish pays 2,000 CR once per UTC day across all chapters. The result receipt includes award.daily.
+- **Codex / Beta** — shared hooks in main.ts and tour.ts. Season opens the existing event map, Ranked retains the ladder. Standard gamepad input runs during driving, Start toggles pause. G cycles Auto / Performance / Quality. RaceControl snapshot.delta is a nullable signed gap in seconds to the saved lap at the same distance (negative is faster). Reuse existing controls and HUD text slots. No new HTML, CSS or scene files required.
+
 - **Alpha gameplay** — No new UI fields. The local brake assist reads track curvature, tyre grip and water independently of AI pace. Manual braking overrides boost. The shared race loop passes the field's formula mode and local surface conditions to rival physics. Career/season loading validates each record before sync. `ChampionshipState.generation` increments on intentional season reset. Older saves start at zero. `tour` calls `onSeasonReset` to queue cloud sync. Manual public rooms wait for the host, quick matches keep automatic AI backfill.
 
 - **Race flow** — `snapshot().sessionBest` is the best valid lap in this session. `bestLap` remains the saved ghost benchmark. `gridPosition` is one-based, `gridSlot(i)` zero-based. Local GP total times use `nr.circuit.<track>.<laps>laps`. Legacy mixed-distance records remain in storage. An estimated finish gap is prefixed with `~`. Multiplayer start adds `countdownMs` with a 6000 ms fallback.

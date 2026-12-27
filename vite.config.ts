@@ -5,6 +5,8 @@ const isStandalone =
 
 export default defineConfig({
   build: {
+    // standalone.mjs stages the active public assets for both production builds.
+    copyPublicDir: false,
     chunkSizeWarningLimit: 900,
     rollupOptions: isStandalone
       ? {}
