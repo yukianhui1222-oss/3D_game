@@ -270,15 +270,16 @@ test('ghost wraps angles, handles corrupt / unavailable storage and isolates veh
 
 test('pit request survives the timing line and only a stationary visit changes grip', () => {
   const race = new RaceControl()
-  race.begin(track,'pit',1,true,true,7)
+  race.begin(track,'pit',0,true,true,7)
   const run = race.pits
   assert.ok(race.requestPit('soft'))
   race.cancelPit()
   assert.equal(race.snapshot().pitState,'none')
   race.requestPit('wet')
-  const step = (s,side,v=10) => run.step(dt,track.length+s,side,v)
+  const step = (s,side,v=10) => run.step(dt,track.length+s,side,v,{}, {wet:1})
   const l=run.layout
   step(-l.entry,5,0)
+  assert.equal(run.weatherChange,'wet')
   assert.equal(run.compound,'standard')
   step(-l.splitIn-1,17)
   step(-l.splitIn+1,17)

@@ -35,7 +35,7 @@ function broadcast(room, msg, exceptId = '') {
 
 function syncPit(room,player,correct=false) {
   const a = player.race
-  const data = { type:'pitSync', id:player.id, traffic:a.traffic, pit:a.run }
+  const data = { type:'pitSync', id:player.id, traffic:a.traffic, pit:a.run, front:room.grid.front }
   if (correct) send(player.ws,{ ...data, correction:a.frame })
   else send(player.ws,data)
   broadcast(room,data,player.id)
@@ -95,7 +95,7 @@ function launchRoom(room, quick = true) {
   room.tick = 0
   for (const p of room.players) {
     p.finish = 0
-    p.race = new PitAuthority(course,room.laps,p.carId,p.slot,room.green)
+    p.race = new PitAuthority(course,room.laps,p.carId,p.slot,room.green,room.grid.wet)
   }
   room.started = true
   room.matchCountdown = null

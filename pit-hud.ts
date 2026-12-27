@@ -36,7 +36,13 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
     const fill=byId('tyreFill')
     if(fill.style.width!==life+'%') fill.style.width=life+'%'
     let plan=''
-    if(!run.active && !run.special && !run.requested && run.laps>1){
+    const change = run.weatherChange
+    if (!run.active && !run.special && change && run.requested !== change) {
+      const staying = !run.canBoxThisLap || run.declinedLap === run.highLap
+      plan = change === 'wet'
+        ? staying ? say('WATER · BRAKE EARLY','积水 · 提早制动') : say('WATER · FIT WETS','赛道积水 · 建议雨胎')
+        : staying ? say('DRY · SAVE TYRES','路面转干 · 注意保胎') : say('DRY · FIT SOFTS','路面转干 · 建议软胎')
+    } else if(!run.active && !run.special && !run.requested && run.laps>1){
       if(run.canBoxThisLap && run.declinedLap===run.highLap) plan=say('STAY OUT · MANUAL PIT','已取消 · 可手动进站')
       else if (run.canBoxThisLap && life<=tyreWarning) plan=say('BOX THIS LAP','本圈换胎')
       else if (life<=tyreWarning) plan=say('LOW GRIP','抓地力下降')
@@ -44,6 +50,12 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
       else if (run.changes) plan=say('STOPS · ','已换胎 ')+run.changes+(zh?' 次':'')
     }
     line('tyrePlan',plan)
+    const language = zh ? 'zh' : 'en'
+    if (health.dataset.tips !== language) {
+      health.dataset.tips = language
+      byId('pitSoft').title=say('Faster in the dry · 32% more wear · poor in rain','干地更快 · 干地磨损增加 32% · 积水易滑')
+      byId('pitWet').title=say('Better in standing water · fast wear in the dry','积水路面更稳 · 干地加速磨损')
+    }
   }
   const can = race && !run.requested && run.canChoose && (run.highLap < run.laps || run.active)
   byId('pitSoft').hidden = byId('pitWet').hidden = !can

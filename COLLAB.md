@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Tyre strategy** — The existing tyre plan line shows surface advice, even if the current set has life left. No new controls. Standard is the dry starting set, soft and wet are service options. Wet starts use wet tyres. The game suggests wets at 50% water and slicks after drying to 22%. A manual cancellation stands for the lap. Dynamic rooms include the server road water, weather segment and air in the driver's pit sync. Keep the plan and calls tied to surface water, not visible rain.
+
 - **Williams and pit garages** — FW48 carries the No. 23 blue and silver livery in the GLB. The pit display uses the circuit samples and an illustrative systems graphic. The garage strip shares the release light. Red means occupied or held, amber means box requested, green is for actual release. Monaco uses the shallow layout.
 - **Engineer** — Browser speech remains the source for both languages, including live position, gap and tyre data. Prefer natural voices when installed. No new UI fields or external audio dependencies.
 

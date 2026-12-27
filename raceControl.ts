@@ -110,7 +110,7 @@ export class RaceControl {
     this.valid = true
     this.previous = [0, 0, 0, course.yaw(0)]
     this.recording = [this.previous]
-    this.pits = new PitRun(course.id, course.length, this.qualifying ? 1 : this.laps, team)
+    this.pits = new PitRun(course.id, course.length, this.qualifying ? 1 : this.laps, team, wet)
     this.field.reset(Math.floor(Math.random() * 4294967296))
   }
 
@@ -131,7 +131,7 @@ export class RaceControl {
     this.valid = false
     this.recording = []
   }
-  grip(wet: number) { return this.pits.grip(wet) }
+  grip(wet: number) { return this.phase === 'idle' ? 1 : this.pits.grip(wet) }
 
   private record(sample: Sample) {
     if (!this.valid || this.recording.length >= sampleLimit) return

@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group,Texture,Vector3 } from 'three'
 import R from '@dimforge/rapier3d-compat'
-import { circuits, Progress } from './race.ts'
+import { circuits, Progress, tunes } from './race.ts'
+import { Handling } from './handling.ts'
+import { Weather } from './weather.ts'
 import { createCrews } from './pit-crew.ts'
 import { servicePose, cornerPose, timing } from './pit-sequence.ts'
 import { createPitAudio, renderTool } from './pit-audio.ts'
@@ -30,6 +32,94 @@ const hold = (p,n=1,context={}) => {
 }
 const fresh = (laps=8,team=7)=>new PitRun('monza',5000,laps,team)
 
+test('wet starts match on the grid, in a sprint and on the server',()=>{
+  const c=circuits[1], race=new RaceControl()
+  race.setLaps(1)
+  race.begin(c,'rain',.91,true,true,1)
+  assert.equal(race.pits.compound,'wet')
+  assert.equal(new PitAuthority(c,3,6,0,0,.91).run.compound,'wet')
+  assert.ok(backfill(c,4,1,2,6).cars.every(car=>car.driver.run.compound==='wet'))
+  assert.equal(new PitRun(c.id,c.length,4,0,.25).compound,'standard')
+  race.pits.step(dt,c.length-650,0,65,{}, {wet:0})
+  assert.equal(race.pits.autoBox,false)
+})
+
+test('a storm lasts through a pit window and water remains after rain eases',()=>{
+  const sky=new Weather(()=>.58)
+  sky.reset(9,5000)
+  const client=new Weather(()=>.01)
+  client.reset(9,5000)
+  for(let i=0;i<185;i++){
+    client.sync(sky.segment,sky.air,sky.wet)
+    for(let t=0;t<60;t++){
+      sky.advance(dt)
+      client.advance(dt)
+    }
+    if(client.segment===sky.segment) assert.ok(Math.abs(client.wet-sky.wet)<1e-6)
+    if(i===100) assert.ok(sky.wet>.9)
+    if(i===156) assert.ok(sky.wet>.5 && sky.air.rain<.25)
+  }
+  assert.ok(sky.wet<.22)
+  const room=backfill(circuits[0],4,1,0,9)
+  room.tick(dt,dt,[])
+  assert.equal(room.front.wet,room.wet)
+})
+
+test('surface calls override the halfway window, respect a cancellation and allow a second stop',()=>{
+  const p=fresh()
+  const sample=(wet,d=4250)=>p.step(dt,d,0,70,{}, {wet})
+  sample(.49)
+  assert.ok(!p.autoBox)
+  sample(.51)
+  assert.ok(p.autoBox && p.life===100)
+  p.request(p.recommended)
+  sample(.47)
+  assert.equal(p.recommended,'wet')
+  p.request(null)
+  sample(.55)
+  assert.ok(!p.autoBox)
+  p.changes=1
+  p.compound='wet'
+  sample(.3,9250)
+  assert.equal(p.weatherChange,null)
+  sample(.18,9251)
+  assert.ok(p.autoBox)
+  assert.equal(p.recommended,'soft')
+  const driver=new PitDriver('monza',5000,8,0,1)
+  driver.run.changes=1
+  driver.run.compound='wet'
+  const car={d:10000-driver.run.layout.entry-150,side:0,pace:65,team:0,held:false}
+  driver.tick(car,car,[car],dt,.14,100)
+  assert.equal(driver.run.requested,'soft')
+})
+
+test('fresh slicks gain dry pace but slide and brake much worse in standing water',()=>{
+  const cfg={...tunes[0],formula:true,boost:1.23}
+  function drive(compound,wet,speed,turn,brake,ticks){
+    const driver=new Handling(),p=fresh()
+    p.compound=compound
+    let v={angle:0,x:0,z:-speed},metres=0,slip=0
+    for(let i=0;i<ticks;i++){
+      const waterSlip=p.aquaplaning(wet,Math.hypot(v.x,v.z))
+      v=driver.step(dt,cfg,v.angle,v,{turn,brake,throttle:!brake,handbrake:false,nitro:false},
+        {angle:0,offset:0},undefined,wet,p.grip(wet),p.paceBonus(wet),waterSlip)
+      metres+=Math.max(0,-v.z)*dt
+      slip=Math.max(slip,v.slip)
+      if(brake && v.z>=0) break
+    }
+    return {kph:-v.z*3.6,metres,slip}
+  }
+  const stop=tyre=>drive(tyre,1,200/3.6,0,true,600)
+  const straight=tyre=>drive(tyre,0,0,0,false,1200).kph
+  const bend=(tyre,speed)=>drive(tyre,1,speed,.65,false,45).slip
+  const dry=straight('standard'),soft=straight('soft'),wetStop=stop('wet'),softStop=stop('soft')
+  assert.ok(soft>dry+6 && straight('wet')<dry)
+  assert.ok(softStop.kph<=0 && wetStop.kph<=0 && softStop.metres>wetStop.metres*1.5)
+  assert.equal(softStop.slip,0)
+  assert.ok(bend('soft',65)>bend('wet',65)+.5)
+  assert.ok(bend('standard',65)>bend('standard',22)+.5)
+})
+
 test('wear follows pace and race distance without penalising a reset or stationary hold',()=>{
   const lap=(laps,speed,load={},compound='standard')=>{
     const p=fresh(laps)
@@ -40,6 +130,7 @@ test('wear follows pace and race distance without penalising a reset or stationa
   const slow=lap(2,25), fast=lap(2,80), pushed=lap(2,80,{steer:.5,brake:true})
   assert.ok(slow.wear<fast.wear && fast.wear<pushed.wear)
   assert.ok(fast.grip(0)>pushed.grip(0))
+  assert.ok(Math.abs(lap(4,70,{},'soft').wear/lap(4,70).wear-1.32)<1e-6)
   assert.ok(lap(10,80).wear<lap(4,80).wear)
   assert.ok(lap(2,80,{wet:1},'wet').wear<lap(2,80,{wet:0},'wet').wear)
   const before=fast.wear

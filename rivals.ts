@@ -68,6 +68,7 @@ export class RivalField {
     accelerating = false,
     totalLaps = 2,
     pitControlled: boolean[] = [],
+    tyrePace: number[] = [],
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
@@ -78,6 +79,7 @@ export class RivalField {
       const style = drivers[i],
         plan = this.plans[i]
       const goal = targetPace(course, car.d, i, wet, scale)
+      goal.pace *= tyrePace[i] ?? 1
       const bend = Math.sin(course.yaw(car.d + 36) - course.yaw(car.d))
       goal.pace += this.overtaking.evaluate(
         course,

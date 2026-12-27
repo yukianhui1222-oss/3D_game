@@ -1,3 +1,4 @@
+import type { Air } from './weather.ts'
 import type { PitRun, Traffic, Tyre } from './pit.ts'
 export interface RoomPlayer {
   id: string
@@ -74,7 +75,7 @@ export interface StartPayload {
 }
 
 export interface NetHooks {
-  onPit: (run:PitRun, correction?:CarSnapshot) => void
+  onPit: (run:PitRun, correction?:CarSnapshot, front?:{segment:number; air:Air; wet:number}) => void
   onExpired: () => void
   onReclassified: (place:number)=>void
   onStatus: (connected: boolean) => void
@@ -165,7 +166,7 @@ export function createNet(hooks: NetHooks) {
         gridAt = performance.now()
       }
       if (msg.type === 'pitSync') {
-        if (msg.id === selfId) hooks.onPit(msg.pit,msg.correction)
+        if (msg.id === selfId) hooks.onPit(msg.pit,msg.correction,msg.front)
         else traffic.set(msg.id,{...msg.traffic,...msg.pit})
       } else if (msg.type === 'finish') {
         traffic.delete(msg.id)

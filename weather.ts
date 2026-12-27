@@ -11,7 +11,7 @@ export const skies = [
   ['Fog', 'Dense fog', 'Short visibility · dry'],
   ['Dynamic', 'Dynamic', 'Changing skies · wet & dry'],
 ] as const
-type Air = { day: number; night: number; rain: number; mist: number; storm: number }
+export type Air = { day: number; night: number; rain: number; mist: number; storm: number }
 const presets: Air[] = [
   [0, 0, 0, 0, 0],
   [0, 1, 0.58, 0.18, 0],
@@ -32,6 +32,8 @@ export class Weather {
   air = { ...presets[0] }
   wet = 0
   flash = 0
+  private raceLength = 0
+  private remote = false
   private next = 0
   private lightning = 0
   private thunder = 0
@@ -39,7 +41,9 @@ export class Weather {
   constructor(random = Math.random) {
     this.random = random
   }
-  reset(mode: number) {
+  reset(mode: number, raceLength = 0) {
+    this.raceLength = raceLength
+    this.remote = false
     this.mode = mode
     this.segment = mode === 9 ? 2 : mode
     Object.assign(this.air, presets[this.segment])
@@ -48,15 +52,27 @@ export class Weather {
     this.next = 8 + this.random() * 6
     this.lightning = 3 + this.random() * 4
   }
+  // A multiplayer room supplies the front and the surface. Between snapshots
+  // keep interpolating the same target rather than rolling local weather.
+  sync(segment: number, air: Air, wet: number) {
+    if (this.mode !== 9 || !presets[segment]) return
+    this.remote = true
+    this.segment = segment
+    Object.assign(this.air, air)
+    this.wet = wet
+  }
   // Alternate clear spells with randomly chosen fronts. Physics, audio and
   // graphics all sample this one race clock, including after a checkpoint reset.
   advance(dt: number) {
     this.time += dt
-    if (this.mode === 9 && this.time >= this.next) {
+    if (this.mode === 9 && !this.remote && this.time >= this.next) {
       const fronts = [5, 6, 7, 1]
       const clear = [2, 0, 8, 3]
       this.segment = (presets[this.segment].rain > 0 ? clear : fronts)[Math.floor(this.random() * 4)]
-      this.next = this.time + (presets[this.segment].rain ? 18 : 25) + this.random() * 14
+      // Allow a lap to reach the box and some running on the new set.
+      const duration = this.raceLength ? Math.max(65, this.raceLength / 38)
+        : presets[this.segment].rain ? 18 : 25
+      this.next = this.time + duration + this.random() * 14
     }
     const a = this.air
     if (this.mode === 4) {

@@ -88,7 +88,7 @@ export function racingLine(scene: T.Scene) {
   let plan: ReturnType<typeof planLine>
   type Kit = { brakes: number; tyres: number; aero: number }
   let lastKit: Kit | undefined
-  function show(course: Circuit, d: number, speed: number, wet = 0, kit?: Kit) {
+  function show(course: Circuit, d: number, speed: number, wet = 0, kit?: Kit, tyreGrip = 1) {
     if (current !== course || lastKit !== kit) {
       plan = planLine(course, kit?.brakes, kit?.tyres, kit?.aero)
       lastKit = kit
@@ -96,6 +96,7 @@ export function racingLine(scene: T.Scene) {
     }
     marks.visible = true
     const { step, path, speeds, at } = plan
+    const cornerFactor = Math.sqrt(tyreGrip)
     const first = Math.floor(d / step) + 1
     for (let i = 0; i < count; i++) {
       const j = at(first + i),
@@ -104,7 +105,8 @@ export function racingLine(scene: T.Scene) {
       const dx = next.x - p.x,
         dz = next.z - p.z,
         inv = 0.62 / Math.hypot(dx, dz)
-      const color = palette[cue(speeds[j] + (plan.wetSpeeds[j] - speeds[j]) * wet, speed)]
+      const target = speeds[j] + (plan.wetSpeeds[j] - speeds[j]) * wet
+      const color = palette[cue(target < 112 ? Math.min(112,target * cornerFactor) : target, speed)]
       const fade = clamp((count - i) / 18, 0, 1) * clamp(((first + i) * step - d) / 9, 0, 1)
       // Two halves of a chevron, stretched along the slope of the asphalt.
       for (let v = 0; v < 12; v++) {

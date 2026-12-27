@@ -53,6 +53,7 @@ export class Handling {
     wet = 0,
     tyreGrip = 1,
     speedGain = 0,
+    aquaplaning = 0,
   ) {
     const { turn, brake, handbrake, nitro } = controls
     const formula = cfg.formula === true
@@ -65,7 +66,8 @@ export class Handling {
       ? Math.min(1.7, (speed / (220 / 3.6)) ** 2)
       : clamp((speed ** 2 - 25 ** 2) / (70 ** 2 - 25 ** 2), 0, 1)
     const downforce = 1 + ((formula ? 0.56 : 0.055) + (cfg.aero ?? 0)) * pressure
-    const surface = gripFactor(wet) * tyreGrip
+    const surface = gripFactor(wet) * tyreGrip * (1 - .2*aquaplaning)
+    const brakingGrip = brakingFactor(wet) * tyreGrip * (1 - .18*aquaplaning)
     // Ease into the shoulder as the outside tyre crosses the painted edge.
     const kerb = formula && road ? ramp((Math.abs(road.offset) + 0.89 - 9.45) / 1.17) : 0
     const lateralLimit = formula
@@ -81,7 +83,11 @@ export class Handling {
     const corner = ramp(Math.max(Math.abs(this.steer), Math.abs(slipAngle) * 2) / 0.55)
     // Keep deliberate free-drive and career slides possible on the city map.
     const circuitGrip = formula && road !== null
-    const target = handbrake ? ramp((forward - 6) / 7) * corner * (circuitGrip ? 0.32 : 1) : 0
+    const handSlide = handbrake ? ramp((forward - 6) / 7) * corner * (circuitGrip ? 0.32 : 1) : 0
+    // Loss of rear authority under lateral load. Easing off or unwinding
+    // the steering restores contact, including for cars with handbrake disabled.
+    const waterSlide = aquaplaning * corner * (brake ? .64 : throttle ? .54 : .34)
+    const target = Math.max(handSlide,waterSlide)
     this.slide += (target - this.slide) * ease(target > this.slide ? 9 : circuitGrip ? 11 : 5.2, dt)
     const blend = this.slide
     const boost = nitro && forward > 3 && !(formula && brake)
@@ -106,7 +112,7 @@ export class Handling {
       const limit = Math.max(0.01, (lateralLimit * (brake ? 0.86 : 1)) / Math.max(5, speed))
       const demand = yawTarget / limit
       const limited = yawTarget / (1 + demand ** 4) ** 0.25
-      yawTarget = circuitGrip ? limited : limited + (yawTarget - limited) * ramp(blend / 0.5)
+      yawTarget = limited + (yawTarget - limited) * (circuitGrip ? waterSlide * .37 : ramp(blend / 0.5))
     }
     this.yawRate += (yawTarget - this.yawRate) * ease(formula ? 18 : countersteer ? 23 : 17, dt)
     angle += this.yawRate * dt
@@ -134,10 +140,10 @@ export class Handling {
       if (formula && along > 0) {
         const bite = (19 + 28 * pressure) * (cfg.brakes ?? 1)
         accel =
-          -bite * brakingFactor(wet) * tyreGrip * available * (1 - 0.04 * kerb) - 0.0012 * along ** 2
+          -bite * brakingGrip * available * (1 - 0.04 * kerb) - 0.0012 * along ** 2
       } else {
         accel =
-          (along > 0 ? -28 * brakingFactor(wet) * (cfg.brakes ?? 1) : -9) -
+          (along > 0 ? -28 * brakingGrip * (cfg.brakes ?? 1) : -9) -
           0.0039 * along * Math.abs(along)
       }
     } else {
@@ -175,10 +181,9 @@ export class Handling {
     const rearGrip = formula ? 1 - 0.35 * this.wheelspin - kerb * 0.035 : 1
     const grip =
       (cfg.grip + (slideGrip - cfg.grip) * blend) *
-      gripFactor(wet) *
+      surface *
       downforce *
       balance *
-      tyreGrip *
       rearGrip
     const remaining = side * Math.exp(-grip * dt)
     if (along > 0) along = Math.sqrt(along * along + 0.72 * blend * (side * side - remaining * remaining))

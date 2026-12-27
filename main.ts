@@ -54,7 +54,7 @@ import { TrackLimits } from './track-limits.ts'
 import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
 import { PitDriver, guidePit, guiding } from './pit-drive.ts'
 import { teamIndex, insideRoad, station } from './pit-rules.ts'
-import { surroundings, tyreWarning, tyreCritical, type Traffic } from './pit.ts'
+import { surroundings, tyreWarning, tyreCritical, type Tyre, type Traffic } from './pit.ts'
 import { createCrews } from './pit-crew.ts'
 import { createPitAudio } from './pit-audio.ts'
 import { pitHUD } from './pit-hud.ts'
@@ -491,6 +491,7 @@ async function init() {
   $('pitLimiter').onclick = toggleLimiter
   $('pitSoft').onclick = () => {
     if (raceControl.requestPit('soft')) {
+      autoTyre = null
       if (onlineRace) net.requestPit('soft')
       message(lang === 'zh' ? '进站换软胎' : 'BOX FOR SOFT TYRES')
       radioSpeak('pitSoft', lang, sound, audio, 1500)
@@ -498,12 +499,14 @@ async function init() {
   }
   $('pitWet').onclick = () => {
     if (raceControl.requestPit('wet')) {
+      autoTyre = null
       if (onlineRace) net.requestPit('wet')
       message(lang === 'zh' ? '进站换雨胎' : 'BOX FOR WET TYRES')
       radioSpeak('pitWet', lang, sound, audio, 1500)
     }
   }
   $('pitCancel').onclick = () => {
+    autoTyre = null
     raceControl.cancelPit()
     if (onlineRace) net.requestPit(null)
     message(lang === 'zh' ? '已取消进站' : 'PIT CANCELLED')
@@ -767,8 +770,9 @@ async function init() {
   }
   let savedLaps = 2, savedAI = 0, gridSize = 0
   const net = createNet({
-    onPit: (run,correction) => {
+    onPit: (run,correction,front) => {
       if (!onlineRace || (state !== 'drive' && state !== 'paused')) return
+      if (front) sky.sync(front.segment,front.air,front.wet)
       const local = raceControl.pits
       // Ignore a pre-entry snapshot still in flight, unless it is a correction.
       if (!correction && local.active && !run.visits && !run.dsq) return
@@ -1372,6 +1376,8 @@ async function init() {
   let nextRadioSample = 0
   let finalLapReported = false
   let tyreReport = 0
+  let weatherReport: Tyre | null = null
+  let autoTyre: Tyre | null = null
   let drsOpenLast = false
 
   const shuffleAiF1Grid = (ordered=false) => {
@@ -2276,7 +2282,7 @@ async function init() {
     walls.blocks.setEnabled(inCity())
     walls.barrier.setEnabled(!inCity())
     accumulator = 0
-    sky.reset(weather)
+    sky.reset(weather, mode === 0 ? course.length : 0)
     keys.clear()
     document.body.classList.add('play')
     menuBgmState = 'race'
@@ -2318,6 +2324,7 @@ async function init() {
     nextRadioSample = 0
     finalLapReported = drsOpenLast = false
     tyreReport = 0
+    weatherReport = autoTyre = null
     boost = false
     warning = ''
     place(0)
@@ -2512,7 +2519,7 @@ async function init() {
     pitDrivers = mode === 0 && !onlineRace && !raceControl.qualifying ?
       pitCars.slice(0,aiCount).map((b,i) => {
         const team = Object.keys(f1TeamMeta).findIndex(name=>name===b.model.group.name || name.endsWith(b.model.group.name) && !!b.model.group.name)
-        return new PitDriver(course.id,course.length,lapCount,team < 0 ? i%11 : team,i)
+        return new PitDriver(course.id,course.length,lapCount,team < 0 ? i%11 : team,i,sky.wet)
       }) : []
     if (preview && films) beginFilm('grid')
     else drive()
@@ -3439,12 +3446,17 @@ async function init() {
     if (course.id === 'suzuka') body.collider(0).setCollisionGroups(course.collisionGroups(progress.distance))
     const pit = raceControl.pits
     const s = station(progress.distance,course.length)
-    if (mode===0 && road && !raceControl.qualifying && pit.autoBox) {
-      const tyre=sky.wet>.35?'wet':'soft'
-      if (raceControl.requestPit(tyre)) {
+    // Only revise a call the engineer made, never a driver's manual choice.
+    if (autoTyre && (!pit.requested || !pit.canChoose)) autoTyre = null
+    if (mode === 0 && road && !raceControl.qualifying && (pit.autoBox || autoTyre)) {
+      const tyre = pit.recommended
+      if (tyre !== pit.requested && raceControl.requestPit(tyre)) {
+        autoTyre = tyre
         if (onlineRace) net.requestPit(tyre)
-        message(lang==='zh'?'本圈进站 · 可取消':'BOX THIS LAP · CANCEL TO STAY OUT')
-        radioSpeak(tyre==='wet'?'pitWet':'pitSoft',lang,sound,audio,1500)
+        const wet = tyre === 'wet'
+        message(lang === 'zh' ? (wet ? '本圈换雨胎 · 可取消' : '本圈换软胎 · 可取消')
+          : wet ? 'BOX FOR WETS · CANCEL TO STAY OUT' : 'BOX FOR SOFTS · CANCEL TO STAY OUT')
+        radioSpeak(wet ? 'pitWet' : 'pitSoft',lang,sound,audio,1500)
       }
     }
     const assisted = mode === 0 && road && guiding(pit,s,road.offset)
@@ -3470,9 +3482,11 @@ async function init() {
     const previousAngle = angle
     const velocity = body.linvel()
     const curSpeed = Math.hypot(velocity.x, velocity.z)
+    const tyreGrip = raceControl.grip(sky.wet)
+    const waterSlip = mode === 0 && !assisted ? pit.aquaplaning(sky.wet,curSpeed) : 0
     let autoBraking = false
     if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 32 && mode === 0) {
-      const decel = 31 * brakingFactor(sky.wet) * Math.min(1,pit.grip(sky.wet))
+      const decel = 31 * brakingFactor(sky.wet) * tyreGrip * (1 - .18*waterSlip)
       const isF1 = isFormulaId(fleet[selected].id)
       // Look far enough ahead (up to 128m) so high-speed entries into big hairpins always brake in time,
       // while keeping generous margins on gentle fast bends so small corners never over-brake.
@@ -3482,7 +3496,7 @@ async function init() {
         const safe =
           rawSafe *
             (isF1 ? (tightCorner ? 1.24 : 1.42) : 1.18) *
-            Math.sqrt(gripFactor(sky.wet)) +
+            Math.sqrt(gripFactor(sky.wet)*tyreGrip*(1-.2*waterSlip)) +
           (tightCorner ? 3 : 8)
         if (curSpeed > safe && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
           autoBraking = true
@@ -3512,7 +3526,7 @@ async function init() {
         sky.wet,
         event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.34 : 1.18,
         throttle && !brake && !key('drift') && aligned > 0.96,
-        lapCount, controlled,
+        lapCount, controlled, pitDrivers.slice(0,4).map(driver => driver.run.botPace(sky.wet)),
       )
     }
     const pop = box.tick(fixed, forward, throttle, boosted, handling.wheelspin)
@@ -3533,8 +3547,9 @@ async function init() {
       assisted && road ? {...road, offset:0} : road,
       box,
       sky.wet,
-      raceControl.grip(sky.wet),
-      speedGain,
+      tyreGrip,
+      speedGain + (mode === 0 && !assisted ? pit.paceBonus(sky.wet) : 0),
+      waterSlip,
     )
     if (mode === 0 && road) guidePit(pit,s,road.offset,road.angle,curSpeed,motion,input,
       fixed,autoLimit,manualLimit,neighbors)
@@ -3559,7 +3574,7 @@ async function init() {
           if (!bot.model.group.visible || controlled[i]) continue
           const grade = course.profile.grade(bot.d)
           const gravity = (9.81 * grade) / Math.hypot(1, grade)
-          const targetF1 = (f1Pace(course, bot.d, i) - gravity * 1.4) * wetGrip * pitDrivers[i].run.grip(sky.wet)
+          const targetF1 = (f1Pace(course, bot.d, i) - gravity * 1.4) * wetGrip * pitDrivers[i].run.botPace(sky.wet)
           // Don't accelerate into a car immediately ahead.
           let blockedAhead = false
           for (let j = 0; j < Math.min(4, aiCount); j++) {
@@ -3606,7 +3621,7 @@ async function init() {
           ? (f1Pace(course, eb.d, 4 + k) - gravity * 1.4) * (event ? paceFor(round) : 1)
           : course.pace(eb.d, k % 4) * (1.12 + (k % 5) * 0.032) * (event ? paceFor(round) : 1) - gravity * 1.5
         if (!controlled[k+4]) {
-          desired *= pitDrivers[k+4]?.run.grip(sky.wet) ?? 1
+          desired *= pitDrivers[k+4]?.run.botPace(sky.wet) ?? 1
           const selfTIdx = trafficRefs.findIndex((r) => r.kind === 'extra' && r.idx === k)
           const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, sky.wet)
           if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
@@ -4289,11 +4304,19 @@ async function init() {
       }
       const stint=raceControl.pits
       if (stint.life>tyreWarning) tyreReport=0
+      const change = stint.weatherChange
+      if (!change) weatherReport = null
+      if (change && change !== weatherReport && snap.phase === 'race' && !stint.active && sound &&
+          !stint.special && stint.requested !== change && stint.declinedLap !== stint.highLap) {
+        const call = stint.canBoxThisLap ? (change === 'wet' ? 'rainRisk' : 'dryLine')
+          : change === 'wet' ? 'rainFinish' : 'dryFinish'
+        if (radioSpeak(call,lang,sound,audio,18000)) weatherReport = change
+      }
       const level=stint.life<=tyreCritical ? 2 : stint.life<=tyreWarning ? 1 : 0
       if (level>tyreReport && snap.phase==='race' && !stint.active && !stint.requested && !stint.special && sound) {
         const warning = lang === 'zh'
-          ? `轮胎还剩百分之${stint.life}。${level === 2 ? '快撑不住了，准备进站。' : '抓地力在掉，留意一下。'}`
-          : `Tyres at ${stint.life} percent. ${level === 2 ? 'Be ready to box.' : 'Grip is dropping.'}`
+          ? `轮胎还剩百分之${stint.life}。${level === 2 && stint.canBoxThisLap ? '快撑不住了，准备进站。' : '抓地力在掉，留意一下。'}`
+          : `Tyres at ${stint.life} percent. ${level === 2 && stint.canBoxThisLap ? 'Be ready to box.' : 'Grip is dropping.'}`
         if (radioSpeak('tyreLife'+level,lang,sound,audio,12000,warning)) tyreReport=level
       }
       if (!finalLapReported && lapCount > 1 && snap.lap === lapCount && snap.phase === 'race' && sound)
@@ -5112,7 +5135,7 @@ async function init() {
       $('shade').onanimationend = () => document.body.classList.remove('revealGarage')
     } else {
       // Keep dynamic weather's first clear stretch independent of skip time.
-      if (weather === 9) sky.reset(weather)
+      if (weather === 9) sky.reset(weather, mode === 0 ? course.length : 0)
       drive()
     }
   }
@@ -5394,7 +5417,7 @@ async function init() {
       motor?.update(box, gas, boost || launchBoost > 0, sky, speed)
     }
     if (state === 'drive') {
-      if (useLine && !inCity() && !raceControl.pits.active) line.show(course, progress.distance, speed, sky.wet, cfg)
+      if (useLine && !inCity() && !raceControl.pits.active) line.show(course, progress.distance, speed, sky.wet, cfg, raceControl.grip(sky.wet))
       else line.hide()
     }
     if (state === 'drive' || state === 'menu') {
