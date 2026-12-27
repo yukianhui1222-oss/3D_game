@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { duration, opening, grid, filmCamera } from './cinematics.ts'
 import { circuits, modes } from './race.ts'
 import { openingComposite, openingTitle, shotBlendSeconds } from './opening-composite.ts'
-import { localDay, openingPlan, openingShot, titleHold } from './opening-plan.ts'
+import { openingPlan, openingShot, titleHold } from './opening-plan.ts'
 import { openingRev, packSound } from './opening-audio.ts'
 import { aerialDur, burnoutDur, launchDur, launchCamera, launchPose, passTime, passCamera, gridD, gridLane } from './opening-launch.ts'
 
@@ -85,8 +85,8 @@ test('the launch keeps a car in frame across tracks and aspect ratios through th
   }
 })
 
-test('daily opener is a solo and five distinct pairs, then the 5 second launch cut', () => {
-  const plan = openingPlan(11, false, 0, () => .999)
+test('every opening shows one solo and five distinct pairs before the grid launch', () => {
+  const plan = openingPlan(11, 0, () => .999)
   assert.equal(plan.duration, 16)
   assert.equal(plan.showcaseEnd, 7)
   assert.equal(plan.release, 10.5)
@@ -100,25 +100,33 @@ test('daily opener is a solo and five distinct pairs, then the 5 second launch c
     assert.equal(openingShot(t).remaining, idx ? 1 : 2)
     if (t) assert.equal(openingShot(t - .001).index, idx - 1)
   }
-  const replay = openingPlan(11, true)
-  assert.equal(replay.shots.length, 0)
-  assert.equal(replay.duration, 5)
-  assert.equal(replay.release, .3)
-  assert.equal(localDay(new Date(2026, 8, 14, 23, 59)), 20260914)
-  assert.equal(localDay(new Date(2026, 8, 15, 0, 0)), 20260915)
 })
 
-test('both edits show the entire pass before the team title fades in', () => {
-  for (const quick of [true, false]) {
-    const { duration, hold, release } = openingPlan(11, quick)
-    const title = t => openingTitle(t, duration, hold)
-    assert.equal(title(release + passTime(10)).fade, 0)
-    assert.equal(title(duration - hold - .1).covered, false)
-    for (let t = duration - hold; t <= duration - .3; t += .025) {
-      assert.deepEqual(title(t), { covered: true, fade: 1, alpha: 1 })
+test('repeat launches keep all eleven cars and rotate the solo shot', () => {
+  let previous = -1
+  for (let i = 0; i < 12; i++) {
+    const replay = openingPlan(11, previous, () => .999)
+    assert.notEqual(replay.shots[0][0], previous)
+    assert.equal(replay.showcaseEnd, 7)
+    const viewed = []
+    for (let t = 0; t < replay.showcaseEnd; t += .15) {
+      viewed.push(...replay.shots[openingShot(t).index])
     }
-    assert.equal(title(duration).alpha, 0)
+    assert.equal(new Set(viewed).size, 11)
+    assert.equal(replay.shots.flat().length, 11)
+    previous = replay.shots[0][0]
   }
+})
+
+test('opening shows the entire pass before the team title fades in', () => {
+  const { duration, hold, release } = openingPlan(11)
+  const title = t => openingTitle(t, duration, hold)
+  assert.equal(title(release + passTime(10)).fade, 0)
+  assert.equal(title(duration - hold - .1).covered, false)
+  for (let t = duration - hold; t <= duration - .3; t += .025) {
+    assert.deepEqual(title(t), { covered: true, fade: 1, alpha: 1 })
+  }
+  assert.equal(title(duration).alpha, 0)
 })
 
 test('showcase blends from the complete previous shot without clearing either view', () => {

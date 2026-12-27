@@ -1,7 +1,7 @@
 import './style.css'
 import { frameSplitHud, openingComposite, openingTitle, shotBlendSeconds } from './opening-composite.ts'
 import { mountOpeningTitle, teamMarks } from './opening-title.ts'
-import { beatSeconds, detailCamera, localDay, openingPlan, openingShot } from './opening-plan.ts'
+import { beatSeconds, detailCamera, openingPlan, openingShot } from './opening-plan.ts'
 import { openingPulse, openingRev, packSound } from './opening-audio.ts'
 import { burnoutDur, gridD, gridLane, launchCamera, launchPose } from './opening-launch.ts'
 import { mountPreloadArt } from './preload-art.ts'
@@ -3058,11 +3058,8 @@ async function init() {
     } else if (hiddenAt > 0) {
       const awaySec = Math.max(0, (performance.now() - hiddenAt) / 1000)
       hiddenAt = 0
-      // Keep the opening animation & 5-lights curtain advancing in real wall-clock time while tab is hidden.
-      if (state === 'opening') {
-        if (introStage === 'lights') lightsTime += awaySec
-        else filmTime += awaySec
-      }
+      // Loading can continue in the background. Never skip the cars the viewer missed.
+      if (state === 'opening' && introStage === 'lights') lightsTime += awaySec
       frameTime = 0.016
       frames = 0
     }
@@ -5120,8 +5117,7 @@ async function init() {
   const launchShowcaseFromCurtain = () => {
     if (state !== 'opening' || introStage !== 'lights') return
     if (!lightsReady) return
-    const today = localDay(new Date())
-    opener = openingPlan(showcaseList.length, get('openingDay') === today, get('openingHero') - 1)
+    opener = openingPlan(showcaseList.length, get('openingHero') - 1)
     if (opener.shots.length) set('openingHero', opener.shots[0][0] + 1)
     lastBeat = -1
     frameSplitHud($('splitHud'))
@@ -5139,13 +5135,13 @@ async function init() {
     show('filmPercent', true)
     text('filmPercent', '0%')
     releaseArt?.()
-    preloadEl.style.transitionDuration = opener.shots.length ? '.32s' : '.14s'
+    preloadEl.style.transitionDuration = '.32s'
     preloadEl.classList.remove('on')
     // Unlock audio smoothly on first user click.
     if (sound && audio) void audio.resume().catch(() => {})
     setTimeout(() => {
       if (introStage !== 'lights') show('filmPreload', false)
-    }, opener.shots.length ? 340 : 160)
+    }, 340)
   }
   fpStart.onclick = launchShowcaseFromCurtain
   function beginFilm(kind: Film) {
@@ -5219,7 +5215,6 @@ async function init() {
     motor?.mute()
     last = performance.now()
     if (state === 'opening') {
-      set('openingDay', localDay(new Date()))
       setOpeningPack(false)
       hero.group.position.copy(course.point(0))
       const h0 = course.yaw(0)

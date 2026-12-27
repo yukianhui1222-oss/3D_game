@@ -3,10 +3,10 @@ import { aerialDur, burnoutDur, launchDur } from './opening-launch.ts'
 
 export const beatSeconds = .5
 export const titleHold = 2
-export const localDay = (date: Date) => date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
+
 
 // Shuffle only the camera subjects. Grid slots, driver tags and launch order stay intact.
-export function openingPlan(count: number, quick: boolean, previous = -1, random = Math.random) {
+export function openingPlan(count: number, previous = -1, random = Math.random) {
   const pool = Array.from({ length: count }, (_, i) => i)
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
@@ -16,14 +16,13 @@ export function openingPlan(count: number, quick: boolean, previous = -1, random
   }
   if (count > 1 && pool[0] === previous) pool.reverse()
   const shots: number[][] = []
-  if (!quick && count) {
+  if (count) {
     shots.push(pool.slice(0, 1))
     for (let i = 1; i < count; i += 2) shots.push(pool.slice(i, i + 2))
   }
   const showcaseEnd = shots.length ? (shots.length + 1) * 2 * beatSeconds : 0
-  // Replays enter the same wheelspin and smoke simulation just before clutch release.
-  const release = quick ? .3 : showcaseEnd + aerialDur + burnoutDur
-  const hold = quick ? 1.2 : titleHold
+  const release = showcaseEnd + aerialDur + burnoutDur
+  const hold = titleHold
   return { shots, showcaseEnd, release, hold, duration: release + launchDur + hold }
 }
 
