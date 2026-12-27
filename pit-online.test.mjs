@@ -45,6 +45,12 @@ test('two sockets, shared box, forged result ignored and resumable service', {ti
   a.send('start',{laps:3})
   const start=await a.read('start')
   assert.equal(start.laps,3)
+  for(const tyre of ['hard','inter','standard']){
+    a.send('pit',{tyre})
+    const call=await b.read('pitSync')
+    assert.equal(call.pit.requested,tyre)
+    assert.equal(call.control.phase,'green')
+  }
   a.send('pit',{tyre:'soft'})
   assert.equal((await b.read('pitSync')).pit.requested,'soft')
   a.send('finish',{time:1})
@@ -68,6 +74,9 @@ test('two sockets, shared box, forged result ignored and resumable service', {ti
   assert.equal(a.inbox.filter(m=>m.correction).length,0)
   const sync=await b.read('pitSync',m=>m.pit.stage==='PIT_SERVICE')
   assert.equal(sync.traffic.held,true)
+  assert.equal(sync.pit.wingDamage,0)
+  assert.equal(sync.pit.puncture,false)
+  assert.ok(Number.isFinite(sync.pit.temperature))
   assert.ok(sync.front.wet>.2)
   assert.equal(sync.pit.water,sync.front.wet)
   const own=await a.read('pitSync',m=>m.pit.stage==='PIT_SERVICE')

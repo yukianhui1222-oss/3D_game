@@ -1,6 +1,6 @@
 import type { PitRun } from './pit.ts'
 
-export type ServiceClock = Pick<PitRun,'stage'|'serviceTime'|'remaining'>
+export type ServiceClock = Pick<PitRun,'stage'|'serviceTime'|'remaining'> & {repairTime?:number}
 export const corners = [
   {side:-1, rear:false, delay:0}, {side:1, rear:false, delay:.014},
   {side:-1, rear:true, delay:.038}, {side:1, rear:true, delay:.026},
@@ -12,8 +12,9 @@ export function ramp(v:number,a:number,b:number) {
 }
 
 export function servicePose(stop:ServiceClock) {
-  const working=stop.stage==='PIT_SERVICE' && stop.serviceTime>0
-  const t=working ? Math.max(0,Math.min(1,1-stop.remaining/stop.serviceTime)) : 0
+  const tyreTime=stop.serviceTime-(stop.repairTime??0)
+  const working=stop.stage==='PIT_SERVICE' && tyreTime>0 && stop.remaining<=tyreTime
+  const t=working ? Math.max(0,Math.min(1,1-stop.remaining/tyreTime)) : 0
   const lift=.116*(ramp(t,timing.jack,timing.up)-ramp(t,timing.down,timing.drop))
     +.009*(ramp(t,timing.drop,.914)-ramp(t,.914,.977))
   return {working,t,lift,reach:ramp(t,0,.09)-ramp(t,.816,.982)}

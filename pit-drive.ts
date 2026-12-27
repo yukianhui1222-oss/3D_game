@@ -81,20 +81,21 @@ export class PitDriver {
     this.run = new PitRun(id, length, laps, team, water)
     this.strategy = laps<2 ? Infinity : Math.max(1,this.run.stopLap-(laps>=5 && index%3===1 ? 1:0))
   }
-  tick(car: Bot, me: Traffic, field: Traffic[], dt:number, wet:number, elapsed:number) {
+  tick(car: Bot, me: Traffic, field: Traffic[], dt:number, wet:number, elapsed:number, localWater=wet, paused=false) {
+    if(paused){car.pace=0;return true}
     const run = this.run
     const l = run.layout
     const s = station(car.d, run.length)
     const lap = Math.round(car.d / run.length)
     if (!this.routing && !car.finish && s < -l.entry-122 && s >= -l.entry-158 && lap >= 1) {
       run.water = wet
-      if (lap < run.laps && (run.weatherChange || (!run.changes && lap >= this.strategy) || run.life<=20))
+      if (lap < run.laps && (run.needsRepair || run.safetyStop || run.weatherChange || (!run.changes && lap >= this.strategy) || run.life<=20))
         run.request(run.recommended)
       this.routing = !!(run.special || run.requested)
     }
     const context = this.routing ? surroundings(me, field, run.length,l) : {}
     if (!this.routing) {
-      if (!car.finish) run.step(dt,car.d,car.side,car.pace,{}, {wet})
+      if (!car.finish) run.step(dt,car.d,car.side,car.pace,{}, {wet,localWater})
       return false
     }
     run.water = wet
@@ -121,7 +122,7 @@ export class PitDriver {
     car.sideVel = (car.side-prev)/dt
     car.yawKick = Math.atan2(car.sideVel,Math.max(car.pace,1))
     car.d += distance
-    run.step(dt,car.d,car.side,car.pace,context,{wet})
+    run.step(dt,car.d,car.side,car.pace,context,{wet,localWater})
     if (!car.finish && car.d >= run.laps*run.length)
       car.finish = elapsed + run.finish()
     if (next >= l.exit+32) this.routing = false

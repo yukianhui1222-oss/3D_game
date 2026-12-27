@@ -97,7 +97,7 @@ export function radioSpeak(
   if (prev !== undefined && now - prev < cooldownMs) return false
   const text = message ?? (lines[lang] ?? lines.en)?.[key]
   if (!text) return false
-  const priority = key.startsWith('pit') || key === 'win' || key === 'finish'
+  const priority = key.startsWith('pit') || key.startsWith('flag') || key === 'puncture' || key === 'win' || key === 'finish'
   try {
     const synth = window.speechSynthesis
     if (!priority && (now < quietUntil || synth.speaking || synth.pending)) return false

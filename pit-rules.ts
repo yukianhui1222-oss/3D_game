@@ -5,7 +5,7 @@ export const rules = {
   limits: { monaco: 60, zandvoort: 60, bay: 60, singapore: 60 } as Record<string, number>,
   crossings: 2, lateLaps: 3, disqualify: true,
   seconds: { five: 5, ten: 10, drive: 20, stop: 30 },
-  stopGo: 10, soft: 2.35, wet: 2.85, variance: .55,
+  stopGo: 10, soft: 2.35, standard: 2.35, hard: 2.35, inter: 2.6, wet: 2.85, variance: .55,
   speeding: [[30, 'stop'], [15, 'drive'], [5, 'ten'], [0, 'five']] as [number, Sanction][],
   illegal: 'ten' as Sanction, unsafe: 'five' as Sanction, invalid: 'five' as Sanction,
 }

@@ -2,27 +2,15 @@ import { brakingFactor, gripFactor } from './weather.ts'
 import * as T from 'three'
 import { clamp, type Circuit } from './race.ts'
 
+import {strip} from './surface.ts'
+
 // Smooth signed curvature near the apex, taking the outside on entry and exit.
 export function planLine(course: Circuit, brakes = 1, tyres = 0, aero = 0) {
-  const { length, yaw, point } = course
+  const { length, point } = course
   const count = Math.ceil(length / 4),
     step = length / count
   const at = (i: number) => ((i % count) + count) % count
-  const turns = Array.from({ length: count }, (_, i) => {
-    const d = i * step
-    return Math.sin(yaw(d + 14) - yaw(d - 14))
-  })
-  const offsets = turns.map((turn, i) => {
-    const bend = turns[at(i - 1)] + 2 * turn + turns[at(i + 1)]
-    const approach = turns[at(i + 12)] + turns[at(i - 10)]
-    return 6.3 * Math.tanh(1.14 * bend - 2.65 * approach)
-  })
-  // A circular triangular filter limits lateral jumps in chicanes.
-  const path = offsets.map((_, i) => {
-    let sum = 0
-    for (let j = -9; j <= 9; j++) sum += offsets[at(i + j)] * (10 - Math.abs(j))
-    return point(i * step, sum / 100)
-  })
+  const path = strip(course).map((side,i)=>point(i*step,side))
   const corners = path.map((p, i) => {
     const a = path[at(i - 4)],
       b = path[at(i + 4)]

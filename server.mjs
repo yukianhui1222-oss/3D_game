@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { circuits } from './race.ts'
+import { compounds } from './tyres.ts'
 import { backfill } from './pit-grid.ts'
 import { PitAuthority } from './pit-authority.ts'
 import { WebSocketServer } from 'ws'
@@ -35,7 +36,7 @@ function broadcast(room, msg, exceptId = '') {
 
 function syncPit(room,player,correct=false) {
   const a = player.race
-  const data = { type:'pitSync', id:player.id, traffic:a.traffic, pit:a.run, front:room.grid.front }
+  const data = { type:'pitSync', id:player.id, traffic:a.traffic, pit:a.run, front:room.grid.front, control:room.grid.control.state }
   if (correct) send(player.ws,{ ...data, correction:a.frame })
   else send(player.ws,data)
   broadcast(room,data,player.id)
@@ -91,6 +92,7 @@ function launchRoom(room, quick = true) {
   const count = quick ? Math.max(0,MATCH_GRID_SIZE-room.players.length) : 0
   room.grid = backfill(course,room.laps,room.players.length,count,room.weather)
   room.classified = []
+  room.lastFlag = room.grid.control.state.phase
   room.green = performance.now()+6000
   room.tick = 0
   for (const p of room.players) {
@@ -190,6 +192,12 @@ setInterval(()=>{
     const until = Math.floor((now-room.green)*.06)
     const old = room.tick
     while (room.tick<Math.min(until,old+15)) room.grid.tick(1/60,++room.tick/60,humans)
+    // Don't wait for a driver's next pit snapshot to announce a flag change.
+    const control=room.grid.control.state
+    if (control.phase!==room.lastFlag) {
+      room.lastFlag=control.phase
+      broadcast(room,{type:'control',control})
+    }
     if (room.grid.cars.length && old!==room.tick) broadcast(room,{type:'grid',cars:room.grid.snapshot()})
   }
 },66)
@@ -403,16 +411,16 @@ wss.on('connection', (ws) => {
 
     const race = room.started && player.race
     if (race && !player.finish && !race.run.dsq && msg.type === 'pit') {
-      if (['soft','wet',null].includes(msg.tyre)) race.run.request(msg.tyre)
+      if (msg.tyre===null || compounds.includes(msg.tyre)) race.run.request(msg.tyre)
       syncPit(room,player)
       return
     }
     if (race && !player.finish && !race.run.dsq && msg.type === 'state') {
       const now = performance.now()
       const stage = race.run.stage, count = race.run.penalties.length, limited = race.run.limited
-      const others = room.players.filter(p=>p!==player && !p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
+      const others = room.players.filter(p=>p!==player && !p.finish && !p.race.run.dsq).map(p=>({...p.race.traffic,id:p.id}))
       others.push(...room.grid.traffic())
-      if (!race.accept(msg,now,others,room.grid.wet)) {
+      if (!race.accept(msg,now,others,room.grid.wet,room.grid)) {
         syncPit(room,player,true)
         return
       }

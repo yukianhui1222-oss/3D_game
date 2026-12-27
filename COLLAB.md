@@ -35,7 +35,7 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 - Import `raceControl` from `./raceControl.ts`. Read `raceControl.snapshot()` on demand. Times in seconds, distances in metres, angles in radians. No DOM dependencies.
 - `phase` is `'idle' | 'qualifying' | 'race' | 'finished'`. `lap` is one-based. `lapTime`, `valid`, `sectorTimes` (three durations, null until crossed), `lastSectors`, `bestLap` and `gridPosition` (null without qualifying) are local circuit telemetry. Splits use equal thirds, not official timing loops.
-- `pitState` is `'none' | 'requested' | 'entry' | 'servicing' | 'exit'`. Read `pitSeconds`, `compound` and `requestedCompound`. Tyres are `'standard' | 'soft' | 'wet'`.
+- `pitState` is `'none' | 'requested' | 'entry' | 'servicing' | 'exit'`. Read `pitSeconds`, `compound` and `requestedCompound`. Tyres use `standard` (medium, legacy save ID), `soft`, `hard`, `inter`, `wet`.
 - `ghost` is null or `{ d, offset, angle }` for a non-colliding replay using `course.point(d, offset)`. `Handling.roll` and `Handling.pitch` expose sprung body motion.
 - `snapshot().draft` is slipstream strength from 0 to 1. `snapshot().drs` is `'off' | 'armed' | 'open'`. Both are automatic in local circuit races. No new input bindings.
 - Permanent vehicle ID `6` is the original NR Formula 01. `nr.formulaPaint` uses the existing one-based paint convention. Local and remote car factories use `formula(color, env)`. No DOM changes.
@@ -55,7 +55,10 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
-- **Tyre strategy** — The existing tyre plan line shows surface advice, even if the current set has life left. No new controls. Standard is the dry starting set, soft and wet are service options. Wet starts use wet tyres. The game suggests wets at 50% water and slicks after drying to 22%. A manual cancellation stands for the lap. Dynamic rooms include the server road water, weather segment and air in the driver's pit sync. Keep the plan and calls tied to surface water, not visible rain.
+- **GP strategy** — `PitRun` exposes temperature in °C, water and localWater (0–1), wingDamage, floorDamage, engineDamage (0–1), puncture, repairTime, recommended and neutralised. Existing pit bar, tyre plan, notices and tower carry the readouts. Bindings 1–5 request S/M/H/I/W, T calls the engineer. Manual choices override automatic calls. No new layout or CSS required. Pit sync carries server climate, forecast and race control. Flag phases are green, local yellow, VSC, safety car, red and restart. Game timings are compressed for short races.
+
+- **Tyre strategy** — Dry starts use medium, damp starts intermediate from 24% water, full wet from 55%. The slick-to-intermediate call starts at 28%, wet-to-intermediate at 41%, back to dry at 17%. Forecast and time to the box refine the call. Cancellation lasts one lap. Persistent floor and engine damage affect performance; tyre service clears punctures and repairs the front wing. A completed pass under caution adds five seconds, excluding pit and stationary traffic. Red flags pause race and service clocks; weather continues.
+
 
 - **Williams and pit garages** — FW48 carries the No. 23 blue and silver livery in the GLB. The pit display uses the circuit samples and an illustrative systems graphic. The garage strip shares the release light. Red means occupied or held, amber means box requested, green is for actual release. Monaco uses the shallow layout.
 - **Engineer** — Browser speech remains the source for both languages, including live position, gap and tyre data. Prefer natural voices when installed. No new UI fields or external audio dependencies.

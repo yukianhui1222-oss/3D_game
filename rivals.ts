@@ -69,6 +69,7 @@ export class RivalField {
     totalLaps = 2,
     pitControlled: boolean[] = [],
     tyrePace: number[] = [],
+    limits: number[] = [],
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
@@ -193,6 +194,7 @@ export class RivalField {
     rivals.forEach((car, i) => {
       if (pitControlled[i]) return
       Object.assign(car, next[i])
+      car.pace = Math.min(car.pace,limits[i]??Infinity)
       car.d += car.pace * dt
       if (!car.finish && car.d >= course.length * totalLaps)
         car.finish = elapsed - (car.d - course.length * totalLaps) / Math.max(car.pace, 1)

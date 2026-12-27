@@ -25,6 +25,8 @@ const presets: Air[] = [
   [1, 0, 0, 0, 0],
 ].map(([day, night, rain, mist, storm]) => ({ day, night, rain, mist, storm }))
 const channels = ['day', 'night', 'rain', 'mist', 'storm'] as const
+export type Forecast = {seconds:number; rain:number}
+export type Front = {segment:number; air:Air; wet:number; forecast?:Forecast}
 export class Weather {
   mode = 0
   segment = 0
@@ -35,6 +37,16 @@ export class Weather {
   private raceLength = 0
   private remote = false
   private next = 0
+  private upcoming = 2
+  private remoteRain = 0
+  get forecast():Forecast|undefined {
+    if(this.mode!==9) return undefined
+    return {seconds:Math.max(0,this.next-this.time),rain:this.remote?this.remoteRain:presets[this.upcoming].rain}
+  }
+  private chooseFront() {
+    const options=presets[this.segment].rain>0?[2,0,8,3]:[5,6,7,1]
+    this.upcoming=options[Math.floor(this.random()*4)]
+  }
   private lightning = 0
   private thunder = 0
   private random: () => number
@@ -50,11 +62,13 @@ export class Weather {
     this.wet = this.air.rain
     this.time = this.flash = this.thunder = 0
     this.next = 8 + this.random() * 6
+    if(mode===9) this.chooseFront()
     this.lightning = 3 + this.random() * 4
   }
   // A multiplayer room supplies the front and the surface. Between snapshots
   // keep interpolating the same target rather than rolling local weather.
-  sync(segment: number, air: Air, wet: number) {
+  sync(segment: number, air: Air, wet: number, forecast?:Forecast) {
+    if(forecast){this.next=this.time+forecast.seconds;this.remoteRain=forecast.rain}
     if (this.mode !== 9 || !presets[segment]) return
     this.remote = true
     this.segment = segment
@@ -66,9 +80,8 @@ export class Weather {
   advance(dt: number) {
     this.time += dt
     if (this.mode === 9 && !this.remote && this.time >= this.next) {
-      const fronts = [5, 6, 7, 1]
-      const clear = [2, 0, 8, 3]
-      this.segment = (presets[this.segment].rain > 0 ? clear : fronts)[Math.floor(this.random() * 4)]
+      this.segment = this.upcoming
+      this.chooseFront()
       // Allow a lap to reach the box and some running on the new set.
       const duration = this.raceLength ? Math.max(65, this.raceLength / 38)
         : presets[this.segment].rain ? 18 : 25

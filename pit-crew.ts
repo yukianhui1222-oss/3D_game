@@ -10,7 +10,7 @@ type Car = {group:T.Group; wheels:T.Object3D[]}
 const paint = [0x21daca,0x21419a,0xff7900,0xed172b,0xe0142a,0x008465,0xe1e3eb,0xc02d28,0x1468cc,0xff82be,0x5895ff]
 const rubber=0x111318, graphite=0x222933, carbon=0x111722, silver=0xa4b1bc, white=0xf0f6fc, yellow=0xffcf36
 const vec=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-const stripe=(compound:string|null)=>compound==='wet'?0x2686ff:compound==='soft'?0xf32a37:yellow
+const stripe=(compound:string|null)=>compound==='wet'?0x2686ff:compound==='soft'?0xf32a37:compound==='hard'?0xf5f5f5:compound==='inter'?0x36dc70:yellow
 
 // Shared geometry batches are posed at the actual hubs on the road tangent plane.
 function rig(parent:T.Object3D) {

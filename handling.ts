@@ -54,6 +54,7 @@ export class Handling {
     tyreGrip = 1,
     speedGain = 0,
     aquaplaning = 0,
+    powerFactor = 1,
   ) {
     const { turn, brake, handbrake, nitro } = controls
     const formula = cfg.formula === true
@@ -155,7 +156,7 @@ export class Handling {
     const grade = road?.grade ? road.grade * Math.cos(road.angle - angle) : 0
     const gravity = (9.81 * grade) / Math.hypot(1, grade)
     const power = accel + (boost ? 23 : 0)
-    let drive = power > 0 && along >= 0 ? power * (box?.torque ?? 1) : power
+    let drive = power > 0 && along >= 0 ? power * powerFactor * (box?.torque ?? 1) : power
     if (formula) {
       const traction =
         (16 + 24 * pressure) * surface * (1 + (cfg.tyres ?? 0)) * available * (1 - kerb * 0.06)

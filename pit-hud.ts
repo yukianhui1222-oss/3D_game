@@ -1,3 +1,4 @@
+import { compounds,tyreCode,tyreName,type Tyre } from './tyres.ts'
 import { labels, teams, rules } from './pit-rules.ts'
 import { tyreWarning, tyreCritical, type PitRun } from './pit.ts'
 
@@ -10,14 +11,28 @@ const translations: Record<string,string> = {
   'BOX OCCUPIED':'车位占用', 'WRONG BOX':'车位错误', 'INVALID DRIVE-THROUGH':'通过维修道处罚未完成',
   'STOP INTERRUPTED':'停车中断', 'PENALTY SERVED':'处罚已执行', 'ILLEGAL ENTRY':'违规进站',
   'PIT LINE':'越过维修区边界', 'NO REVERSING':'禁止倒车', 'TRACK LIMITS':'赛道限制',
-  'JUMP START':'抢跑', 'INVALID PENALTY PASS':'未按规定执行处罚',
+  'PASS UNDER YELLOW':'禁超期间超车', 'JUMP START':'抢跑', 'INVALID PENALTY PASS':'未按规定执行处罚',
 }
 function line(id:string, value:string) {
   const el = byId(id)
   if (el.textContent !== value) el.textContent = value
   el.hidden = !value
 }
-export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manual:boolean, key:string) {
+// Reuse the existing pit bar and button sizing on narrow screens.
+const buttonId = (t:Tyre) => 'pit'+t[0].toUpperCase()+t.slice(1)
+export function setupTyres(choose:(t:Tyre)=>void){
+  const bar=byId('f1PitBar')
+  for(const t of compounds){
+    let button=byId(buttonId(t))
+    if(!button){
+      button=document.createElement('button')
+      button.id=buttonId(t)
+      bar.insertBefore(button,byId('pitWet'))
+    }
+    button.onclick=()=>choose(t)
+  }
+}
+export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manual:boolean, key:string, flag='') {
   const say = (en:string, cn:string) => zh ? cn : en
   const translate = (v:string) => zh ? translations[v] ?? v : v
   const limit = run.limit + ' km/h'
@@ -29,19 +44,17 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
   health.hidden=!race
   if(race){
     const life=run.life
-    const level=life<=tyreCritical?'critical':life<=tyreWarning?'low':'good'
+    const level=run.puncture || life<=tyreCritical?'critical':life<=tyreWarning?'low':'good'
     if(health.dataset.level!==level) health.dataset.level=level
     line('tyreLife',say('LIFE ','剩余 ')+life+'%')
-    line('tyreWear',say('WEAR ','磨损 ')+(100-life)+'%')
+    line('tyreWear',Math.round(run.temperature)+'°C · '+say('WEAR ','磨损 ')+(100-life)+'%')
     const fill=byId('tyreFill')
     if(fill.style.width!==life+'%') fill.style.width=life+'%'
     let plan=''
     const change = run.weatherChange
     if (!run.active && !run.special && change && run.requested !== change) {
       const staying = !run.canBoxThisLap || run.declinedLap === run.highLap
-      plan = change === 'wet'
-        ? staying ? say('WATER · BRAKE EARLY','积水 · 提早制动') : say('WATER · FIT WETS','赛道积水 · 建议雨胎')
-        : staying ? say('DRY · SAVE TYRES','路面转干 · 注意保胎') : say('DRY · FIT SOFTS','路面转干 · 建议软胎')
+      plan = staying ? say('LOW GRIP · LIFT','抓地力低 · 收油') : say('FIT ','建议换')+tyreName(run.recommended,zh)
     } else if(!run.active && !run.special && !run.requested && run.laps>1){
       if(run.canBoxThisLap && run.declinedLap===run.highLap) plan=say('STAY OUT · MANUAL PIT','已取消 · 可手动进站')
       else if (run.canBoxThisLap && life<=tyreWarning) plan=say('BOX THIS LAP','本圈换胎')
@@ -49,27 +62,45 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
       else if (!run.changes && run.canBoxThisLap) plan=say('AUTO PIT · LAP ','自动进站 · 第 ')+Math.max(run.highLap,run.stopLap)+(zh?' 圈':'')
       else if (run.changes) plan=say('STOPS · ','已换胎 ')+run.changes+(zh?' 次':'')
     }
+    if(!run.active) {
+      if (run.heat>18) plan=say('HOT · COOL TYRES','过热 · 减速降温')
+      if (run.heat< -24) plan=say('COLD · LOW GRIP','低温 · 注意抓地力')
+      if (run.safetyStop && run.canBoxThisLap && !run.requested && run.declinedLap!==run.highLap) plan=say('PIT WINDOW','进站好时机')
+      if (run.wingDamage>0) plan=say('WING DAMAGE ','前翼受损 ')+Math.round(run.wingDamage*100)+'%'
+      if (run.puncture) plan=say('PUNCTURE · SLOW','爆胎 · 减速')
+    }
     line('tyrePlan',plan)
     const language = zh ? 'zh' : 'en'
     if (health.dataset.tips !== language) {
       health.dataset.tips = language
+      for(const t of compounds) {
+        const button=byId(buttonId(t))
+        const name=tyreName(t,zh)
+        button.title=name
+        button.setAttribute('aria-label',name)
+      }
       byId('pitSoft').title=say('Faster in the dry · 32% more wear · poor in rain','干地更快 · 干地磨损增加 32% · 积水易滑')
       byId('pitWet').title=say('Better in standing water · fast wear in the dry','积水路面更稳 · 干地加速磨损')
     }
   }
   const can = race && !run.requested && run.canChoose && (run.highLap < run.laps || run.active)
-  byId('pitSoft').hidden = byId('pitWet').hidden = !can
+  for(const t of compounds) {
+    const button=byId(buttonId(t))
+    if(button.textContent!==tyreCode(t)) button.textContent=tyreCode(t)
+    button.hidden=!can
+  }
   byId('pitCancel').hidden = !run.requested || run.locked || !!run.special
   line('pitLimiter', (auto ? say('AUTO','自动') : (manual ? say('ON','开') : say('OFF','关'))) + ' · ' + run.limit)
   byId('pitLimiter').title = say('Automatic / manual limiter · Toggle with ', '自动或手动限速 · 切换键 ') + key
   byId('pitLimiter').setAttribute('aria-pressed', String(active))
   line('f1PitState', run.requested && !run.locked ? say('BOX ', '换') +
-    (run.requested === 'wet' ? say('WET','雨胎') : say('SOFT','软胎')) : '')
+    tyreName(run.requested,zh) : '')
   const pending = run.due ?? run.special ?? run.pending[0]
   const penalty = pending ? (zh ? zhLabels : labels)[pending.kind] +
     (pending === run.special && !run.active ? pending.late ? ' · +' + rules.seconds[pending.kind] + 's' :
      say(' · BY L',' · 最迟第 ') + (pending.lap+rules.crossings) + (zh?' 圈':'') : '') : ''
   line('pitFine',penalty)
+  const tyreTime=run.serviceTime-run.repairTime
   const status = {
     RACING: near ? say('PIT ENTRY','进站') + (l.side>0?' ↗ ':' ↖ ') + Math.max(0,Math.round(-l.entry-run.s)) + ' m' : '',
     PIT_ENTRY: say('PIT ENTRY','进入维修道'),
@@ -77,9 +108,9 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
     APPROACHING_BOX: run.gap <= 2 ? say('STOP','停车') : say('APPROACH','靠近车位'),
     STOPPED: say('STOPPED','已停车'),
     PENALTY_WAIT: say('PENALTY','罚时'),
-    PIT_SERVICE: run.remaining>run.serviceTime*.8 ? say('WHEEL GUNS','松开轮毂螺母') :
-      run.remaining>run.serviceTime*.37 ? say('TYRE CHANGE','正在换胎') :
-      run.remaining>run.serviceTime*.13 ? say('LOCK WHEELS','锁紧螺母') : say('JACKS DOWN','落车'),
+    PIT_SERVICE: run.remaining>tyreTime ? say('FRONT WING','更换前翼') : run.remaining>tyreTime*.8 ? say('WHEEL GUNS','松开轮毂螺母') :
+      run.remaining>tyreTime*.37 ? say('TYRE CHANGE','正在换胎') :
+      run.remaining>tyreTime*.13 ? say('LOCK WHEELS','锁紧螺母') : say('JACKS DOWN','落车'),
     RELEASE: say('HOLD','等待放车'),
     PIT_EXIT: say('PIT EXIT','出站')+(l.side>0?' ↖':' ↗'),
   }[run.stage]
@@ -91,8 +122,8 @@ export function pitHUD(run:PitRun, race:boolean, zh:boolean, auto:boolean, manua
   line('pitSpeed', active ? say('PIT LIMITER ACTIVE','限速已开启') + ' · ' + limit :
     run.limited || near || run.stage === 'PIT_ENTRY' ? say('LIMIT','限速') + ' · ' + limit : '')
   const notice = run.note.split(' · ')[0]
-  line('pitNotice', translate(run.warning || notice) + (run.stopped && run.active ?
+  line('pitNotice', (flag || translate(run.warning || notice)) + (run.stopped && run.active ?
     '  ' + say('STOP ', '停车 ') + run.stopped.toFixed(1) + 's' : ''))
-  byId('pitNotice').classList.toggle('danger',!!run.warning)
+  byId('pitNotice').classList.toggle('danger',!!run.warning || !!flag)
   byId('f1Hud').classList.toggle('inPit',run.active)
 }

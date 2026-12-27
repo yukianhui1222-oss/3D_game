@@ -227,6 +227,12 @@ export class RaceControl {
       pitSeconds: this.pits.remaining,
       compound: this.pits.compound,
       tyreLife: this.pits.life,
+      tyreTemperature: Math.round(this.pits.temperature),
+      puncture: this.pits.puncture,
+      wingDamage: this.pits.wingDamage,
+      floorDamage: this.pits.floorDamage,
+      engineDamage: this.pits.engineDamage,
+      localWater: this.pits.localWater,
       tyreChanges: this.pits.changes,
       requestedCompound: this.pits.requested,
     }

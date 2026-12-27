@@ -1,20 +1,13 @@
 import { boxAt, pitLayout, type PitLayout, labels, pitLimit, rules, station, type Sanction } from './pit-rules.ts'
 
-export type Tyre = 'soft' | 'wet'
-export type Compound = Tyre | 'standard'
-// Arcade calibration. The gap between thresholds prevents repeated box calls
-// when the rain fluctuates or the racing line is still drying.
-export const wetCrossover = .5, dryCrossover = .22
-export const gridTyre = (water: number): Compound => water >= wetCrossover ? 'wet' : 'standard'
-const ramp = (v: number) => {
-  const x = Math.max(0, Math.min(1, v))
-  return x*x*(3-2*x)
-}
+import { crossover, gridTyre, heatLoss, ramp, rubber, tyreGrip, tyrePace, unit, wearFactor, type Tyre } from './tyres.ts'
+export type { Tyre, Tyre as Compound } from './tyres.ts'
+export { gridTyre } from './tyres.ts'
 export type PitStage = 'RACING' | 'PIT_ENTRY' | 'PIT_LIMITED' | 'APPROACHING_BOX' | 'STOPPED'
   | 'PENALTY_WAIT' | 'PIT_SERVICE' | 'RELEASE' | 'PIT_EXIT'
 export type Penalty = { id: number; kind: Sanction; lap: number; late: boolean; served: boolean }
-export type Traffic = { d: number; side: number; pace: number; team: number; held: boolean; merging?:boolean }
-export type Load = { steer?:number; brake?:boolean; wet?:number }
+export type Traffic = { id?:string; d: number; side: number; pace: number; team: number; held: boolean; merging?:boolean; done?:boolean }
+export type Load = { steer?:number; brake?:boolean; wet?:number; localWater?:number; slip?:number }
 export const tyreWarning=30, tyreCritical=15
 export type Context = { blocked?: boolean; unsafe?: boolean; traffic?: boolean }
 export function surroundings(me: Traffic, field: Traffic[], length: number, l:PitLayout): Context {
@@ -38,17 +31,63 @@ export class PitRun {
   layout: PitLayout
   limit: number
   stage: PitStage = 'RACING'
-  compound: Compound = 'standard'
+  compound: Tyre = 'standard'
   water = 0
-  private changeFor(set: Compound): Tyre | null {
-    if (set === 'wet') return this.water <= dryCrossover ? 'soft' : null
-    return this.water >= wetCrossover ? 'wet' : null
+  localWater = 0
+  temperature = 82
+  wingDamage = 0
+  floorDamage = 0
+  engineDamage = 0
+  puncture = false
+  repairTime = 0
+  neutralised = false
+  forecastRain: number | null = null
+  forecastIn = 9999
+  get projectedWater() {
+    if(this.forecastRain===null) return this.water
+    const toBox=this.active?Math.max(0,this.gap)/18+4:(this.highLap*this.length-this.lastD-this.layout.entry)/55+10
+    if(this.forecastIn>Math.min(32,toBox)) return this.water
+    // Account for surface lag when a front is due before the stop.
+    return this.water+(this.forecastRain-this.water)*unit((toBox-this.forecastIn+3)/11)
   }
-  get weatherChange() { return this.changeFor(this.compound) }
+  private impactLock = 0
+  private baldDistance = 0
+  private get drySet(): Tyre {
+    // Estimate life needed from pit exit to the flag at typical race load.
+    const distance = Math.max(1,this.laps-this.highLap)
+    const load = distance * 72 / this.stopLap
+    return load>79?'hard':load>63?'standard':'soft'
+  }
+  get weatherChange() { return crossover(this.compound,this.water,this.drySet) }
   get recommended(): Tyre {
-    // Hold a booked set through marginal conditions until the opposite crossover.
     const plan = this.requested ?? this.compound
-    return this.changeFor(plan) ?? (plan === 'wet' ? 'wet' : 'soft')
+    return crossover(plan,this.projectedWater,this.drySet) ?? (plan==='wet'||plan==='inter'?plan:this.drySet)
+  }
+  get heat() { return this.temperature-rubber[this.compound].temp }
+  get needsRepair() { return this.puncture || this.wingDamage>=.3 }
+  get power() { return (1-.34*this.engineDamage)*(this.puncture ? .38 : 1) }
+  get safetyStop() {
+    return this.neutralised && this.life<66 && this.highLap>=this.stopLap-1 && !this.changes
+  }
+  // Normal speed lost in a single contact, in m/s. Sustained wall scrapes count once.
+  impact(loss:number,front=1) {
+    if(this.active || this.impactLock>0 || !Number.isFinite(loss) || loss<8) return false
+    this.impactLock=.85
+    const severity=unit((loss-6)/33)
+    this.wingDamage=unit(this.wingDamage+severity*(.4+.95*unit(front)))
+    this.floorDamage=unit(this.floorDamage+severity*.55)
+    this.engineDamage=unit(this.engineDamage+unit((loss-19)/40)*.75)
+    if(loss>=39 || (loss>=22 && this.life<16)) this.puncture=true
+    return true
+  }
+  private thermalStep(dt:number,speed:number,load?:Load) {
+    this.impactLock=Math.max(0,this.impactLock-dt)
+    const pace=unit(speed/70), wet=this.localWater
+    const push=unit(Math.abs(load?.steer??0))*pace*25+(load?.brake?20*pace:0)+unit((load?.slip??0)/5)*22
+    const tread=this.compound==='wet'?36:this.compound==='inter'?21:0
+    const target=34+Math.sqrt(pace)*(64+tread-72*wet)+push
+    const tau=this.compound==='soft'?9:this.compound==='hard'?18:12
+    this.temperature=Math.min(155,this.temperature+(target-this.temperature)*(1-Math.exp(-dt/(speed<3?36:tau))))
   }
   requested: Tyre | null = null
   penalties: Penalty[] = []
@@ -69,7 +108,8 @@ export class PitRun {
       this.lastD<this.highLap*this.length-this.layout.splitIn
   }
   get dueForTyres() {
-    return this.canBoxThisLap && (!!this.weatherChange || this.life<=tyreWarning || (!this.changes && this.highLap>=this.stopLap))
+    const weatherStop=!!this.weatherChange && this.recommended!==this.compound
+    return this.canBoxThisLap && (this.needsRepair || this.safetyStop || weatherStop || this.life<=tyreWarning || (!this.changes && this.highLap>=this.stopLap))
   }
   get autoBox() {
     const toEntry=this.highLap*this.length-this.lastD-this.layout.entry
@@ -83,17 +123,20 @@ export class PitRun {
     if(travel<=0) return
     this.wearDistance=d
     if(this.active || speed<=0 || travel>10) return
-    const wet=this.water
+    const wet=this.localWater
     const pace=Math.min(1,speed/90)
     const stress=.88+.22*pace*pace+.14*Math.min(1,Math.abs(load?.steer??0))*pace+
       (load?.brake ? .16*pace : 0)
     // Hot slicks trade stint length for pace. Wets shed tread rapidly
     // without cooling water, even when the sky still looks overcast.
-    const rubber = this.compound === 'wet' ? .89 + .86 * (1-ramp(wet/.54))
-      : this.compound === 'soft' ? 1.32 + .16 * wet : 1
+    const loadFactor=wearFactor(this.compound,wet,this.temperature)
     // Arcade scaling: the opening set reaches its window around mid-race.
     const rate=this.laps===1 ? 24 : 72/this.stopLap
-    this.wear=Math.min(100,this.wear+rate*stress*rubber*travel/this.length)
+    this.wear=Math.min(100,this.wear+rate*stress*loadFactor*travel/this.length)
+    if(this.wear>=100) {
+      this.baldDistance+=travel
+      if(this.baldDistance>=Math.min(450,.09*this.length)) this.puncture=true
+    }
   }
   warning = ''
   note = ''
@@ -114,6 +157,8 @@ export class PitRun {
   constructor(id: string, length: number, laps: number, team: number, water = 0) {
     this.water = water
     this.compound = gridTyre(water)
+    this.localWater = water
+    this.temperature = rubber[this.compound].temp-14
     this.length = length
     this.laps = laps
     this.team = team
@@ -162,21 +207,20 @@ export class PitRun {
   // less absolute grip in standing water than fresh slicks on dry asphalt.
   private get degradation() { return ramp((this.wear - 43) / 57) }
   grip(wet: number) {
-    const water = ramp((wet - .16) / .84)
-    const base = this.compound === 'wet' ? .84 + .38 * ramp(wet/.79)
-      : this.compound === 'soft' ? 1.095 - .65 * water : 1 - .48 * water
-    return base * (1 - .32 * this.degradation)
+    const aero=(1-.27*this.wingDamage)*(1-.19*this.floorDamage)
+    return tyreGrip(this.compound,wet)*(1-.32*this.degradation)*
+      (1-heatLoss(this.compound,this.temperature))*aero*(this.puncture ? .42 : 1)
   }
   // Standing water lifts slicks progressively at speed. No random steering kicks.
   aquaplaning(wet: number, speed: number) {
     if (this.compound === 'wet') return 0
-    return ramp((wet-.39)/.53) * ramp((speed-24)/44) * (.78 + .22*this.degradation)
+    const film=this.compound==='inter' ? .57*ramp((wet-.61)/.39) : ramp((wet-.39)/.53)
+    return film * ramp((speed-24)/44) * (.78 + .22*this.degradation)
   }
   // Signed change in unboosted cruising speed (m/s), separate from DRS.
   paceBonus(wet: number) {
-    const delta = this.compound === 'wet' ? -4.5 + 3.5*ramp(wet/.65)
-      : (this.compound === 'soft' ? 2.1 : 0) - (this.compound === 'soft' ? 15 : 11)*ramp((wet-.18)/.82)
-    return delta - 4.5*this.degradation
+    return tyrePace(this.compound,wet)-4.5*this.degradation-6*this.wingDamage-12*this.engineDamage-
+      5*this.floorDamage-(this.puncture?44:0)
   }
   botPace(wet: number) {
     return Math.sqrt(this.grip(wet)) * (1 + this.paceBonus(wet)/180)
@@ -196,6 +240,8 @@ export class PitRun {
     } else if (this.requested && !this.servedHere) {
       this.stage = 'PIT_SERVICE'
       this.serviceTime = rules[this.requested] + rules.variance * ((this.team * 13 + this.visits * 7) % 11) / 10
+      this.repairTime = this.wingDamage>0 ? 2+Math.ceil(this.wingDamage*4) : 0
+      this.serviceTime += this.repairTime
       this.remaining = this.serviceTime
     } else this.stage = 'RELEASE'
   }
@@ -217,6 +263,8 @@ export class PitRun {
   }
   step(dt: number, d: number, side: number, speed: number, traffic: Context = {},load?:Load) {
     this.water = Math.min(1,Math.max(0,load?.wet ?? this.water))
+    this.localWater=unit(load?.localWater??this.water)
+    this.thermalStep(dt,speed,load)
     this.wearStep(d,speed,load)
     const prev = this.lastD, oldSide = this.lastSide, prevSpeed = this.previousSpeed
     const s = station(d, this.length), last = prev - (d - s)
@@ -294,7 +342,9 @@ export class PitRun {
           return
         }
         this.compound = this.requested!
-        this.wear = 0
+        this.wear = this.baldDistance = this.wingDamage = 0
+        this.temperature = rubber[this.compound].temp-21
+        this.puncture = false
         this.changes++
         this.requested = null
         this.servedHere = true
