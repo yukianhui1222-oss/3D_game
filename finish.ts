@@ -7,16 +7,22 @@ type Rival = { finish: number; d: number; pace: number }
 export const views = ['Orbit', 'Front', 'Crane', 'Side', 'Chase'] as const
 const shotSeconds = 4.6
 
+export function circuitKey(id: string, laps: number) {
+  return 'circuit.' + id + '.' + laps + 'laps'
+}
+
+export function projectedFinish(finishLine: number, elapsed: number, rival: Rival) {
+  return rival.finish || elapsed + Math.max(0, finishLine - rival.d) / Math.max(1, rival.pace)
+}
+
 // Project pending finishes only for the penalty window. No changes to the
 // opponents' clocks or to the result as cars pass each other on the run-out.
 export function circuitResult(course: Circuit, elapsed: number, penalty: number, rivals: Rival[], laps = 2) {
   const total = elapsed + penalty
-  const ahead = rivals.filter(({ finish, d, pace }) => {
-    if (finish) return finish <= total
-    return penalty > 0 && (course.length * laps - d) / Math.max(1, pace) <= penalty
-  })
+  const ahead = rivals.filter(car =>
+    (car.finish || penalty > 0) && projectedFinish(course.length * laps, elapsed, car) <= total)
   const place = ahead.length + 1
-  const suffix = ['ST', 'ND', 'RD'][place - 1] ?? 'TH'
+  const suffix = place >= 11 && place <= 13 ? 'TH' : ['ST', 'ND', 'RD'][place % 10 - 1] ?? 'TH'
   return { total, place, label: place + suffix }
 }
 

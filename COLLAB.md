@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Race flow** — `snapshot().sessionBest` is the best valid lap in this session. `bestLap` remains the saved ghost benchmark. `gridPosition` is one-based, `gridSlot(i)` zero-based. Local GP total times use `nr.circuit.<track>.<laps>laps`. Legacy mixed-distance records remain in storage. An estimated finish gap is prefixed with `~`. Multiplayer start adds `countdownMs` with a 6000 ms fallback.
+
 - **GP strategy** — `PitRun` exposes temperature in °C, water and localWater (0–1), wingDamage, floorDamage, engineDamage (0–1), puncture, repairTime, recommended and neutralised. Existing pit bar, tyre plan, notices and tower carry the readouts. Bindings 1–5 request S/M/H/I/W, T calls the engineer. Manual choices override automatic calls. No new layout or CSS required. Pit sync carries server climate, forecast and race control. Flag phases are green, local yellow, VSC, safety car, red and restart. Game timings are compressed for short races.
 
 - **Tyre strategy** — Dry starts use medium, damp starts intermediate from 24% water, full wet from 55%. The slick-to-intermediate call starts at 28%, wet-to-intermediate at 41%, back to dry at 17%. Forecast and time to the box refine the call. Cancellation lasts one lap. Persistent floor and engine damage affect performance; tyre service clears punctures and repairs the front wing. A completed pass under caution adds five seconds, excluding pit and stationary traffic. Red flags pause race and service clocks; weather continues.

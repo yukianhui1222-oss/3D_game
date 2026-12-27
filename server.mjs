@@ -41,11 +41,13 @@ function syncPit(room,player,correct=false) {
   else send(player.ws,data)
   broadcast(room,data,player.id)
 }
-function results(room,player) {
+function results(room,player,onlyChanges=false) {
   const a = player.race
   const place = 1 + room.classified.filter(time=>time<player.finish).length +
     room.grid.cars.filter(b=>b.finish && b.finish <= player.finish).length +
     room.players.filter(p => p !== player && p.finish && p.finish < player.finish).length
+  if (onlyChanges && player.place === place) return
+  player.place = place
   broadcast(room,{type:'finish',id:player.id,time:player.finish,added:a.run.addition,place,dsq:a.run.dsq})
 }
 function publicRoomsSnapshot() {
@@ -90,10 +92,13 @@ function launchRoom(room, quick = true) {
   if (!Number.isInteger(room.weather) || room.weather<0 || room.weather>9) room.weather = 0
   const course = circuits[room.track]
   const count = quick ? Math.max(0,MATCH_GRID_SIZE-room.players.length) : 0
+  // A lobby departure may leave a hole where the first backfill car will spawn.
+  room.players.forEach((player, i) => { player.slot = i })
   room.grid = backfill(course,room.laps,room.players.length,count,room.weather)
   room.classified = []
   room.lastFlag = room.grid.control.state.phase
-  room.green = performance.now()+6000
+  const countdownMs = 6000
+  room.green = performance.now()+countdownMs
   room.tick = 0
   for (const p of room.players) {
     p.finish = 0
@@ -106,7 +111,7 @@ function launchRoom(room, quick = true) {
     track: room.track,
     weather: room.weather,
     aiCount: count, laps: room.laps,
-    startAt: Date.now() + 6000,
+    startAt: Date.now() + countdownMs, countdownMs,
     players: roomSnapshot(room).players,
   })
   broadcastRoomList()
@@ -153,9 +158,6 @@ function removePlayer(ws) {
     room.hostId = room.players[0].id
     room.players[0].ready = true
   }
-  if (room.isPublic && !room.started && room.players.length < 2) {
-    room.matchCountdown = null
-  }
   broadcast(room, { type: 'left', id: left.id })
   broadcast(room, roomSnapshot(room))
   emitMatchStatus(room)
@@ -188,7 +190,9 @@ setInterval(()=>{
   for (const room of rooms.values()) {
     if (!room.started || now < room.green) continue
     const humans = room.players.filter(p=>!p.finish && !p.race.run.dsq).map(p=>p.race.traffic)
-    if (!humans.length) continue
+    // Keep simulating through outstanding time penalties, even after the last human crosses.
+    const pending = room.players.filter(p => p.finish && p.finish > room.tick/60-room.grid.paused)
+    if (!humans.length && !pending.length) continue
     const until = Math.floor((now-room.green)*.06)
     const old = room.tick
     while (room.tick<Math.min(until,old+15)) room.grid.tick(1/60,++room.tick/60,humans)
@@ -198,7 +202,10 @@ setInterval(()=>{
       room.lastFlag=control.phase
       broadcast(room,{type:'control',control})
     }
-    if (room.grid.cars.length && old!==room.tick) broadcast(room,{type:'grid',cars:room.grid.snapshot()})
+    if (room.grid.cars.length && old !== room.tick) {
+      broadcast(room,{type:'grid',cars:room.grid.snapshot()})
+      for (const p of pending) results(room,p,true)
+    }
   }
 },66)
 

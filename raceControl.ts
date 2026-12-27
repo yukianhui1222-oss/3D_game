@@ -64,6 +64,7 @@ export class RaceControl {
   private previous: Sample = [0, 0, 0, 0]
   private recording: Sample[] = []
   private replay: Sample[] = []
+  private sessionBest: number | null = null
   private best: number | null = null
   pits = new PitRun('', 1, 2, 0)
 
@@ -91,17 +92,18 @@ export class RaceControl {
     this.pits = new PitRun('', 1, this.laps, 0)
   }
 
-  begin(course: Circuit, setup: string, wet: number, solo: boolean, fresh: boolean, team = 0) {
+  begin(course: Circuit, setup: string, wet: number, solo: boolean, fresh: boolean, team = 0, opponents = 4, formula = false) {
     const key = 'neon.ghost.v1.' + course.id + '.' + setup
     if (key !== this.key || fresh || !solo) this.grid = []
     this.phase = solo && (this.qualify || (!fresh && this.qualifying)) ? 'qualifying' : 'race'
     this.qualify = false
-    if (this.qualifying) this.grid = qualifyingTimes(course, wet)
+    if (this.qualifying) this.grid = qualifyingTimes(course, wet, opponents, formula)
     this.length = course.length
     if (this.key !== key) {
       this.key = key
       this.replay = loadReplay(key, course.length)
     }
+    this.sessionBest = null
     this.best = this.replay.at(-1)?.[0] ?? null
     this.lap = 1
     this.startTime = this.splitTime = this.sector = 0
@@ -114,11 +116,15 @@ export class RaceControl {
     this.field.reset(Math.floor(Math.random() * 4294967296))
   }
 
+  gridSlot(i: number) {
+    return this.grid.indexOf(i)
+  }
+
   // The player always occupies distance zero. Translate the staggered grid
   // around that slot to preserve the existing two-lap progress counter.
   placeRival(car: Rival, i: number) {
-    if (this.grid.length !== 5) return
-    const gap = this.grid.indexOf(4) - this.grid.indexOf(i)
+    if (this.qualifying || i >= this.grid.length - 1) return
+    const gap = this.gridSlot(this.grid.length - 1) - this.gridSlot(i)
     car.d = 8 * gap
     car.side = gap % 2 ? -3.8 : 3.8
   }
@@ -128,6 +134,10 @@ export class RaceControl {
 
   resetCar() {
     this.field.overtaking.resetPlayer()
+    this.invalidateLap()
+  }
+  invalidateLap() {
+    if (!this.valid) return
     this.valid = false
     this.recording = []
   }
@@ -163,6 +173,7 @@ export class RaceControl {
     const end = interpolate(prev, current, crossing)
     this.last = this.sectors
     const duration = crossing - this.startTime
+    if (this.valid) this.sessionBest = Math.min(this.sessionBest ?? Infinity, duration)
     if (this.valid && (this.best === null || duration < this.best)) {
       this.best = duration
       if (this.recording.length < sampleLimit) {
@@ -218,10 +229,11 @@ export class RaceControl {
       lapTime,
       valid: this.valid,
       bestLap: this.best,
+      sessionBest: this.sessionBest,
       sectorTimes: [...this.sectors],
       lastSectors: [...this.last],
       ghost,
-      gridPosition: this.grid.length === 5 ? this.grid.indexOf(4) + 1 : null,
+      gridPosition: this.grid.length && !this.qualifying ? this.gridSlot(this.grid.length - 1) + 1 : null,
       pitState: this.pits.locked ? 'servicing' : this.pits.active ? (this.pits.s >= this.pits.layout.limitOut ? 'exit' : 'entry') :
         this.pits.requested ? 'requested' : 'none',
       pitSeconds: this.pits.remaining,

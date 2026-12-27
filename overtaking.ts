@@ -1,10 +1,10 @@
 import { clamp, type Circuit } from './race.ts'
 import { calendar } from './calendar.ts'
 
-export type Traffic = { d: number; side: number; pace: number }
+export type Traffic = { d: number; side: number; pace: number; finish?: number }
 type Zone = readonly [detection: number, opening: number, closing: number]
 
-// Arcade zones measured on our splines, in metres from the second-lap line.
+// Arcade zones measured on our splines, in metres from each lap line, enabled after lap one.
 // Leave room for braking before the next turn, including for a boosted car.
 export const zones: Record<string, readonly Zone[]> = {
   ...Object.fromEntries(calendar.map(c => [c.id, c.drs])),
@@ -64,19 +64,21 @@ function driver() {
 // One detector per car. Store actual crossing times instead of estimating
 // a time gap from distance, which is unreliable when leaving a slow corner.
 export class Overtaking {
-  private drivers = Array.from({ length: 5 }, driver)
+  private drivers = Array.from({ length: 21 }, driver)
+  private hero = driver()
 
   reset() {
     this.drivers = this.drivers.map(driver)
+    this.hero = driver()
   }
 
   resetPlayer() {
     // A return to a checkpoint must not grant a second attempt at a detector.
-    this.drivers[4] = { ...driver(), crossed: this.player.crossed }
+    this.hero = { ...driver(), crossed: this.player.crossed }
   }
 
   get player() {
-    return this.drivers[4]
+    return this.hero
   }
 
   detect(course: Circuit, traffic: Traffic[], dt: number, elapsed: number) {
@@ -85,15 +87,17 @@ export class Overtaking {
     // of which car happens to have the lower array index.
     for (let i = 0; i < traffic.length; i++) {
       const car = traffic[i]
-      const state = this.drivers[i === traffic.length - 1 ? 4 : i]
+      const state = i === traffic.length - 1 ? this.hero : this.drivers[i]
       state.detector = -1
-      const cur = car.d - course.length
+      const cur = car.d
+      const lap = Math.floor(cur / course.length)
       const prev = state.lastD
-      if (cur > prev && cur - prev <= 10) {
+      if (lap >= 1 && !car.finish && cur > prev && cur - prev <= 10) {
         for (let z = 0; z < gates.length; z++) {
-          const line = gates[z][0]
-          if (prev < line && cur >= line && state.crossed[z] === undefined) {
-            state.crossed[z] = elapsed - (dt * (cur - line)) / (cur - prev)
+          const line = lap * course.length + gates[z][0]
+          const key = lap * gates.length + z
+          if (prev < line && cur >= line && state.crossed[key] === undefined) {
+            state.crossed[key] = elapsed - (dt * (cur - line)) / (cur - prev)
             state.detector = z
           }
         }
@@ -112,13 +116,13 @@ export class Overtaking {
     target = Infinity,
   ) {
     const car = traffic[index]
-    const state = this.drivers[index === traffic.length - 1 ? 4 : index]
-    const distance = car.d - course.length
+    const state = index === traffic.length - 1 ? this.hero : this.drivers[index]
+    const distance = car.d
     const speed = clamp((car.pace - 15) / 25, 0, 1)
     let wake = 0
-    if (accelerating && speed && distance < course.length) {
+    if (accelerating && speed) {
       for (const other of traffic) {
-        if (other === car || other.pace < 18 || other.d >= 2 * course.length) continue
+        if (other === car || other.pace < 18 || other.finish) continue
         const gap = course.delta(other.d, car.d)
         if (gap <= 4 || gap >= 60) continue
         const alignment = clamp(1 - Math.abs(other.side - car.side) / 3.2, 0, 1)
@@ -129,15 +133,20 @@ export class Overtaking {
     if (state.draft < 0.001 || !accelerating || !speed) state.draft = 0
     const z = state.detector
     if (z >= 0) {
-      const time = state.crossed[z]
-      const close = this.drivers.some(
-        (other) => time > other.crossed[z] && time - other.crossed[z] <= 1 + 1e-8,
-      )
+      const gates = zones[course.id]
+      const lap = Math.floor(distance / course.length)
+      const key = lap * gates.length + z
+      const time = state.crossed[key]
+      const close = traffic.some((other, i) => {
+        if (i === index || other.finish) return false
+        const ahead = i === traffic.length - 1 ? this.hero : this.drivers[i]
+        const gap = time - ahead.crossed[key]
+        return gap > 0 && gap <= 1 + 1e-8
+      })
       if (close) {
-        const gates = zones[course.id]
         state.drs = 'armed'
-        state.open = gates[z][1]
-        state.stop = gates[z][2]
+        state.open = lap * course.length + gates[z][1]
+        state.stop = lap * course.length + gates[z][2]
       }
     }
     if (

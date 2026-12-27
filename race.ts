@@ -373,7 +373,7 @@ export class Progress {
     return this.high >= this.laps * this.course.length
   }
   get checkpoint() {
-    return Math.floor(this.high / 75) * 75
+    return this.high < 0 ? this.high : Math.floor(this.high / 75) * 75
   }
   reset() {
     this.distance = this.checkpoint

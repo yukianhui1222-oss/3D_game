@@ -34,7 +34,7 @@ import {
   tierLaps,
 } from './ranked.ts'
 import { styling } from './styling.ts'
-import { circuitResult, CooldownLap, views } from './finish.ts'
+import { circuitKey, projectedFinish, circuitResult, CooldownLap, views } from './finish.ts'
 import { celebration } from './celebration.ts'
 import { duration, filmCamera, grid, lenses, type Film } from './cinematics.ts'
 import { skies, Weather, brakingFactor, gripFactor } from './weather.ts'
@@ -119,7 +119,8 @@ const time = (s: number) => {
 }
 const get = (key: string) => {
   try {
-    return Number(localStorage.getItem('nr.' + key)) || 0
+    const value = Number(localStorage.getItem('nr.' + key))
+    return Number.isFinite(value) ? value : 0
   } catch {
     return 0
   }
@@ -296,7 +297,8 @@ async function init() {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.09, 850)
   const monzaIdx = Math.max(0, circuits.findIndex((c) => c.id === 'monza'))
-  let choice = monzaIdx
+  const savedTrack = get('gpTrack') - 1
+  let choice = Number.isInteger(savedTrack) && circuits[savedTrack] ? savedTrack : monzaIdx
   let course = circuits[choice]
   let world = buildWorld(scene, course)
   const crews = createCrews(scene)
@@ -647,6 +649,14 @@ async function init() {
       document.body.classList.remove('inWorkshop')
       round = i
       event = events[i]
+      // Tour targets are calibrated for a two-lap, five-car field.
+      if (event[1] === 'race') {
+        savedLaps = lapCount
+        savedAI = aiCount
+        tourRace = true
+        lapCount = 2
+        aiCount = 4
+      }
       mode = modeFor[event[1]]
       choice = circuits.findIndex((c) => c.id === event![2])
       weather = event[3]
@@ -687,9 +697,11 @@ async function init() {
       set('gpTrack', choice + 1)
       qualiCheck.checked = false
       raceControl.requestQualifying(false)
+      championshipRound = true
+      savedAI = aiCount
+      savedLaps = lapCount
       if (aiCount < 10) {
         aiCount = 19
-        set('aiCount', aiCount)
         updateAiLabel()
       }
       loadCourse()
@@ -726,10 +738,12 @@ async function init() {
     } catch {}
     return v
   }
+  const escHtml = (s: string) =>
+    s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch)
   const onlinePlayerLabel = (rp: RoomPlayer | undefined, fallbackSlot: number) => {
     const raw = rp?.name?.trim() || ''
     if (!raw || /^Driver(\s*\d*)?$/i.test(raw)) return `Player ${(rp?.slot ?? fallbackSlot) + 1}`
-    return raw.slice(0, 12)
+    return escHtml(raw.slice(0, 12))
   }
   function renderRoom(room: RoomState | null, selfId: string) {
     show('onlineEntry', !room)
@@ -764,7 +778,7 @@ async function init() {
     $('lobbyPlayers').innerHTML = room.players
       .map(
         (p) =>
-          `<div class="lobbyPlayer"><span class="pMeta"><i class="pDot" style="--dot:${paints[p.paint] || paints[0]}"></i><span>${p.name}${p.id === selfId ? ' (You)' : ''}</span></span><span class="pState ${p.ready ? 'ready' : ''}">${p.id === room.hostId ? 'HOST' : p.ready ? 'READY' : 'WAITING'}</span></div>`,
+          `<div class="lobbyPlayer"><span class="pMeta"><i class="pDot" style="--dot:${paints[p.paint] || paints[0]}"></i><span>${escHtml(p.name)}${p.id === selfId ? ' (You)' : ''}</span></span><span class="pState ${p.ready ? 'ready' : ''}">${p.id === room.hostId ? 'HOST' : p.ready ? 'READY' : 'WAITING'}</span></div>`,
       )
       .join('')
   }
@@ -807,12 +821,19 @@ async function init() {
     },
     onReclassified: place => {
       if (!onlineRace || state !== 'finished') return
+      // The server may revise the order when another driver beats a penalised total.
+      renderClassification(place, true)
       text('title','FINISHED  ·  POS '+place+' / '+gridSize)
       text('chequered',place===1 ? 'RACE WON' : 'RACE FINISHED')
       document.body.classList.toggle('winner',place===1)
     },
-    onExpired: () => { if (onlineRace) dialog('DISCONNECTED','Room expired',true) },
+    onExpired: () => { if (onlineRace && state !== 'finished') dialog('DISCONNECTED','Room expired',true) },
     onStatus: (ok) => {
+      if (!ok && isMenuMatchActive && !localMatchTimer) {
+        isMenuMatchActive = false
+        show('menuMatchBar', false)
+        message(lang === 'zh' ? '匹配连接中断，请重试' : 'Match disconnected. Please try again.')
+      }
       if (ok && isMenuMatchActive && localMatchTimer) {
         if (net.quickMatch(driverName(), fleet[selected].id, garagePaint[selected], choice, weather,tierLaps(loadRankedTier())))
           stopLocalMatch()
@@ -851,12 +872,17 @@ async function init() {
       // Backfill remaining grid spots with AI so total grid is always 22 cars in matchmaking!
       aiCount = Math.min(21, payload.aiCount ?? 0)
       gridSize = aiCount + onlinePlayers.length
+      // Measure preparation locally so differences between machine clocks cannot delay a start.
+      const roomCode = net.room()?.code
+      const readyBy = performance.now() + payload.countdownMs
       await Promise.all(
         payload.players.filter((p) => p.id !== net.selfId()).map((rp) => ensureRemoteModel(rp)),
       )
+      if (!onlineRace || net.room()?.code !== roomCode || !net.room()?.started) return
       loadCourse()
       applyCar()
       start(false)
+      clock = clamp((performance.now() - readyBy) / 1000, -6, -fixed)
     },
     onError: (msg) => text('onlineError', msg),
     onRooms: (rooms) => {
@@ -1717,14 +1743,7 @@ async function init() {
   const stageProfCtx = stageProfCanvas.getContext('2d')!
 
   let stageLbReqId = 0
-  const escHtml = (s: string) =>
-    s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch)
-  const fmtMs = (ms: number) => {
-    const s = ms / 1000
-    const m = Math.floor(s / 60)
-    const sec = (s % 60).toFixed(2).padStart(5, '0')
-    return `${m}:${sec}`
-  }
+  const fmtMs = (ms: number) => time(ms / 1000)
   function loadStageLeaderboard(trackId: string) {
     const reqId = ++stageLbReqId
     const rowsEl = $('stageLbRows')
@@ -2052,8 +2071,9 @@ async function init() {
     show('finishTime', false)
     last = performance.now()
   }
+  let championshipRound = false, tourRace = false
   const recordKey = () =>
-    ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
+    mode === 0 ? circuitKey(course.id, lapCount) : ['circuit', 'cruise', 'chase', 'relay'][mode] + (inCity() || !choice ? '' : '.' + course.id)
   let menuTransBusy = false
   const menuTransEl = $('menuTransition')
   function applyMenu() {
@@ -2061,13 +2081,13 @@ async function init() {
     pitView = 0
     pitAudio.reset()
     raceControl.clear()
-    if (onlineRace || isRankedMatch) {
+    if (onlineRace || isRankedMatch || championshipRound || tourRace) {
+      tourRace = false
+      championshipRound = false
       if (onlineRace) net.leave()
       lapCount = savedLaps
       aiCount = savedAI
       isRankedMatch = false
-      syncLapConfig()
-      syncQueueModeUi()
     }
     onlineRace = false
     leaveResults()
@@ -2075,7 +2095,6 @@ async function init() {
     world.openCity(false)
     world.pitSignal(raceControl.pits,[])
     show('selectTrack', !inCity())
-    show('qualiToggle', mode === 0)
     show('aiControl', mode === 0)
     show('lapControl', mode === 0)
     text('lapLabel', lang === 'zh' ? '圈数' : 'Laps')
@@ -2140,31 +2159,8 @@ async function init() {
       el.setAttribute('aria-pressed', String(i === paint)),
     )
     text('mode', tr(lang, 'mode' + mode))
-    text(
-      'sub',
-      [
-        lang === 'zh' ? `${lapCount} 圈 · ${aiCount} 位对手` :
-          lapCount + (lapCount === 1 ? ' LAP · ' : ' LAPS · ') + aiCount + (aiCount === 1 ? ' RIVAL' : ' RIVALS'),
-        'CITY · 8 SPEED TRAPS',
-        '2 PATROLS · SURVIVE 60s',
-        '8 GATES · BEAT THE CLOCK',
-      ][mode],
-    )
-    const best = get(recordKey())
-    text('record', best ? 'BEST  /  ' + (mode === 1 ? best + ' KM/H' : time(best)) : '')
+    syncQueueModeUi()
     document.querySelectorAll('#ticks i').forEach((e, i) => e.classList.toggle('lit', mode === i))
-    const isMatchSel = $('qModeMatch').getAttribute('aria-pressed') === 'true'
-    text('qModeAi', lang === 'zh' ? '人机练习' : 'VS AI')
-    text('qModeMatch', lang === 'zh' ? '匹配排位 · 22车' : 'MATCH · 22 GRID')
-    text('menuMatchCancel', lang === 'zh' ? '取消' : 'Cancel')
-    text(
-      'start',
-      isMatchSel
-        ? lang === 'zh'
-          ? '开始匹配 →'
-          : 'FIND MATCH →'
-        : tr(lang, 'startBtn'),
-    )
     ;($('start') as HTMLButtonElement).disabled = false
     const tuneName = lang === 'zh' ? ['街道', '漂移', '涡轮'][tune] : tunes[tune].name.toUpperCase()
     text('tune', tuneName + (kit().fitted.some(Boolean) ? ' +' : ''))
@@ -2172,6 +2168,20 @@ async function init() {
     $('tune').title = 'Switch handling: Street, Drift, Turbo'
     camera.fov = 46
     camera.updateProjectionMatrix()
+  }
+  function syncRaceSummary(isMatch: boolean, laps: number, opponents: number) {
+    text(
+      'sub',
+      [
+        lang === 'zh' ? `${laps} 圈 · ${opponents} 位对手` :
+          laps + (laps === 1 ? ' LAP · ' : ' LAPS · ') + opponents + (opponents === 1 ? ' RIVAL' : ' RIVALS'),
+        'CITY · 8 SPEED TRAPS',
+        '2 PATROLS · SURVIVE 60s',
+        '8 GATES · BEAT THE CLOCK',
+      ][mode],
+    )
+    const best = isMatch ? 0 : get(recordKey())
+    text('record', best ? 'BEST  /  ' + (mode === 1 ? best + ' KM/H' : time(best)) : '')
   }
   function menu() {
     const fromRace =
@@ -2298,6 +2308,7 @@ async function init() {
     pitView = 0
     pitAudio.reset()
     run = runStats()
+    rankingBase = undefined
     visits.fill(0)
     show('receipt', false)
     show('backTour', false)
@@ -2323,6 +2334,7 @@ async function init() {
     pbSectors = [null, null, null]
     lastSeenSectors = [null, null, null]
     sectorColorState = ['', '', '']
+    towerAt = 0
     trackLimitCount = 0
     jumpStartFlag = false
     reactionArmed = false
@@ -2366,11 +2378,13 @@ async function init() {
     manualLimit = false
     if (mode === 0) {
       const setup = [fleet[selected].id, tune, ...kit().fitted, weather].join('.')
-      raceControl.begin(course, setup, sky.wet, !event && !onlineRace, preview, teamIndex(fleet[selected].id))
+      progress.laps = lapCount
+      raceControl.setLaps(lapCount)
+      raceControl.begin(course, setup, sky.wet, !event && !onlineRace, preview, teamIndex(fleet[selected].id), aiCount, isFormulaId(fleet[selected].id))
     } else raceControl.clear()
     if (onlineRace) {
       const gridD = -5 - 8 * onlineSlot
-      progress.distance = raceControl.pits.lastD = gridD
+      progress.high = progress.distance = raceControl.pits.lastD = gridD
       const gridSide = onlineSlot % 2 ? -3.8 : 3.8
       const gp = course.point(gridD, gridSide)
       angle = course.yaw(gridD)
@@ -2454,27 +2468,24 @@ async function init() {
       const wantAI = mode === 0 && !raceControl.qualifying ? aiCount : 0
       const hasQualiGrid =
         mode === 0 && raceControl.qualifying === false && Boolean(raceControl.snapshot().gridPosition)
-      // Randomize starting grid order across all P1..P20 slots when not using qualifying order.
-      // Player stays anchored at d = 0 (progress counter clean), while AI cars are shuffled ahead (+d) & behind (-d).
+      // Every competitor occupies one painted slot, including the extended field.
       const totalCars = 1 + wantAI
       const playerGridPos = hasQualiGrid
         ? (raceControl.snapshot().gridPosition ?? 1) - 1
         : Math.floor(Math.random() * totalCars)
-      const aiSlots: number[] = []
-      for (let s = 0; s < totalCars; s++) if (s !== playerGridPos) aiSlots.push(s)
+      const aiSlots = Array.from({ length: wantAI }, (_, i) =>
+        hasQualiGrid ? raceControl.gridSlot(i) : i + (i >= playerGridPos ? 1 : 0))
       if (!hasQualiGrid) {
         for (let i = aiSlots.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1))
           ;[aiSlots[i], aiSlots[j]] = [aiSlots[j], aiSlots[i]]
         }
       }
-      const gridSideFor = (relSlot: number) =>
-        (Math.abs(relSlot) % 2 ? -3.8 : 3.8)
       // Player and AI sit inside their true painted grid boxes (d = -5 - 8 * slot, side = slot % 2 ? -3.8 : 3.8).
       if (mode === 0 && !inCity()) {
         const playerD = -5 - 8 * playerGridPos
         const playerSide = playerGridPos % 2 ? -3.8 : 3.8
-        progress.distance = raceControl.pits.lastD = playerD
+        progress.high = progress.distance = raceControl.pits.lastD = playerD
         const gp = course.point(playerD, playerSide)
         angle = course.yaw(playerD)
         body.setTranslation({ x: gp.x, y: 0, z: gp.z }, true)
@@ -2491,11 +2502,7 @@ async function init() {
         // Safety/escort cars (i >= 4) are completely disabled in F1 Grand Prix mode (mode === 0).
         model.group.visible = mode === 0 ? i < 4 && i < wantAI : mode === 2 && i >= 4
         b.setEnabled(mode === 2 && i >= 4)
-        if (mode === 0 && onlineRace && i < 4 && i < wantAI) {
-          const slot = onlinePlayers.length + i
-          bot.d = -5 - 8 * slot
-          bot.side = slot % 2 ? -3.8 : 3.8
-        } else if (mode === 0 && i < 4 && i < wantAI && !hasQualiGrid) {
+        if (mode === 0 && i < 4 && i < wantAI) {
           const slot = aiSlots[i] ?? i + 1
           bot.d = -5 - 8 * slot
           bot.side = slot % 2 ? -3.8 : 3.8
@@ -2507,12 +2514,6 @@ async function init() {
         bot.pace = bot.finish = 0
         bot.sideVel = 0
         bot.yawKick = 0
-        if (i < 4 && hasQualiGrid) {
-          raceControl.placeRival(bot, i)
-          const slot = Math.max(0, Math.round(-bot.d / 8 + playerGridPos))
-          bot.d = -5 - 8 * slot
-          bot.side = slot % 2 ? -3.8 : 3.8
-        }
         const p = course.point(bot.d, bot.side)
         model.group.position.copy(p)
         const heading = course.yaw(bot.d)
@@ -2528,11 +2529,7 @@ async function init() {
         eb.model.group.visible = false
         if (!active) return
         const vis = isF1Grid ? eb.model : extraSportModels[k]
-        const slot = onlineRace
-          ? onlinePlayers.length + k + 4
-          : hasQualiGrid
-            ? k + 5
-            : aiSlots[k + 4] ?? k + 5
+        const slot = aiSlots[k + 4]
         eb.d = -5 - 8 * slot
         eb.side = slot % 2 ? -3.8 : 3.8
         eb.pace = 0
@@ -2596,21 +2593,31 @@ async function init() {
       results.push('Traps  ' + traps().filter(Boolean).length + '/' + (event?.[4] ?? route.length))
     if (chain.best > 0) results.push('Best chain  ' + chain.best)
     text('detail', [msg, results.join('  ·  ')].filter(Boolean).join('\n'))
-    const showBoard = end && mode === 0 && !raceControl.pits.dsq
+    const showBoard = end && mode === 0 && place > 0 && !raceControl.pits.dsq
     $('overlay').classList.toggle('hasBoard', showBoard)
     show('finishTeam', showBoard)
     show('finishMetrics', showBoard)
     show('finishBoard', showBoard)
-    if (showBoard) {
+    if (showBoard) renderClassification(place)
+    renderDialogActions(end, place)
+  }
+
+  // Reclassifications repeat the same race against its original totals.
+  let rankingBase: ReturnType<typeof rankingSnapshot> | undefined
+  function rankingSnapshot() {
+    return {
+      points: get('f1Points'), matches: get('rankedMatches'), wins: get('rankedWins'),
+      best: get('rankedBest'), tier: loadRankedTier(), reward: 0,
+    }
+  }
+  function renderClassification(place: number, revised = false) {
       const fSnap = raceControl.snapshot()
       const pName = fleet[selected].name
       const pMeta = f1TeamMeta[pName] ?? { color: '#33f5ff', drivers: ['YOU'] }
       $('finishTeam').innerHTML = `<span class="ftDot" style="background:${pMeta.color};color:${pMeta.color}"></span><span>${pName}</span>`
       const fmtLap = (s: number | null) => {
         if (!s || !Number.isFinite(s)) return '--:--.--'
-        const m = Math.floor(s / 60)
-        const sec = (s % 60).toFixed(2).padStart(5, '0')
-        return `${m}:${sec}`
+        return time(s)
       }
       const f1PtsTable = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
       const selfOnline = onlineRace ? onlinePlayers.find((p) => p.id === net.selfId()) : undefined
@@ -2619,8 +2626,8 @@ async function init() {
         ? onlinePlayerLabel(selfOnline, selfOnline?.slot ?? 0)
         : pTagRaw && pTagRaw !== 'DRI' ? pTagRaw : 'YOU'
       const pTyre = tyreCode(fSnap.compound)
-      const board: { code: string; color: string; d: number; tyre: string; you: boolean; finishTime?: number }[] = [
-        { code: pCode, color: pMeta.color, d: progress.distance, tyre: pTyre, you: true, finishTime: onlineRace ? (net.result?.total || undefined) : undefined },
+      const board: { code: string; color: string; d: number; tyre: string; you: boolean; finishTime?: number; estimated?: boolean }[] = [
+        { code: pCode, color: pMeta.color, d: progress.distance, tyre: pTyre, you: true, finishTime: elapsed + penalty },
       ]
       if (onlineRace) {
         for (const rp of onlinePlayers) {
@@ -2659,6 +2666,8 @@ async function init() {
             color: rivalMeta[i].color,
             d: bots[i].d,
             tyre: aiTyre(i),
+            finishTime: projectedFinish(course.length * lapCount, elapsed, bots[i]),
+            estimated: !bots[i].finish,
             you: false,
           })
         }
@@ -2669,6 +2678,8 @@ async function init() {
               color: rivalMeta[4 + k].color,
               d: eb.d,
               tyre: aiTyre(4+k),
+              finishTime: projectedFinish(course.length * lapCount, elapsed, eb),
+              estimated: !eb.finish,
               you: false,
             })
         })
@@ -2682,25 +2693,30 @@ async function init() {
       // The classified result includes time penalties and the whole grid.
       const playerRow = board.findIndex(row => row.you)
       if (place > 0 && place !== playerRow + 1) board.splice(place - 1, 0, ...board.splice(playerRow, 1))
-      const leadD = board[0]?.d ?? 0
+      const winner = board[0]
       const pIdx = board.findIndex((r) => r.you)
-      const earnedPts = f1PtsTable[pIdx] ?? 0
+      const earnedPts = f1PtsTable[place - 1] ?? 0
       // Only Ranked Match games count toward profile F1 points, matches, wins, and best finish!
       let totalSeasonPts = get('f1Points')
       let promoBanner = ''
       if (isRankedMatch) {
-        totalSeasonPts += earnedPts
+        const base = rankingBase ??= rankingSnapshot()
+        totalSeasonPts = base.points + earnedPts
         set('f1Points', totalSeasonPts)
-        set('rankedMatches', get('rankedMatches') + 1)
-        if (pIdx === 0) set('rankedWins', get('rankedWins') + 1)
-        const prevBest = get('rankedBest')
-        if (prevBest === 0 || pIdx + 1 < prevBest) set('rankedBest', pIdx + 1)
-        const curTier = loadRankedTier()
-        if (checkPromoPass(curTier, totalSeasonPts, pIdx + 1, peak)) {
+        set('rankedMatches', base.matches + 1)
+        set('rankedWins', base.wins + Number(place === 1))
+        set('rankedBest', base.best ? Math.min(base.best, place) : place)
+        const curTier = base.tier
+        const promoted = checkPromoPass(curTier, totalSeasonPts, place, peak)
+        const reward = promoted ? rankedTiers[curTier].rewardCr : 0
+        if (reward !== base.reward) {
+          profile.credits += reward - base.reward
+          base.reward = reward
+          saveRankedTier(curTier + Number(promoted))
+          hub.save()
+        }
+        if (promoted) {
           const nextIdx = curTier + 1
-          saveRankedTier(nextIdx)
-          const reward = rankedTiers[curTier].rewardCr
-          profile.credits += reward
           promoBanner =
             lang === 'zh'
               ? `晋级成功 → ${rankedTiers[nextIdx].zhName} (+${cr(reward)})`
@@ -2713,24 +2729,24 @@ async function init() {
               : `PROMO READY · TOP ${t.reqPos} & ${t.reqPeak} KM/H`
         }
       }
-      if (fSnap.bestLap && fSnap.bestLap > 5 && currentUser && !inCity()) {
+      if (!revised && fSnap.sessionBest && fSnap.sessionBest > 5 && currentUser && !inCity()) {
         void submitTrackLapRecord({
           trackId: course.id,
           userId: currentUser.id,
           driverName: cloudName || driverName(),
           carName: pName,
-          lapTimeSec: fSnap.bestLap,
+          lapTimeSec: fSnap.sessionBest,
         })
       }
       let champResultPts: number | null = null
-      if (!onlineRace && !raceControl.qualifying && !inCity()) {
+      if (!revised && championshipRound && !event && !onlineRace && !raceControl.qualifying && !inCity()) {
         const curChamp = loadChampionship(pName, pCode)
         const recorded = recordChampionshipRound(curChamp, {
           trackId: course.id,
           playerTeam: pName,
           playerCode: pCode,
           board: board.map((r) => ({ code: r.code, you: r.you })),
-          bestLap: fSnap.bestLap,
+          bestLap: fSnap.sessionBest,
         })
         if (recorded) {
           champResultPts = recorded.result.playerPts
@@ -2740,7 +2756,7 @@ async function init() {
         }
       }
       $('finishMetrics').innerHTML =
-        `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.bestLap)}</strong></div>` +
+        `<div class="fmCard purple"><small>${lang === 'zh' ? '最快单圈' : 'BEST LAP'}</small><strong>${fmtLap(fSnap.sessionBest)}</strong></div>` +
         `<div class="fmCard"><small>${lang === 'zh' ? '最高极速' : 'TOP SPEED'}</small><strong>${peak} KM/H</strong></div>` +
         (isRankedMatch
           ? `<div class="fmCard gold"><small>${lang === 'zh' ? `排位积分 · 总计 ${totalSeasonPts}` : `RANKED PTS · TOTAL ${totalSeasonPts}`}</small><strong>+${earnedPts}</strong></div>`
@@ -2760,17 +2776,22 @@ async function init() {
                 ? [{ ...board[pIdx], pos: pIdx }]
                 : [{ ...board[cap - 1], pos: cap - 1 }]),
             ]
-      const avgSpd = Math.max((progress.distance / Math.max(elapsed, 1)) * 1.0, 52)
+      const avgSpd = Math.max(progress.distance / Math.max(elapsed, 1), 1)
+      const finishAt = (row: typeof winner) =>
+        row.finishTime ?? elapsed + Math.max(0, course.length * lapCount - row.d) / avgSpd
       $('finishRows').innerHTML = shown
         .map((r, i) => {
-          const gap = r.pos === 0 ? (lang === 'zh' ? '冠军' : 'WINNER') : '+' + Math.max(0, (leadD - r.d) / avgSpd + (r.you ? penalty : 0)).toFixed(2) + 's'
+          const estimated = r.estimated || winner.estimated || !r.finishTime || !winner.finishTime
+          const gap = r.pos === 0 ? (lang === 'zh' ? '冠军' : 'WINNER')
+            : (estimated ? '~+' : '+') + Math.max(0, finishAt(r) - finishAt(winner)).toFixed(2) + 's'
           const pts = f1PtsTable[r.pos] ?? 0
           const cls = `fbRow${r.you ? ' you' : ''}${r.pos < 3 ? ' p' + (r.pos + 1) : ''}`
           return `<div class="${cls}" style="animation-delay:${(i * 0.045).toFixed(3)}s"><span class="fbPos">${r.pos + 1}</span><span class="fbBar" style="background:${r.color}"></span><span class="fbCode">${r.code}</span><span class="fbTyre"><span class="twTyre t-${r.tyre}">${r.tyre}</span></span><span class="fbGap">${gap}</span><span class="fbPts${pts ? ' scored' : ''}">${pts ? '+' + pts : '—'}</span></div>`
         })
         .join('')
       requestAnimationFrame(fitFinishOverlay)
-    }
+  }
+  function renderDialogActions(end: boolean, place: number) {
     text('again', end && onlineRace ? (lang === 'zh' ? '返回主页' : 'HOME') : end ? (lang === 'zh' ? '再来一局' : 'RACE AGAIN') : lang === 'zh' ? '继续比赛' : 'RESUME')
     text('tag', modes[mode].toUpperCase() + (inCity() ? '' : '  /  ' + course.name.toUpperCase()))
     show('backTour', !!event)
@@ -2868,7 +2889,8 @@ async function init() {
     }
   }
   const syncQueueModeUi = () => {
-    const isMatch = queueMode === 'match'
+    const isMatch = mode === 0 && queueMode === 'match'
+    show('qualiToggle', mode === 0 && !isMatch)
     const lockedLaps = tierLaps(loadRankedTier())
     $('qModeAi').setAttribute('aria-pressed', String(!isMatch))
     $('qModeMatch').setAttribute('aria-pressed', String(isMatch))
@@ -2879,8 +2901,6 @@ async function init() {
     $('lapControl').classList.toggle('isLocked', isMatch)
     $('aiControl').classList.toggle('isLocked', isMatch)
     if (isMatch) {
-      progress.laps = lockedLaps
-      raceControl.setLaps(lockedLaps)
       text('lapValue', String(lockedLaps))
       ;($('lapMinus') as HTMLButtonElement).disabled = true
       ;($('lapPlus') as HTMLButtonElement).disabled = true
@@ -2894,6 +2914,7 @@ async function init() {
       ;($('aiPlus') as HTMLButtonElement).disabled = aiCount >= 19
     }
     if (state === 'menu') {
+      syncRaceSummary(isMatch, isMatch ? lockedLaps : lapCount, isMatch ? 21 : aiCount)
       text(
         'start',
         isMatch
@@ -2902,7 +2923,6 @@ async function init() {
       )
     }
   }
-  syncQueueModeUi()
   $('qModeAi').onclick = () => {
     stopLocalMatch()
     isMenuMatchActive = false
@@ -2925,6 +2945,7 @@ async function init() {
     syncQueueModeUi()
   }
   const beginMenuMatch = () => {
+    if (isMenuMatchActive || onlineRace) return
     stopLocalMatch()
     isMenuMatchActive = true
     show('menuMatchBar', true)
@@ -2960,9 +2981,6 @@ async function init() {
         savedLaps = lapCount
         lapCount = tierLaps(loadRankedTier())
         aiCount = 21
-        const lockedLaps = tierLaps(loadRankedTier())
-        progress.laps = lockedLaps
-        raceControl.setLaps(lockedLaps)
         if (mode === 0 && !event) raceControl.requestQualifying(false)
         start(true)
       } else {
@@ -2971,6 +2989,7 @@ async function init() {
     }, 1000)
   }
   $('start').onclick = () => {
+    if (onlineRace || isMenuMatchActive) return
     if (mode === 0 && !event && queueMode === 'match') {
       beginMenuMatch()
       return
@@ -3581,14 +3600,15 @@ async function init() {
       const player = { d: progress.distance, side: road.offset, pace: Math.max(0, pace) }
       speedGain = raceControl.field.step(
         course,
-        rivals,
+        rivals.slice(0, aiCount),
         player,
         fixed,
         elapsed,
         sky.wet,
         event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.34 : 1.18,
-        !caution && throttle && !brake && !key('drift') && aligned > 0.96,
+        !caution && !assisted && !pit.puncture && throttle && !brake && !key('drift') && aligned > 0.96,
         lapCount, controlled, pitDrivers.slice(0,4).map(driver => driver.run.botPace(driver.run.localWater)),botLimits,
+        pitCars.slice(4, aiCount),
       )
     }
     const pop = box.tick(fixed, forward, throttle, boosted, handling.wheelspin)
@@ -3878,6 +3898,9 @@ async function init() {
       pitAudio.update(pit, sound && !document.hidden ? audio : undefined)
       if (pit.dsq && !onlineRace) return disqualified()
     }
+    const excursion = mode === 0 && n && trackLimits.crossed(course, n, q, angle, hero)
+    const outside = excursion && !onlineRace && !apron && !pit.active
+    if (trackLimits.offTrack && !apron && !pit.active) raceControl.invalidateLap()
     if (n && raceControl.update(elapsed, progress.distance, n.offset, angle, penalty)) {
       start()
       accumulator = fixed // The outer loop consumes this step after the grid reset.
@@ -3885,13 +3908,7 @@ async function init() {
     }
     hero.steerFront(handling.steer)
     // One warning per excursion in solo GP, even for a long or low-speed cut.
-    if (
-      mode === 0 &&
-      !onlineRace &&
-      n &&
-      trackLimits.crossed(course, n, q, angle, hero) &&
-      !apron && !pit.active
-    ) {
+    if (outside) {
       trackLimitCount++
       if (trackLimitCount <= 2) {
         showFiaBanner(
@@ -4159,22 +4176,19 @@ async function init() {
     show('f1Dash', isF1Dash)
     const showTower = mode === 0 && !raceControl.qualifying && (onlineRace ? onlinePlayers.length + aiCount > 1 : aiCount > 0)
     show('f1Tower', showTower)
-    let towerMaxRows = 12
-    if (showTower) {
+    if (showTower && (elapsed >= towerAt || elapsed < towerAt - 0.5)) {
       const towerEl = $('f1Tower')
       const sr = $('stats').getBoundingClientRect()
       const z = parseFloat(getComputedStyle(towerEl).zoom) || 1
-      towerEl.style.left = sr.left / z + 'px'
-      towerEl.style.top = (sr.bottom + 10) / z + 'px'
       // #f1Hud now sits in the top-right corner, so #f1Tower always extends down to #map cleanly!
       const bottomEdge = $('map').getBoundingClientRect().top
       const headH = towerEl.querySelector('.twHead')?.getBoundingClientRect().height || 28 * z
       const rowH = towerEl.querySelector('.twRow')?.getBoundingClientRect().height || 26 * z
       const availPx = Math.max(0, bottomEdge - sr.bottom - 10 - headH - 12)
-      towerMaxRows = Math.max(2, Math.min(12, Math.floor(availPx / Math.max(rowH, 18))))
+      towerEl.style.left = sr.left / z + 'px'
+      towerEl.style.top = (sr.bottom + 10) / z + 'px'
+      const towerMaxRows = Math.max(2, Math.min(12, Math.floor(availPx / Math.max(rowH, 18))))
       $('f1TowerRows').style.maxHeight = (towerMaxRows * rowH) / z + 2 + 'px'
-    }
-    if (showTower && (elapsed >= towerAt || elapsed < towerAt - 0.5)) {
       towerAt = elapsed + 0.12
       const playerName = fleet[selected].name
       const playerMeta = f1TeamMeta[playerName] ?? { color: '#33f5ff', drivers: ['YOU'] }
@@ -4192,7 +4206,7 @@ async function init() {
           d: progress.distance,
           you: true,
           tyre: playerCompound,
-          fl: !!snap.bestLap,
+          fl: !!snap.sessionBest,
         },
       ]
       if (onlineRace) {
@@ -4249,7 +4263,6 @@ async function init() {
         })
       }
       rows.sort((a, b) => b.d - a.d)
-      if (!rows.some((r) => r.fl) && rows[0] && progress.lap >= 2) rows[0].fl = true
       const leaderD = rows[0]?.d ?? 0
       const refSpeed = Math.max(speed, 45)
       const yourIdx = rows.findIndex((r) => r.you)

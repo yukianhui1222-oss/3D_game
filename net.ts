@@ -72,6 +72,7 @@ export interface StartPayload {
   weather: number
   aiCount?: number
   startAt: number
+  countdownMs: number
   players: RoomPlayer[]
 }
 
@@ -173,6 +174,8 @@ export function createNet(hooks: NetHooks) {
         else traffic.set(msg.id,{...msg.traffic,...msg.pit})
       } else if (msg.type === 'finish') {
         traffic.delete(msg.id)
+        const driver = room?.players.find(p => p.id === msg.id)
+        if (driver) driver.finish = msg.time
         if (msg.id===selfId) {
           if (result && result.place!==msg.place) hooks.onReclassified(msg.place)
           result = {total:msg.time,added:msg.added,place:msg.place}
@@ -193,7 +196,7 @@ export function createNet(hooks: NetHooks) {
         traffic.delete(msg.id)
       } else if (msg.type === 'start') {
         remotes.clear()
-        if (room) room.started = true
+        if (room) { room.started = true; room.players = msg.players }
         traffic.clear()
         result = null
         grid = []
@@ -203,6 +206,7 @@ export function createNet(hooks: NetHooks) {
           weather: msg.weather,
           aiCount: typeof msg.aiCount === 'number' ? msg.aiCount : 0,
           startAt: msg.startAt,
+          countdownMs: msg.countdownMs ?? 6000,
           players: msg.players,
         })
       } else if (msg.type === 'state') {
@@ -243,6 +247,11 @@ export function createNet(hooks: NetHooks) {
       } else if (msg.type === 'room_list') {
         hooks.onRooms?.(Array.isArray(msg.rooms) ? msg.rooms : [])
       } else if (msg.type === 'match_status') {
+        if (!msg.code && room && !room.started) {
+          room = null
+          resumeKey = ''
+          hooks.onRoom(null, selfId)
+        }
         hooks.onMatch?.({
           code: msg.code ?? null,
           count: Number(msg.count) || 0,

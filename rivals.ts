@@ -1,3 +1,4 @@
+import { f1Pace } from './collision.ts'
 import { clamp, type Circuit } from './race.ts'
 import { brakingFactor, gripFactor } from './weather.ts'
 import { Overtaking, type Traffic } from './overtaking.ts'
@@ -25,14 +26,23 @@ function targetPace(course: Circuit, d: number, driver: number, wet: number, sca
 }
 
 // Standing-start reference lap with the same power, slope and corner limits as the race.
-export function qualifyingTimes(course: Circuit, wet: number) {
-  return drivers.map((_, i) => {
+export function qualifyingTimes(course: Circuit, wet: number, count = drivers.length, formula = false) {
+  return Array.from({ length: count }, (_, i) => {
+    // Spread a larger grid across the same pace range as the four driving styles.
+    const style = count <= drivers.length ? i : i * (drivers.length - 1) / (count - 1)
     let d = 0,
       v = 0,
       t = 0
     const dt = 0.1
     while (d < course.length) {
-      const goal = targetPace(course, d, i, wet, 1)
+      const goal = targetPace(course, d, style, wet, 1)
+      if (formula) {
+        const grade = course.profile.grade(d)
+        const gravity = (9.81 * grade) / Math.hypot(1, grade)
+        goal.pace = (f1Pace(course, d, i) - gravity * 1.4) * Math.sqrt(gripFactor(wet))
+        goal.accel = 31 - gravity
+        goal.brake = 32 * brakingFactor(wet) + gravity
+      }
       v += clamp(goal.pace - v, -goal.brake * dt, goal.accel * dt)
       d += v * dt
       t += dt
@@ -70,12 +80,14 @@ export class RivalField {
     pitControlled: boolean[] = [],
     tyrePace: number[] = [],
     limits: number[] = [],
+    additional: Traffic[] = [],
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
     const traffic: Traffic[] = [...rivals, player]
-    this.overtaking.detect(course, traffic, dt, elapsed)
-    const gain = this.overtaking.evaluate(course, traffic, rivals.length, dt, wet, accelerating)
+    const aero = additional.length ? [...rivals, ...additional, player] : traffic
+    this.overtaking.detect(course, aero, dt, elapsed)
+    const gain = this.overtaking.evaluate(course, aero, aero.length - 1, dt, wet, accelerating)
     const next = rivals.map((car, i) => {
       const style = drivers[i],
         plan = this.plans[i]
@@ -84,7 +96,7 @@ export class RivalField {
       const bend = Math.sin(course.yaw(car.d + 36) - course.yaw(car.d))
       goal.pace += this.overtaking.evaluate(
         course,
-        traffic,
+        aero,
         i,
         dt,
         wet,

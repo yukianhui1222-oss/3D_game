@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { circuits, tunes } from './race.ts'
+import { circuits, tunes, Progress } from './race.ts'
 import { Handling } from './handling.ts'
 import { RaceControl } from './raceControl.ts'
 import { RivalField, qualifyingTimes } from './rivals.ts'
 import { Overtaking, zones } from './overtaking.ts'
-import { circuitResult } from './finish.ts'
+import { circuitResult, circuitKey, projectedFinish } from './finish.ts'
 import { cruiseSpeed } from './gearbox.ts'
 
 const track = circuits[1]
@@ -318,4 +318,85 @@ test('suspension settles, grip responds to aero, compound and lateral load', () 
     h.step(dt, tunes[0], 0, { x: 0, z: 0 }, { ...controls, turn: 0, throttle: false }, null)
   close(h.roll, 0)
   close(h.pitch, 0)
+})
+
+test('DRS detects each lap independently through lap 20, including the last car in a 22-car field', () => {
+  const gate = zones[track.id][0]
+  const field = new RivalField()
+  const cars = Array.from({length: 21}, () => rival(450, 6, 0))
+  const player = rival(0, -2, 60)
+  const leader = cars[20]
+  leader.pace = 60
+  let tick = 0
+  for (const lap of [2, 3, 4, 20]) {
+    const delta = lap === 3 ? 65 : 30
+    let gain
+    for (let m = gate[0] - 70; m <= gate[1]; m++) {
+      player.d = (lap - 1) * track.length + m
+      leader.d = player.d + delta
+      gain = field.step(track, cars.slice(0, 4), player, dt, ++tick * dt, 0, 1, true, 20, [], [], [], cars.slice(4))
+    }
+    close(gain, lap === 3 ? 0 : 5)
+  }
+  const air = new Overtaking()
+  leader.side = player.side
+  assert.ok(air.evaluate(track, [leader, player], 1, dt, 0, true) > 0)
+  air.reset()
+  leader.finish = 500
+  close(air.evaluate(track, [leader, player], 1, dt, 0, true), 0)
+})
+
+test('qualifying includes every entrant, with one unique grid box per driver', () => {
+  for (const count of [0, 1, 4, 19, 21]) {
+    const race = new RaceControl()
+    race.requestQualifying(true)
+    race.begin(track, 'grid', 0, true, true, 0, count)
+    race.invalidateLap()
+    for (let i = 1; i <= 3; i++) race.update(i * 25, i * track.length / 3 + 0.001, 0, 0, 0)
+    race.begin(track, 'grid', 0, true, false, 0, count)
+    assert.equal(race.snapshot().gridPosition, count + 1)
+    const slots = Array.from({length: count + 1}, (_, i) => race.gridSlot(i))
+    assert.deepEqual(slots.sort((a,b) => a-b), Array.from({length: count+1}, (_, i) => i))
+  }
+})
+
+test('results keep session laps separate from the historical ghost and ignore cuts at the line', () => {
+  const race = new RaceControl()
+  race.setLaps(1)
+  for (const seconds of [90, 110, 80]) {
+    race.begin(track, 'best', 0, true, true)
+    assert.equal(race.snapshot().sessionBest, null)
+    for (let i = 1; i <= 3; i++) {
+      if (seconds === 80 && i === 3) race.invalidateLap()
+      race.update(seconds*i/3, i*track.length/3 + 0.000001, 0, 0, 0)
+    }
+    if (seconds === 80) assert.equal(race.snapshot().sessionBest, null)
+    else close(race.snapshot().sessionBest, seconds)
+    close(race.snapshot().bestLap, 90)
+  }
+  assert.notEqual(circuitKey(track.id, 2), circuitKey(track.id, 4))
+  assert.notEqual(circuitKey('spa', 4), circuitKey('monza', 4))
+})
+
+test('reset cannot skip the starting grid and classified times survive the run-out', () => {
+  const p = new Progress(track, 4)
+  p.high = p.distance = -165
+  p.reset()
+  assert.equal(p.distance, -165)
+  const finish = track.length * 4
+  const cars = Array.from({length: 21}, () => ({d:finish+500, pace:20, finish:99}))
+  assert.equal(projectedFinish(finish, 100, cars[0]), 99)
+  assert.equal(projectedFinish(finish, 100, rival(finish-30, 0, 15)), 102)
+  for (const [n, label] of [[10,'11TH'], [11,'12TH'], [12,'13TH'], [20,'21ST'], [21,'22ND']])
+    assert.equal(circuitResult(track, 100, 0, cars.slice(0,n), 4).label, label)
+})
+
+test('Formula qualifying uses race performance and slows in the wet across all tracks', () => {
+  for (const c of circuits) {
+    const dry = qualifyingTimes(c, 0, 19, true)
+    const wet = qualifyingTimes(c, 1, 19, true)
+    assert.equal(dry.length, 19)
+    assert.ok(dry.every((t, i) => t > 0 && t < wet[i] && Number.isFinite(wet[i])))
+    assert.ok(dry[0] < dry[18])
+  }
 })

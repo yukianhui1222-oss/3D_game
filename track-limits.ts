@@ -40,6 +40,8 @@ export class TrackLimits {
   private tyres: ReturnType<typeof wheelRig> = []
   private outside = false
 
+  get offTrack() { return this.outside }
+
   reset() {
     this.outside = false
   }
