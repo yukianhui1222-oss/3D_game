@@ -14,6 +14,7 @@ type Controls = {
   turn: number
   throttle: boolean
   brake: boolean
+  assistPressure?: number
   handbrake: boolean
   nitro: boolean
 }
@@ -35,11 +36,12 @@ export class Handling {
   private rollRate = 0
   private pitchRate = 0
   private recovery = 0
+  private reverseDelay = 0
 
   reset() {
     this.steer = this.slide = this.yawRate = this.cameraOffset = this.recovery = 0
     this.roll = this.pitch = this.rollRate = this.pitchRate = 0
-    this.wheelspin = 0
+    this.wheelspin = this.reverseDelay = 0
   }
 
   step(
@@ -58,7 +60,7 @@ export class Handling {
   ) {
     const { turn, brake, handbrake, nitro } = controls
     const formula = cfg.formula === true
-    const throttle = controls.throttle && !(formula && brake)
+    const throttle = controls.throttle && !brake
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
     const lateral = velocity.x * Math.cos(angle) + velocity.z * Math.sin(angle)
     const speed = Math.abs(forward)
@@ -78,7 +80,8 @@ export class Handling {
     const slipAngle = Math.atan2(lateral, Math.max(forward, 4))
     const countersteer = turn * slipAngle > 0.06 && forward > 0
     const response = formula ? (countersteer ? 18 : 13) : countersteer ? 17 : 11
-    this.steer += (turn - this.steer) * ease(response, dt)
+    const settle = turn && !countersteer && turn * this.steer >= 0 ? 3 * ramp((speed - 42) / 44) : 0
+    this.steer += (turn - this.steer) * ease(response - settle, dt)
 
     // Build rear slip only while cornering. Ease out more slowly than we enter.
     const corner = ramp(Math.max(Math.abs(this.steer), Math.abs(slipAngle) * 2) / 0.55)
@@ -91,7 +94,7 @@ export class Handling {
     const target = Math.max(handSlide,waterSlide)
     this.slide += (target - this.slide) * ease(target > this.slide ? 9 : circuitGrip ? 11 : 5.2, dt)
     const blend = this.slide
-    const boost = nitro && forward > 3 && !(formula && brake)
+    const boost = nitro && forward > 3 && !brake
     const steering =
       (this.steer * cfg.turn * (1.48 + 0.49 * blend)) / (1 + speed * (formula ? 0.017 : 0.011))
     // Feed in road alignment progressively. Never snap the heading at the guardrail.
@@ -130,6 +133,12 @@ export class Handling {
     // contact patch as steering, with a reserve for longitudinal control.
     const lateralUse = clamp(Math.abs(this.yawRate * forward) / Math.max(0.01, lateralLimit), 0, 1)
     const available = Math.sqrt(1 - 0.74 * lateralUse ** 2)
+    // S doubles as reverse. Pause at zero after braking, but allow a fresh
+    // reverse command from rest immediately. Assist can never request reverse.
+    const assistPressure = clamp(controls.assistPressure ?? 0, 0, 1)
+    if (!brake) this.reverseDelay = 0
+    else if (along > 0 || assistPressure > 0) this.reverseDelay = .25
+    else this.reverseDelay = Math.max(0, this.reverseDelay - dt)
     let accel: number
     if (throttle) {
       if (along < 0) accel = 29
@@ -152,6 +161,7 @@ export class Handling {
       accel = -0.0011 * along * Math.abs(along)
       if (!boost) accel -= along * (0.42 - 0.385 * ramp(speed / 45))
     }
+    if (brake && assistPressure > 0) accel *= assistPressure
     // Resolve gravity along the vehicle heading, including reversing and sliding.
     const grade = road?.grade ? road.grade * Math.cos(road.angle - angle) : 0
     const gravity = (9.81 * grade) / Math.hypot(1, grade)
@@ -166,6 +176,7 @@ export class Handling {
       drive -= excess
     }
     along += (drive - gravity * ramp(speed / 2)) * dt
+    if (brake && this.reverseDelay > 0 && along < 0) along = 0
     along *= Math.exp(-0.13 * blend * dt)
     // Redirect a portion of lateral momentum through the corner instead of dumping it on release.
     // Sprung mass lags the steering and brake inputs. Smooth load transfer

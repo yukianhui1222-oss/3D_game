@@ -54,6 +54,7 @@ export interface RoundResult {
 }
 
 export interface ChampionshipState {
+  generation?: number
   playerTeam: string
   playerCode: string
   rounds: Record<string, RoundResult>
@@ -97,6 +98,41 @@ function currentTeam(team: string) {
   return team
 }
 
+// A truncated or legacy save must not prevent other weekends from loading.
+// Use the actual classification as the single source of positions and points.
+function validRounds(raw: ChampionshipState['rounds']) {
+  const rounds: ChampionshipState['rounds'] = {}
+  for (const { trackId } of calendar2026) {
+    const res = raw[trackId]
+    if (!Array.isArray(res?.order) || !res.order.length || res.order.length > 22) continue
+    const seen = new Set<string>()
+    const order: RoundResult['order'] = []
+    for (const row of res.order) {
+      if (typeof row?.code !== 'string' || !row.code.trim() || typeof row.team !== 'string') break
+      const team = currentTeam(row.team)
+      const you = row.you === true
+      const key = you ? '__YOU__' : row.code
+      const constructor = f1Constructors2026.find(c => c.team === team)
+      if (!constructor || seen.has(key) || (!you && !constructor.drivers.includes(row.code))) break
+      seen.add(key)
+      order.push({ code: row.code, team, you })
+    }
+    const idx = order.findIndex(row => row.you)
+    if (order.length !== res.order.length || idx < 0) continue
+    rounds[trackId] = {
+      trackId, order, playerPos: idx + 1, playerPts: F1_POINTS[idx] ?? 0,
+      bestLap: res.bestLap && Number.isFinite(res.bestLap) && res.bestLap > 0 ? res.bestLap : null,
+    }
+  }
+  return rounds
+}
+
+// Reset is an explicit change, even if the new season has no races yet.
+function generation(state: Partial<ChampionshipState>) {
+  const n = state.generation
+  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0
+}
+
 export function loadChampionship(playerTeam = 'Mercedes-AMG W17', playerCode = 'YOU'): ChampionshipState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -108,7 +144,8 @@ export function loadChampionship(playerTeam = 'Mercedes-AMG W17', playerCode = '
     return {
       playerTeam: typeof parsed.playerTeam === 'string' ? currentTeam(parsed.playerTeam) : playerTeam,
       playerCode: typeof parsed.playerCode === 'string' ? parsed.playerCode : playerCode,
-      rounds: parsed.rounds,
+      generation: generation(parsed),
+      rounds: validRounds(parsed.rounds),
     }
   } catch {
     return defaultChampionship(playerTeam, playerCode)
@@ -123,6 +160,7 @@ export function saveChampionship(state: ChampionshipState) {
 
 export function resetChampionship(playerTeam: string, playerCode: string): ChampionshipState {
   const next = defaultChampionship(playerTeam, playerCode)
+  next.generation = generation(loadChampionship()) + 1
   saveChampionship(next)
   return next
 }
@@ -131,9 +169,19 @@ export function mergeChampionship(local: ChampionshipState, remote: unknown): Ch
   if (!remote || typeof remote !== 'object') return local
   const r = remote as Partial<ChampionshipState>
   if (!r.rounds || typeof r.rounds !== 'object') return local
+  if (Array.isArray(r.rounds) || generation(r) < generation(local)) return local
+  const remoteRounds = validRounds(r.rounds)
+  if (generation(r) > generation(local)) {
+    if (typeof r.playerTeam !== 'string' || typeof r.playerCode !== 'string' ||
+        (Object.keys(r.rounds).length && !Object.keys(remoteRounds).length)) return local
+    return {
+      generation: generation(r), playerTeam: currentTeam(r.playerTeam),
+      playerCode: r.playerCode, rounds: remoteRounds,
+    }
+  }
   const mergedRounds: Record<string, RoundResult> = { ...local.rounds }
   for (const round of calendar2026) {
-    const rRes = (r.rounds as Record<string, RoundResult>)[round.trackId]
+    const rRes = remoteRounds[round.trackId]
     const lRes = mergedRounds[round.trackId]
     if (rRes && Array.isArray(rRes.order)) {
       if (!lRes || (rRes.playerPts ?? 0) > (lRes.playerPts ?? 0)) {
@@ -141,13 +189,15 @@ export function mergeChampionship(local: ChampionshipState, remote: unknown): Ch
       }
     }
   }
-  const remoteCount = Object.keys(r.rounds).length
+  const remoteCount = Object.keys(remoteRounds).length
+  if (!remoteCount) return local
   const localCount = Object.keys(local.rounds).length
   return {
+    generation: generation(local),
     playerTeam:
-      remoteCount >= localCount && typeof r.playerTeam === 'string' ? currentTeam(r.playerTeam) : local.playerTeam,
+      remoteCount > localCount && typeof r.playerTeam === 'string' ? currentTeam(r.playerTeam) : local.playerTeam,
     playerCode:
-      remoteCount >= localCount && typeof r.playerCode === 'string' ? r.playerCode : local.playerCode,
+      remoteCount > localCount && typeof r.playerCode === 'string' ? r.playerCode : local.playerCode,
     rounds: mergedRounds,
   }
 }
@@ -175,7 +225,6 @@ export function recordChampionshipRound(
 
   const teamEntry =
     f1Constructors2026.find((c) => c.team === params.playerTeam) ?? f1Constructors2026[0]
-  const replacedCode = teamEntry.drivers[0]
 
   // Build full 22-driver roster for this race
   const roster: { code: string; team: string; strength: number; you: boolean }[] = []
@@ -191,45 +240,27 @@ export function recordChampionshipRound(
     }
   }
 
-  const order: { code: string; team: string; you?: boolean }[] = []
+  // Reserve known seats before filling unknown/duplicate names. Skipping an
+  // unmatched rival would promote every driver behind it, including the player.
+  const grid = roster.filter(d => !d.you)
+  const player = { code: params.playerCode, team: teamEntry.team, you: true }
+  const rows = params.board.filter(r => !r.you).slice(0, grid.length)
+  const livePos = params.board.findIndex(r => r.you)
   const used = new Set<string>()
-
-  // First classify drivers present on the live finishing board
-  for (const row of params.board) {
-    if (row.you) {
-      if (!used.has('__YOU__')) {
-        order.push({ code: params.playerCode, team: teamEntry.team, you: true })
-        used.add('__YOU__')
-        used.add(replacedCode)
-      }
-      continue
-    }
-    const match = roster.find((d) => !d.you && d.code === row.code && !used.has(d.code))
-    if (match) {
-      order.push({ code: match.code, team: match.team })
-      used.add(match.code)
-    }
-  }
-
-  // Ensure player is always classified
-  if (!used.has('__YOU__')) {
-    order.push({ code: params.playerCode, team: teamEntry.team, you: true })
-    used.add('__YOU__')
-    used.add(replacedCode)
-  }
-
-  // Classify any remaining drivers from the 22-car grid deterministically by 2026 team strength + round variance
-  const remaining = roster
-    .filter((d) => !d.you && !used.has(d.code))
-    .map((d) => ({
-      ...d,
-      score: d.strength + (hashSeed(params.trackId + ':' + d.code) - 0.5) * 14,
-    }))
+  const matched = rows.map(row => {
+    const driver = grid.find(d => d.code === row.code && !used.has(d.code))
+    if (driver) used.add(driver.code)
+    return driver
+  })
+  const remaining = grid.filter(d => !used.has(d.code))
+    .map(d => ({ ...d, score: d.strength + (hashSeed(params.trackId + ':' + d.code) - .5) * 14 }))
     .sort((a, b) => b.score - a.score)
-
-  for (const d of remaining) {
-    order.push({ code: d.code, team: d.team })
-  }
+  let next = 0
+  const order: RoundResult['order'] = grid.map((_, i) => {
+    const { code, team } = matched[i] ?? remaining[next++]
+    return { code, team }
+  })
+  order.splice(livePos < 0 ? rows.length : livePos, 0, player)
 
   const playerIdx = order.findIndex((r) => r.you)
   const playerPos = playerIdx >= 0 ? playerIdx + 1 : order.length
@@ -243,6 +274,7 @@ export function recordChampionshipRound(
   }
 
   const nextState: ChampionshipState = {
+    generation: generation(state),
     playerTeam: teamEntry.team,
     playerCode: params.playerCode,
     rounds: {

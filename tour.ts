@@ -3,7 +3,7 @@ import {
   thresholds,
   events,
   goals,
-  restore,
+  newCareer,
   fit,
   select,
   stars,
@@ -21,6 +21,7 @@ import {
   factory,
   type Career,
 } from './career.ts'
+import { readCareer, writeCareer } from './career-save.ts'
 import { fleet, type Spec } from './garage.ts'
 import { cruiseSpeed } from './gearbox.ts'
 
@@ -60,12 +61,11 @@ const getCar = (id: number) => fleet.find((c) => c.id === id)!
 const tag = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
 const progress = (n: number, total: number) =>
   '<div class="progress"><i style="width:' + (100 * n) / total + '%"></i></div>'
-const storageKey = 'nr.career.v1'
 export function loadCareer() {
   try {
-    return restore(localStorage.getItem(storageKey))
+    return readCareer(localStorage)
   } catch {
-    return restore(null)
+    return newCareer()
   }
 }
 type Hooks = {
@@ -79,6 +79,7 @@ type Hooks = {
   click: () => void
   launchRanked?: () => void
   launchChampionshipRound?: (trackId: string) => void
+  onSeasonReset?: () => void
   championshipIdentity?: () => { team: string; code: string }
 }
 export function tour(p: Career, hooks: Hooks) {
@@ -113,7 +114,7 @@ export function tour(p: Career, hooks: Hooks) {
   let launching = false
   function save() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(p))
+      writeCareer(localStorage, p)
       persistent = true
     } catch {
       persistent = false
@@ -477,6 +478,7 @@ export function tour(p: Career, hooks: Hooks) {
       case 'champReset': {
         const ident = hooks.championshipIdentity?.() ?? { team: getCar(p.driver).name, code: 'YOU' }
         resetChampionship(ident.team, ident.code)
+        hooks.onSeasonReset?.()
         message = '2026 Championship reset'
         hooks.click()
         break

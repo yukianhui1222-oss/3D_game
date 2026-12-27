@@ -114,12 +114,18 @@ export function createNet(hooks: NetHooks) {
   let gridAt = 0
   let resumeKey = '', reconnectAt = 0
   let result: {total:number; added:number; place:number} | null = null
-  function expire() {
+  function clearSession() {
+    result = null
+    grid = []
+    gridAt = 0
     reconnectAt = 0
     resumeKey = ''
     room = null
     remotes.clear()
     traffic.clear()
+  }
+  function expire() {
+    clearSession()
     hooks.onRoom(null,'')
     hooks.onExpired()
   }
@@ -147,8 +153,7 @@ export function createNet(hooks: NetHooks) {
         return
       }
       if (room) {
-        room = null
-        remotes.clear()
+        clearSession()
         hooks.onRoom(null, '')
       }
     }
@@ -163,6 +168,7 @@ export function createNet(hooks: NetHooks) {
       } catch {
         return
       }
+      if (!msg || typeof msg.type !== 'string') return
       if (msg.type === 'expired') return expire()
       if (msg.type === 'control') return hooks.onControl?.(msg.control)
       if (msg.type === 'grid') {
@@ -181,6 +187,7 @@ export function createNet(hooks: NetHooks) {
           result = {total:msg.time,added:msg.added,place:msg.place}
         }
       } else if (msg.type === 'joined' || msg.type === 'resumed') {
+        if (msg.type === 'joined') clearSession()
         if (msg.key) resumeKey = msg.key
         reconnectAt = 0
         selfId = msg.id
@@ -248,8 +255,7 @@ export function createNet(hooks: NetHooks) {
         hooks.onRooms?.(Array.isArray(msg.rooms) ? msg.rooms : [])
       } else if (msg.type === 'match_status') {
         if (!msg.code && room && !room.started) {
-          room = null
-          resumeKey = ''
+          clearSession()
           hooks.onRoom(null, selfId)
         }
         hooks.onMatch?.({
@@ -323,11 +329,7 @@ export function createNet(hooks: NetHooks) {
 
     leave: () => {
       send({ type: 'leave' })
-      reconnectAt = 0
-      resumeKey = ''
-      traffic.clear()
-      room = null
-      remotes.clear()
+      clearSession()
       hooks.onRoom(null, selfId)
     },
   }

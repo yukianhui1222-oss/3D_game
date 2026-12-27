@@ -55,6 +55,8 @@ Document any new data fields, HUD hooks, or DOM IDs here before wiring them into
 
 ## Handoff Notes
 
+- **Alpha gameplay** — No new UI fields. The local brake assist reads track curvature, tyre grip and water independently of AI pace. Manual braking overrides boost. The shared race loop passes the field's formula mode and local surface conditions to rival physics. Career/season loading validates each record before sync. `ChampionshipState.generation` increments on intentional season reset. Older saves start at zero. `tour` calls `onSeasonReset` to queue cloud sync. Manual public rooms wait for the host, quick matches keep automatic AI backfill.
+
 - **Race flow** — `snapshot().sessionBest` is the best valid lap in this session. `bestLap` remains the saved ghost benchmark. `gridPosition` is one-based, `gridSlot(i)` zero-based. Local GP total times use `nr.circuit.<track>.<laps>laps`. Legacy mixed-distance records remain in storage. An estimated finish gap is prefixed with `~`. Multiplayer start adds `countdownMs` with a 6000 ms fallback.
 
 - **GP strategy** — `PitRun` exposes temperature in °C, water and localWater (0–1), wingDamage, floorDamage, engineDamage (0–1), puncture, repairTime, recommended and neutralised. Existing pit bar, tyre plan, notices and tower carry the readouts. Bindings 1–5 request S/M/H/I/W, T calls the engineer. Manual choices override automatic calls. No new layout or CSS required. Pit sync carries server climate, forecast and race control. Flag phases are green, local yellow, VSC, safety car, red and restart. Game timings are compressed for short races.

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { skies } from './weather.ts'
+import { fleet } from './garage.ts'
 import { circuits } from './race.ts'
 import { compounds } from './tyres.ts'
 import { backfill } from './pit-grid.ts'
@@ -6,7 +8,7 @@ import { PitAuthority } from './pit-authority.ts'
 import { WebSocketServer } from 'ws'
 
 const PORT = Number(process.env.PORT || 5185)
-const wss = new WebSocketServer({ host: process.env.NR_BIND || '0.0.0.0', port: PORT })
+const wss = new WebSocketServer({ maxPayload: 64 * 1024, host: process.env.NR_BIND || '0.0.0.0', port: PORT })
 
 /** @type {Map<string, any>} */
 const rooms = new Map()
@@ -53,6 +55,7 @@ function results(room,player,onlyChanges=false) {
 function publicRoomsSnapshot() {
   const list = []
   for (const room of rooms.values()) {
+    if (!room.isPublic) continue
     list.push({
       code: room.code,
       track: room.track,
@@ -75,7 +78,7 @@ function broadcastRoomList() {
 }
 
 function emitMatchStatus(room) {
-  if (!room.isPublic) return
+  if (!room.quick) return
   broadcast(room, {
     type: 'match_status',
     code: room.code,
@@ -167,7 +170,7 @@ function removePlayer(ws) {
 // Tick active quick-match countdowns every second (fixed 18s window; AI backfills to 22 total cars).
 setInterval(() => {
   for (const room of rooms.values()) {
-    if (!room.isPublic || room.started) continue
+    if (!room.quick || room.started) continue
     if (room.players.length >= MAX_PLAYERS) {
       launchRoom(room)
       continue
@@ -212,6 +215,8 @@ setInterval(()=>{
 let nextId = 1
 
 wss.on('connection', (ws) => {
+  // A bad frame closes this socket only. The close handler owns room cleanup.
+  ws.on('error', () => ws.terminate())
   ws.playerId = 'p' + nextId++
   ws.roomCode = null
   send(ws, publicRoomsSnapshot())
@@ -224,7 +229,15 @@ wss.on('connection', (ws) => {
       return
     }
 
-    if (!msg || typeof msg !== 'object') return
+    if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return
+    if (msg.name != null && typeof msg.name !== 'string') return
+    if (msg.code != null && typeof msg.code !== 'string') return
+    // Only pass usable garage and event selections to every client's lobby.
+    if (msg.carId != null && !fleet.some(car => car.id === msg.carId)) delete msg.carId
+    if (msg.paint != null && (!Number.isInteger(msg.paint) || msg.paint < 0 || msg.paint > 4)) delete msg.paint
+    if (!Number.isInteger(msg.weather) || !skies[msg.weather]) delete msg.weather
+    if (!Number.isInteger(msg.track) || !circuits[msg.track]) delete msg.track
+    if (!Number.isFinite(msg.laps)) delete msg.laps
     if (msg.type === 'resume' && !ws.roomCode) {
       const room = rooms.get(msg.code)
       const p = room?.players.find(p=>p.resumeKey && p.resumeKey === msg.key)
@@ -252,7 +265,7 @@ wss.on('connection', (ws) => {
       const laps = Math.max(1,Math.min(20,Math.round(Number(msg.laps)||2)))
       let room = null
       for (const r of rooms.values()) {
-        if (r.isPublic && r.laps === laps && !r.started && r.players.length < MAX_PLAYERS) {
+        if (r.quick && r.laps === laps && !r.started && r.players.length < MAX_PLAYERS) {
           room = r
           break
         }
@@ -265,7 +278,7 @@ wss.on('connection', (ws) => {
           track: Number(msg.track) || 0,
           weather: Number(msg.weather) || 0,
           started: false,
-          isPublic: true, laps,
+          isPublic: true, quick: true, laps,
           matchCountdown: null,
           players: [],
         }
@@ -346,8 +359,9 @@ wss.on('connection', (ws) => {
       const code = String(msg.code || '').trim().toUpperCase()
       const room = rooms.get(code)
       if (!room) return send(ws, { type: 'error', message: 'Room not found' })
+      if (code === ws.roomCode) return send(ws, roomSnapshot(room))
       if (room.started) return send(ws, { type: 'error', message: 'Race already in progress' })
-      if (room.players.length >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room is full (max 4)' })
+      if (room.players.length >= MAX_PLAYERS) return send(ws, { type: 'error', message: 'Room is full (max ' + MAX_PLAYERS + ')' })
 
       removePlayer(ws)
       const used = new Set(room.players.map((p) => p.slot))
@@ -400,19 +414,21 @@ wss.on('connection', (ws) => {
       const allReady = room.players.every((p) => p.ready || p.id === room.hostId)
       if (!allReady) return send(ws, { type: 'error', message: 'Waiting for all players to be ready' })
       if (!Number.isInteger(room.track) || !circuits[room.track]) return
-      room.laps = Math.min(20,Math.max(1,Math.round(Number(msg.laps)||2)))
-      launchRoom(room,false)
+      if (!room.quick) room.laps = Math.min(20, Math.max(1, Math.round(msg.laps ?? room.laps)))
+      launchRoom(room, !!room.quick)
       return
     }
 
     if (msg.type === 'lobby' && room.hostId === player.id) {
       if (room.players.some(p=>!p.finish && !p.race?.run.dsq)) return
       room.started = false
+      room.quick = false
       for (const p of room.players) {
         p.finish = 0
         p.ready = p.id === room.hostId
       }
       broadcast(room, roomSnapshot(room))
+      broadcastRoomList()
       return
     }
 

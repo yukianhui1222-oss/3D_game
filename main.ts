@@ -16,7 +16,6 @@ import {
   modeFor,
   runStats,
   settle,
-  restore,
   stars,
   formats,
   paceFor,
@@ -24,6 +23,7 @@ import {
   stockLook,
   type Round,
 } from './career.ts'
+import { mergeCareer, ProfileSync } from './career-save.ts'
 import { cr, loadCareer, tour } from './tour.ts'
 import {
   rankedTiers,
@@ -49,6 +49,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import R from '@dimforge/rapier3d-compat'
 import { circuits, clamp, Progress, tunes, modes } from './race.ts'
+import { BrakeAssist } from './driving-assist.ts'
 import { Handling } from './handling.ts'
 import { TrackLimits } from './track-limits.ts'
 import { computeBotTactics, f1Pace, testF1Collision, type TrafficSnap } from './collision.ts'
@@ -678,6 +679,7 @@ async function init() {
       syncQueueModeUi()
       beginMenuMatch()
     },
+    onSeasonReset: () => { void persistProfile() },
     championshipIdentity: () => {
       const raw = (cloudName || driverName() || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase()
       return {
@@ -947,7 +949,7 @@ async function init() {
   $('closeOnline').onclick = () => onlineDialog.close()
   $('quickMatch').onclick = () => {
     text('onlineError', '')
-    net.quickMatch(driverName(), fleet[selected].id, garagePaint[selected], choice, weather)
+    net.quickMatch(driverName(), fleet[selected].id, garagePaint[selected], choice, weather, lapCount)
   }
   $('matchCancel').onclick = () => net.cancelMatch()
   $('refreshRooms').onclick = () => net.listRooms()
@@ -982,6 +984,8 @@ async function init() {
   const profNameInput = $('profNameInput') as HTMLInputElement
   let authMode: 'in' | 'up' = 'in'
   let currentUser: User | null = null
+  const cloudSync = new ProfileSync()
+  let authSeen = false
   let cloudName = ''
   function setAuthMsg(msg: string, ok = false) {
     text('authMsg', msg)
@@ -1005,7 +1009,7 @@ async function init() {
     text('profRankedMatches', get('rankedMatches') + ' / ' + get('rankedWins'))
     const rb = get('rankedBest')
     text('profRankedBest', rb > 0 ? 'P' + rb : '—')
-    text('profWins', String(profile.podiums))
+    text('profWins', String(profile.wins))
     text('profPeak', profile.peak + ' km/h')
     text('profDrift', profile.drift + ' pts')
     text('profCar', fleet[selected].name)
@@ -1019,24 +1023,44 @@ async function init() {
       favorite_car: fleet[selected].name,
       credits: profile.credits,
       stars: stars(profile),
-      wins: profile.podiums,
+      wins: profile.wins,
       peak_kmh: profile.peak,
       best_drift: profile.drift,
       career_data: { ...profile, championship2026: champ },
     }
   }
-  async function syncProfileFromCloud(user: User) {
+  async function persistProfile(name?: string) {
+    const user = currentUser
+    if (!user) return false
+    let saved = false
+    try {
+      await cloudSync.save(async () => {
+        const { error } = await saveCloudProfile(buildCloudRow(user, name || cloudName || driverName()))
+        if (error) throw Error(error.message)
+        saved = true
+      })
+    } catch (error) {
+      if (currentUser === user) {
+        const msg = error instanceof Error ? error.message : 'Cloud save failed'
+        text('cloudStatus', msg)
+        setAuthMsg(msg)
+      }
+    }
+    return saved && currentUser === user
+  }
+  async function syncProfileFromCloud(user: User, active: () => boolean) {
     const fallbackName =
       String(user.user_metadata?.username || '').trim() ||
       user.email?.split('@')[0] ||
       driverName()
     const { data, error } = await loadCloudProfile(user.id)
+    if (!active()) return false
     if (error) {
-      text('cloudStatus', 'Table setup needed (run supabase-setup.sql)')
+      text('cloudStatus', error.message)
       cloudName = fallbackName
       fillProfileStats(fallbackName, user.email || '')
       text('openProfile', fallbackName)
-      return
+      return false
     }
     if (data) {
       cloudName = data.username || fallbackName
@@ -1046,9 +1070,9 @@ async function init() {
       } catch {}
       if (data.career_data && typeof data.career_data === 'object') {
         const remoteCareer = data.career_data as typeof profile & { championship2026?: unknown }
-        if (typeof remoteCareer.credits === 'number' && stars(remoteCareer) >= stars(profile)) {
-          // Older cloud saves predate the single-seater and need its factory kit.
-          Object.assign(profile, restore(JSON.stringify(remoteCareer)))
+        const mergedCareer = mergeCareer(profile, remoteCareer)
+        if (mergedCareer !== profile) {
+          Object.assign(profile, mergedCareer)
           hub.save()
         }
         if (remoteCareer.championship2026) {
@@ -1065,22 +1089,30 @@ async function init() {
       cloudName = fallbackName
       const row = buildCloudRow(user, cloudName)
       const { error: saveErr } = await saveCloudProfile(row)
+      if (!active()) return false
       text('cloudStatus', saveErr ? saveErr.message : 'Supabase · Profile Created')
       fillProfileStats(cloudName, user.email || '')
       text('openProfile', cloudName)
+      return !saveErr
     }
+    return true
   }
   function renderAuthState(user: User | null) {
+    authSeen = true
+    if (currentUser?.id !== user?.id) cloudName = ''
     currentUser = user
     show('authView', !user)
     show('profileView', !!user)
     if (!user) {
+      cloudSync.begin()
       cloudName = ''
       text('openProfile', tr(lang, 'openProfile'))
       text('cloudStatus', 'Supabase · Sign in to sync')
       return
     }
-    void syncProfileFromCloud(user)
+    void cloudSync.begin(active => syncProfileFromCloud(user, active))?.catch(() => {
+      if (currentUser === user) text('cloudStatus', 'Could not load cloud profile')
+    })
   }
   $('openProfile').onclick = () => {
     setAuthMsg('')
@@ -1113,35 +1145,31 @@ async function init() {
   $('profSaveName').onclick = async () => {
     if (!currentUser) return
     const nextName = profNameInput.value.trim().slice(0, 16) || 'Driver'
+    if (!(await persistProfile(nextName)) || !currentUser) return
     cloudName = nextName
     playerNameInput.value = nextName
     try {
       localStorage.setItem('neon.driverName', nextName)
     } catch {}
-    const { error } = await saveCloudProfile(buildCloudRow(currentUser, nextName))
-    if (error) setAuthMsg(error.message)
-    else {
-      fillProfileStats(nextName, currentUser.email || '')
-      text('openProfile', nextName)
-      setAuthMsg('Profile name updated!', true)
-    }
+    fillProfileStats(nextName, currentUser.email || '')
+    text('openProfile', nextName)
+    setAuthMsg('Profile name updated!', true)
   }
   $('syncCloud').onclick = async () => {
     if (!currentUser) return
     setAuthMsg('Syncing…', true)
-    const { error } = await saveCloudProfile(buildCloudRow(currentUser, cloudName || driverName()))
-    if (error) setAuthMsg(error.message)
-    else {
-      fillProfileStats(cloudName || driverName(), currentUser.email || '')
-      text('cloudStatus', 'Supabase · Synced just now')
-      setAuthMsg('Cloud save updated!', true)
-    }
+    if (!(await persistProfile()) || !currentUser) return
+    fillProfileStats(cloudName || driverName(), currentUser.email || '')
+    text('cloudStatus', 'Supabase · Synced just now')
+    setAuthMsg('Cloud save updated!', true)
   }
   $('signOutBtn').onclick = async () => {
     await signOut()
     setAuthMsg('Signed out', true)
   }
-  void getSessionUser().then(renderAuthState)
+  void getSessionUser().then(user => {
+    if (!authSeen) renderAuthState(user)
+  })
   onAuthChange(renderAuthState)
   $('backTour').onclick = () => {
     const target = round
@@ -1993,6 +2021,7 @@ async function init() {
     ctx.restore()
   }
   const handling = new Handling()
+  const brakeAssist = new BrakeAssist()
   let angle = 0,
     speed = 0,
     fuel = 100,
@@ -2248,6 +2277,7 @@ async function init() {
     return inCity() || course.id === 'bay' ? 0 : course.near(x, z, progress.distance).height
   }
   function place(d: number) {
+    brakeAssist.reset()
     trackLimits.reset()
     const p = course.point(d)
     angle = camAngle = course.yaw(d)
@@ -2750,9 +2780,7 @@ async function init() {
         })
         if (recorded) {
           champResultPts = recorded.result.playerPts
-          if (currentUser) {
-            void saveCloudProfile(buildCloudRow(currentUser, cloudName || driverName()))
-          }
+          void persistProfile()
         }
       }
       $('finishMetrics').innerHTML =
@@ -3565,34 +3593,19 @@ async function init() {
     const curSpeed = Math.hypot(velocity.x, velocity.z)
     const tyreGrip = raceControl.grip(water)
     const waterSlip = mode === 0 && !assisted ? pit.aquaplaning(water,curSpeed) : 0
-    let autoBraking = false
-    if (autoBrakeEnabled && !servicing && !inCity() && !manualBrake && curSpeed > 32 && mode === 0) {
-      const decel = 31 * brakingFactor(water) * tyreGrip * (1 - .18*waterSlip)
-      const isF1 = isFormulaId(fleet[selected].id)
-      // Look far enough ahead (up to 128m) so high-speed entries into big hairpins always brake in time,
-      // while keeping generous margins on gentle fast bends so small corners never over-brake.
-      for (const look of [16, 32, 52, 74, 98, 128]) {
-        const rawSafe = course.pace(progress.distance + look, 0)
-        const tightCorner = rawSafe < 28
-        const safe =
-          rawSafe *
-            (isF1 ? (tightCorner ? 1.24 : 1.42) : 1.18) *
-            Math.sqrt(gripFactor(water)*tyreGrip*(1-.2*waterSlip)) +
-          (tightCorner ? 3 : 8)
-        if (curSpeed > safe && curSpeed * curSpeed - safe * safe > 2 * decel * Math.max(look - 4, 4)) {
-          autoBraking = true
-          break
-        }
-      }
-    }
-    const brake = manualBrake || autoBraking
-    const throttle = autoBraking ? false : manualThrottle
-    // Avoid pulsing the motor, exhaust and camera on each trickle of regenerated fuel.
-    const nitro = !caution && !pit.puncture && !servicing && !assisted && !autoBraking && key('nitro')
-    if (!nitro || fuel >= 15) waitingForRefill = false
     const forward = velocity.x * Math.sin(angle) - velocity.z * Math.cos(angle)
-    const boosted =
-      launchBoost > 0 || (nitro && !waitingForRefill && fuel > 0 && forward > 3)
+    if (autoBrakeEnabled && mode === 0 && !inCity() && !red && !servicing && !assisted && !manualBrake) {
+      brakeAssist.step(fixed, course, progress.distance, forward, isFormulaId(fleet[selected].id),
+        water, tyreGrip, waterSlip, cfg.brakes)
+    } else brakeAssist.reset()
+    const brake = manualBrake || brakeAssist.pressure > 0
+    const throttle = manualThrottle && !brake && brakeAssist.throttleScale > 0
+    // Keep boost from fighting a braking or pit command.
+    const allowBoost = brakeAssist.throttleScale === 1 && !red && !caution && !pit.puncture && !servicing && !assisted && !brake
+    const nitro = allowBoost && key('nitro')
+    if (!nitro || fuel >= 15) waitingForRefill = false
+    const boosted = (allowBoost && launchBoost > 0 && throttle) ||
+      (nitro && !waitingForRefill && fuel > 0 && forward > 3)
     let speedGain = 0
     if (mode === 0 && !onlineRace && road && !raceControl.qualifying) {
       const aligned = Math.cos(angle - road.angle)
@@ -3605,10 +3618,15 @@ async function init() {
         fixed,
         elapsed,
         sky.wet,
-        event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1.34 : 1.18,
+        event ? paceFor(round) : isFormulaId(fleet[selected].id) ? 1 : 1.18,
         !caution && !assisted && !pit.puncture && throttle && !brake && !key('drift') && aligned > 0.96,
         lapCount, controlled, pitDrivers.slice(0,4).map(driver => driver.run.botPace(driver.run.localWater)),botLimits,
         pitCars.slice(4, aiCount),
+        {
+          formula: isFormulaId(fleet[selected].id),
+          water: pitDrivers.slice(0, 4).map(driver => driver.run.localWater),
+          penalty: i => pitDrivers[i]?.run.finish() ?? 0,
+        },
       )
     }
     const pop = box.tick(fixed, forward, throttle, boosted, handling.wheelspin)
@@ -3625,13 +3643,14 @@ async function init() {
         brake,
         handbrake: !assisted && !isFormulaId(fleet[selected].id) && key('drift'),
         nitro: boosted,
+        assistPressure: brakeAssist.pressure,
       },
       assisted && road ? {...road, offset:0} : road,
       box,
       water,
       tyreGrip,
       (caution?0:speedGain) + (mode === 0 && !assisted ? pit.paceBonus(water) : 0),
-      waterSlip,pit.power,
+      waterSlip, pit.power * brakeAssist.throttleScale,
     )
     if (mode === 0 && road) guidePit(pit,s,road.offset,road.angle,curSpeed,motion,input,
       fixed,autoLimit,manualLimit,neighbors)
@@ -3653,39 +3672,7 @@ async function init() {
     if (!onlineRace) {
       bots.forEach((_, i) => tickBot(i))
       const isF1Grid = mode === 0 && isFormulaId(fleet[selected].id)
-      // Upgrade top-4 F1 rivals to the real 2026 F1 cornering/braking/exit profile
-      // (race.ts uses legacy 1.4G Corolla limits which made them crawl out of every corner).
-      if (isF1Grid && mode === 0 && !raceControl.qualifying) {
-        for (let i = 0; i < Math.min(4, aiCount); i++) {
-          const bot = bots[i]
-          if (!bot.model.group.visible || controlled[i]) continue
-          const grade = course.profile.grade(bot.d)
-          const gravity = (9.81 * grade) / Math.hypot(1, grade)
-          const {localWater}=pitDrivers[i].run
-          const wetGrip=Math.sqrt(gripFactor(localWater))
-          const wetBrake=brakingFactor(localWater)
-          const targetF1 = (f1Pace(course, bot.d, i) - gravity * 1.4) * wetGrip * pitDrivers[i].run.botPace(pitDrivers[i].run.localWater)
-          // Don't accelerate into a car immediately ahead.
-          let blockedAhead = false
-          for (let j = 0; j < Math.min(4, aiCount); j++) {
-            if (j === i || !bots[j].model.group.visible) continue
-            const g = course.delta(bots[j].d, bot.d)
-            if (g > 0 && g < 10 && Math.abs(bots[j].side - bot.side) < 3.0) {
-              blockedAhead = true
-              break
-            }
-          }
-          if (!blockedAhead) {
-            bot.pace += clamp(
-              targetF1 - bot.pace,
-              -(32 * wetBrake + gravity) * fixed,
-              (31 - gravity) * fixed,
-            )
-          }
-          bot.pace=Math.min(bot.pace,botLimits[i]??Infinity)
-        }
-      }
-      // Build full 20-car traffic snapshot so every AI sees the player and every rival.
+      // Snapshot the full field after the lead pack's single physics update.
       const pRoad = inCity() ? null : course.near(p.x, p.z, progress.distance)
       const trafficList: TrafficSnap[] = []
       const trafficRefs: { kind: 'player' | 'bot' | 'extra'; idx: number }[] = []
@@ -3715,17 +3702,17 @@ async function init() {
         if (!controlled[k+4]) {
           desired *= pitDrivers[k+4]?.run.botPace(localWet) ?? 1
           const selfTIdx = trafficRefs.findIndex((r) => r.kind === 'extra' && r.idx === k)
-          const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, sky.wet)
+          const speedCap = computeBotTactics(course, eb, k, trafficList, selfTIdx, fixed, localWet)
           if (Number.isFinite(speedCap)) desired = Math.min(desired, speedCap)
           eb.pace += clamp(
             desired * wetGrip - eb.pace,
-            -((isF1Grid ? 32 : 26) * brakingFactor(sky.wet) + gravity) * fixed,
+            -((isF1Grid ? 32 : 26) * brakingFactor(localWet) + gravity) * fixed,
             ((isF1Grid ? 31 : 22) - gravity) * fixed,
           )
           eb.pace=Math.min(eb.pace,botLimits[k+4]??Infinity)
           eb.d += eb.pace * fixed
           if (!eb.finish && eb.d >= course.length * lapCount)
-            eb.finish = elapsed - (eb.d - course.length * lapCount) / Math.max(eb.pace, 1)
+            eb.finish = elapsed - (eb.d - course.length * lapCount) / Math.max(eb.pace, 1) + (pitDrivers[k+4]?.run.finish() ?? 0)
         }
         const vis = isF1Grid ? eb.model : extraSportModels[k]
         const ep = course.point(eb.d, eb.side)
@@ -5518,8 +5505,8 @@ async function init() {
       showResults(cooldown, dt)
     }
     if (sound && state === 'drive') {
-      const gas = (flag!=='red' && !raceControl.pits.locked && key('throttle') && clock >= 0) || (clock < 0 && key('throttle') && key('brake'))
-      motor?.update(box, gas, boost || launchBoost > 0, sky, speed)
+      const gas = (brakeAssist.throttleScale > 0 && !key('brake') && flag!=='red' && !raceControl.pits.locked && key('throttle') && clock >= 0) || (clock < 0 && key('throttle') && key('brake'))
+      motor?.update(box, gas, boost || (gas && launchBoost > 0), sky, speed)
     }
     if (state === 'drive') {
       if (useLine && !inCity() && !raceControl.pits.active) {

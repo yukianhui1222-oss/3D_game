@@ -15,9 +15,14 @@ function brain() {
   return { target: 0, hold: 0, check: 0, mistake: 0, wide: 0, decision: 'line' }
 }
 
-function targetPace(course: Circuit, d: number, driver: number, wet: number, scale: number) {
+function targetPace(course: Circuit, d: number, driver: number, wet: number, scale: number, formula = false) {
   const grade = course.profile.grade(d)
   const gravity = (9.81 * grade) / Math.hypot(1, grade)
+  if (formula) return {
+    pace: (f1Pace(course, d, driver) - gravity * 1.4) * scale * Math.sqrt(gripFactor(wet)),
+    accel: 31 - gravity,
+    brake: 32 * brakingFactor(wet) + gravity,
+  }
   return {
     pace: (course.pace(d, driver) * scale - gravity * 1.6) * Math.sqrt(gripFactor(wet)),
     accel: 19.5 - gravity,
@@ -35,14 +40,7 @@ export function qualifyingTimes(course: Circuit, wet: number, count = drivers.le
       t = 0
     const dt = 0.1
     while (d < course.length) {
-      const goal = targetPace(course, d, style, wet, 1)
-      if (formula) {
-        const grade = course.profile.grade(d)
-        const gravity = (9.81 * grade) / Math.hypot(1, grade)
-        goal.pace = (f1Pace(course, d, i) - gravity * 1.4) * Math.sqrt(gripFactor(wet))
-        goal.accel = 31 - gravity
-        goal.brake = 32 * brakingFactor(wet) + gravity
-      }
+      const goal = targetPace(course, d, formula ? i : style, wet, 1, formula)
       v += clamp(goal.pace - v, -goal.brake * dt, goal.accel * dt)
       d += v * dt
       t += dt
@@ -81,17 +79,20 @@ export class RivalField {
     tyrePace: number[] = [],
     limits: number[] = [],
     additional: Traffic[] = [],
+    conditions?: { formula: boolean; water: number[]; penalty: (i: number) => number },
   ) {
     // All four drivers decide from one pre-step snapshot. Reserve planned lanes
     // as well as current ones so two cars don't dive into the same opening.
-    const traffic: Traffic[] = [...rivals, player]
+    const traffic: Traffic[] = [...rivals, player, ...additional]
+    // Overtaking indexes the player last. The collision pass expects the player directly after rivals.
     const aero = additional.length ? [...rivals, ...additional, player] : traffic
     this.overtaking.detect(course, aero, dt, elapsed)
     const gain = this.overtaking.evaluate(course, aero, aero.length - 1, dt, wet, accelerating)
     const next = rivals.map((car, i) => {
       const style = drivers[i],
         plan = this.plans[i]
-      const goal = targetPace(course, car.d, i, wet, scale)
+      const water = conditions?.water[i] ?? wet
+      const goal = targetPace(course, car.d, i, water, scale, conditions?.formula)
       goal.pace *= tyrePace[i] ?? 1
       const bend = Math.sin(course.yaw(car.d + 36) - course.yaw(car.d))
       goal.pace += this.overtaking.evaluate(
@@ -99,7 +100,7 @@ export class RivalField {
         aero,
         i,
         dt,
-        wet,
+        water,
         Math.abs(bend) < 0.16 && !plan.mistake,
         goal.pace,
       )
@@ -136,7 +137,7 @@ export class RivalField {
       plan.check -= dt
       if (plan.check <= 0 && Math.abs(bend) > 0.28 && car.pace > 18) {
         plan.check = 7 + 5 * this.random()
-        if (this.random() < style.error * (1 + wet)) {
+        if (this.random() < style.error * (1 + water)) {
           plan.mistake = 1.2
           plan.wide = -Math.sign(bend) * 5
           plan.hold = 0
@@ -176,7 +177,7 @@ export class RivalField {
       }
       if (leader) goal.pace = Math.min(goal.pace, Math.max(0, leader.pace + (gap - 6) * 1.6))
       const pace = car.pace + clamp(goal.pace - car.pace, -goal.brake * dt, goal.accel * dt)
-      const limit = (3.8 + style.attack * 0.25) * gripFactor(wet) * dt
+      const limit = (3.8 + style.attack * 0.25) * gripFactor(water) * dt
       const side = car.side + clamp((plan.target - car.side) * 3 * dt, -limit, limit)
       return { pace, side }
     })
@@ -186,7 +187,8 @@ export class RivalField {
       const car = rivals[i],
         move = next[i]
       for (let j = i + 1; j < traffic.length; j++) {
-        if (pitControlled[i] || pitControlled[j]) continue
+        const otherIndex = j === rivals.length ? -1 : j > rivals.length ? j - 1 : j
+        if (pitControlled[i] || pitControlled[otherIndex]) continue
         const other = traffic[j],
           future = next[j] ?? other
         const gap = course.delta(other.d, car.d)
@@ -209,7 +211,7 @@ export class RivalField {
       car.pace = Math.min(car.pace,limits[i]??Infinity)
       car.d += car.pace * dt
       if (!car.finish && car.d >= course.length * totalLaps)
-        car.finish = elapsed - (car.d - course.length * totalLaps) / Math.max(car.pace, 1)
+        car.finish = elapsed - (car.d - course.length * totalLaps) / Math.max(car.pace, 1) + (conditions?.penalty(i) ?? 0)
     })
     return gain
   }
